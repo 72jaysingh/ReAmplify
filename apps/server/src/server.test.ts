@@ -137,6 +137,58 @@ describe("rubrics are immutable and versioned", () => {
   });
 });
 
+describe("investigate with web search", () => {
+  const page = async (url: string) => ({
+    sourceId: `web:${new URL(url).host}:abc123abc123`, sourceName: "Stub page", sourceUrl: url, accessMethod: "public-fetch" as const, retrievedAt: T.toISOString(),
+    contentHash: "a".repeat(64), fileHash: "b".repeat(64), rowIndex: 0, licenseNote: "Public web page. Terms not reviewed.", flags: [] as string[],
+    fields: { title: "Stub page", text: "Several tools exist that send automatic reminders for late invoices to freelancers every week." },
+  });
+  const stubSearch = (calls: string[]) => ({ search: async (q: string) => { calls.push(q); return [{ title: "Stub", url: "https://stub.example/page", snippet: "s" }]; } });
+
+  it("does not search unless the request asks for it, even when a provider is configured", async () => {
+    const calls: string[] = [];
+    const { call } = client({ search: stubSearch(calls), searchLabel: "stub (keyed)", fetchPage: page });
+    await call("POST", "/api/imports", importBody);
+    const id = (await call("GET", "/api/problems")).body[0].id;
+    const r = await call("POST", `/api/problems/${id}/investigate`, {});
+    expect(r.status).toBe(200);
+    expect(calls).toHaveLength(0);
+    expect(r.body.researchScope.webSearch).toBe("not_configured");
+    expect((await call("GET", "/api/health")).body.webSearch).toBe("stub (keyed)");
+  });
+
+  it("searches, reads the returned page and records it as a source when asked", async () => {
+    const calls: string[] = [];
+    const { call } = client({ search: stubSearch(calls), fetchPage: page });
+    await call("POST", "/api/imports", importBody);
+    const id = (await call("GET", "/api/problems")).body[0].id;
+    const r = await call("POST", `/api/problems/${id}/investigate`, { webSearch: true });
+    expect(r.status).toBe(200);
+    expect(calls).toHaveLength(1);
+    expect(r.body.researchScope.webSearch).toBe("used");
+    expect(r.body.sources.some((s: any) => s.url === "https://stub.example/page" && s.accessMethod === "public-fetch")).toBe(true);
+  });
+
+  it("answers 503 when search is requested but not configured", async () => {
+    const { call } = client({ search: null });
+    await call("POST", "/api/imports", importBody);
+    const id = (await call("GET", "/api/problems")).body[0].id;
+    const r = await call("POST", `/api/problems/${id}/investigate`, { webSearch: true });
+    expect(r.status).toBe(503);
+    expect(r.body.error).toMatch(/Web search is not configured/);
+  });
+
+  it("reports a failing search provider in the dossier instead of failing the run", async () => {
+    const { call } = client({ search: { search: async () => { throw new Error("Web search limit reached (HTTP 429)."); } }, fetchPage: page });
+    await call("POST", "/api/imports", importBody);
+    const id = (await call("GET", "/api/problems")).body[0].id;
+    const r = await call("POST", `/api/problems/${id}/investigate`, { webSearch: true });
+    expect(r.status).toBe(200);
+    expect(r.body.researchScope.webSearch).toBe("failed");
+    expect(r.body.warnings.join(" ")).toMatch(/Web search failed: Web search limit reached/);
+  });
+});
+
 describe("investigate", () => {
   it("runs the pipeline, stores the dossier and returns an engine-computed verdict", async () => {
     const { call } = client();

@@ -18,7 +18,7 @@ import {
   type ProblemRecord,
   type Rubric,
 } from "@reamplify/core";
-import { BudgetedModel, sourceFromRaw, type ModelPort, type SourceDocument } from "@reamplify/agents";
+import { BudgetedModel, sourceFromRaw, type ModelPort, type SourceDocument, type WebSearchPort } from "@reamplify/agents";
 import { FORMATS, Corpus, fetchPublicPage, groupDuplicates, importFile, normalizeRecords, userIdeaRecord, type MappingProfile, type RawRecord } from "@reamplify/ingest";
 import { investigateProblem, type Dossier } from "@reamplify/agents";
 import { evaluateSubmission, type RepoHandle } from "./evaluate.js";
@@ -32,6 +32,10 @@ export interface AppDeps {
   /** Local mode has no sign-in. Replace with an authenticated resolver when the Amplify backend is connected. */
   resolveOrg?: (c: Context) => string;
   fetchPage?: (url: string) => Promise<RawRecord>;
+  /** Web search provider. Null or absent means not configured. Used only when a request asks for it, because the query leaves this machine. */
+  search?: WebSearchPort | null;
+  /** Shown in the UI, for example "tavily (keyed)". */
+  searchLabel?: string;
   repoProvider?: (url: string) => Promise<RepoHandle>;
   /** Hosts allowed in the Host and Origin headers. Guards a local server against DNS-rebinding. Set to null to disable. */
   allowedHosts?: string[] | null;
@@ -70,6 +74,8 @@ const InvestigateBodySchema = z.object({
   rubricId: z.string().optional(),
   rubricVersion: z.number().int().positive().optional(),
   urls: z.array(z.string().max(2000)).max(5).default([]),
+  /** Search the web for extra sources. Sends the problem text to the search provider, so it is off unless asked for. */
+  webSearch: z.boolean().default(false),
 });
 
 const HumanDecisionSchema = z.object({
@@ -155,7 +161,7 @@ export function createApp(deps: AppDeps): Hono {
   }
 
   // ---------- meta ----------
-  app.get("/api/health", (c) => c.json({ ok: true, mode: "local", authentication: "none (local mode)", modelConfigured: deps.model !== null, model: deps.model?.id ?? null, webSearch: "not_configured" }));
+  app.get("/api/health", (c) => c.json({ ok: true, mode: "local", authentication: "none (local mode)", modelConfigured: deps.model !== null, model: deps.model?.id ?? null, webSearch: deps.search ? (deps.searchLabel ?? "configured") : "not_configured" }));
   app.get("/api/stage-presets", (c) => c.json({ stages: STAGES, presets: STAGE_PRESETS, criteriaSuggestions: STAGE_CRITERIA_SUGGESTIONS }));
 
   // ---------- imports and problems ----------
@@ -243,18 +249,20 @@ export function createApp(deps: AppDeps): Hono {
     if (!problem) throw new HttpError(404, "Problem not found.");
     const rubric = await loadRubric(orgId, b.rubricId ?? ZECODE_PROBLEM_DISCOVERY_RUBRIC.id, b.rubricVersion);
 
+    if (b.webSearch && !deps.search) throw new HttpError(503, "Web search is not configured. Set TAVILY_API_KEY, or leave web search off.");
+    const pageFetcher = deps.fetchPage ?? ((u: string) => fetchPublicPage(u));
     const extra: SourceDocument[] = [];
     const fetchWarnings: string[] = [];
     for (const url of b.urls) {
       try {
-        extra.push(await sourceFromRaw(await (deps.fetchPage ?? ((u: string) => fetchPublicPage(u)))(url)));
+        extra.push(await sourceFromRaw(await pageFetcher(url)));
       } catch (e) {
         fetchWarnings.push(`Could not read ${url}: ${e instanceof Error ? e.message : String(e)}`);
       }
     }
     const corpus = new Corpus((await deps.store.list<ProblemRecord>(orgId, C.problems)).filter((p) => p.kind === "documented_observation"));
     const dossier = await guard(() =>
-      investigateProblem({ problem, corpus, extraSources: extra, rubric, model: new BudgetedModel(model, { maxCalls: deps.maxModelCallsPerRun ?? 30 }), now: now() }),
+      investigateProblem({ problem, corpus, extraSources: extra, rubric, model: new BudgetedModel(model, { maxCalls: deps.maxModelCallsPerRun ?? 30 }), now: now(), ...(b.webSearch && deps.search ? { search: deps.search, fetchPage: pageFetcher } : {}) }),
     );
     dossier.warnings.unshift(...fetchWarnings);
     const id = `dos_${(await sha256Hex(`${problem.id}|${dossier.result.rubricHash}|${dossier.generatedAt}`)).slice(0, 16)}`;

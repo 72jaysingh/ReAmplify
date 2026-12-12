@@ -3,9 +3,16 @@ import { resolve } from "node:path";
 import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono } from "hono";
-import { BedrockModel, DEFAULT_BEDROCK_MODEL_IDS, FallbackChain, OpenAICompatibleModel, type ModelPort } from "@reamplify/agents";
+import { BedrockModel, DEFAULT_BEDROCK_MODEL_IDS, FallbackChain, OpenAICompatibleModel, TavilySearch, type ModelPort } from "@reamplify/agents";
 import { createApp } from "./app.js";
 import { FileStore } from "./store.js";
+
+// Load .env from the working directory if it exists (git-ignored). Real environment variables take precedence.
+try {
+  process.loadEnvFile(".env");
+} catch {
+  // no .env file: use the environment as it is
+}
 
 const port = Number(process.env.PORT ?? 8787);
 const dataDir = resolve(process.env.REAMPLIFY_DATA_DIR ?? "data/store");
@@ -21,7 +28,11 @@ function buildModel(): ModelPort | null {
   return models.length ? new FallbackChain(models) : null;
 }
 
-const api = createApp({ store: new FileStore(dataDir), model: buildModel() });
+// Web search: Tavily with the key from TAVILY_API_KEY, or Tavily's keyless mode (rate-limited) when there is no key.
+// Set REAMPLIFY_DISABLE_SEARCH=1 to turn it off. A request must still ask for it.
+const search = process.env.REAMPLIFY_DISABLE_SEARCH === "1" ? null : new TavilySearch(process.env.TAVILY_API_KEY ? { apiKey: process.env.TAVILY_API_KEY } : {});
+
+const api = createApp({ store: new FileStore(dataDir), model: buildModel(), search, searchLabel: search ? `tavily (${search.mode})` : "not configured" });
 const root = new Hono();
 root.route("/", api);
 
