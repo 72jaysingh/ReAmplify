@@ -82,6 +82,9 @@ export function ProblemDetailPage({ id }: { id: string }) {
   const rubrics = useAsync(() => api<Rubric[]>("GET", "/api/rubrics"), []);
   const [rubricId, setRubricId] = useState("");
   const [urls, setUrls] = useState("");
+  const [webSearch, setWebSearch] = useState(false);
+  const health = useAsync(() => api<{ webSearch: string }>("GET", "/api/health"), []);
+  const searchAvailable = !!health.data && health.data.webSearch !== "not_configured";
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
@@ -92,6 +95,7 @@ export function ProblemDetailPage({ id }: { id: string }) {
       const d = await api<Dossier & { id: string }>("POST", `/api/problems/${id}/investigate`, {
         ...(rubricId || rubrics.data?.[0] ? { rubricId: rubricId || rubrics.data?.[0]?.id } : {}),
         urls: urls.split(/\r?\n/).map((s) => s.trim()).filter(Boolean),
+        webSearch: webSearch && searchAvailable,
       });
       go("innovator", "dossier", d.id);
     } catch (e) {
@@ -134,6 +138,15 @@ export function ProblemDetailPage({ id }: { id: string }) {
             <textarea value={urls} onChange={(e) => setUrls(e.target.value)} style={{ minHeight: 64 }} />
           </Field>
         </div>
+        <label className="check">
+          <input type="checkbox" checked={webSearch && searchAvailable} disabled={!searchAvailable} onChange={(e) => setWebSearch(e.target.checked)} />
+          Also search the web for sources
+        </label>
+        <p className="small muted" style={{ marginTop: 0 }}>
+          {searchAvailable
+            ? `Sends the problem text to the search provider (${health.data?.webSearch}) and reads the public pages it returns, respecting robots.txt. Off by default because it leaves this computer.`
+            : "Web search is not configured on this server."}
+        </p>
         <button className="btn" type="submit" disabled={busy}>{busy ? "Investigating…" : "Investigate this problem"}</button>
         {busy && <p className="busy small" role="status">Agents are reading the sources. Please wait.</p>}
         {err && <Notice kind="error">{err}</Notice>}
