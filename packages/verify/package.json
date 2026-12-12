@@ -1,0 +1,15 @@
+{
+  "name": "@reamplify/verify",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "exports": { ".": "./src/index.ts" },
+  "dependencies": {
+    "@reamplify/agents": "*",
+    "@reamplify/core": "*",
+    "@reamplify/ingest": "*",
+    "zod": "4.6.7"
+  }
+}
