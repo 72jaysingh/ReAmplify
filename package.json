@@ -1,0 +1,27 @@
+{
+    "name":  "reamplify",
+    "private":  true,
+    "version":  "0.0.0",
+    "type":  "module",
+    "workspaces":  [
+                       "packages/*",
+                       "apps/*"
+                   ],
+    "scripts":  {
+                    "typecheck":  "node scripts/typecheck.mjs",
+                    "test":  "vitest run",
+                    "test:watch":  "vitest",
+                    "build:web":  "npm run build -w @reamplify/web",
+                    "start":  "npm run start -w @reamplify/server",
+                    "e2e:browser":  "node scripts/e2e-browser.mjs",
+                    "smoke:http":  "node scripts/live-http.mjs",
+                    "smoke:models":  "tsx scripts/live-smoke.ts"
+                },
+    "devDependencies":  {
+                            "@types/node":  "26.6.12",
+                            "playwright":  "^1.66.0",
+                            "tsx":  "4.23.15",
+                            "typescript":  "7.0.2",
+                            "vitest":  "5.1.2"
+                        }
+}

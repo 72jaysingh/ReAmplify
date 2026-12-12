@@ -1,0 +1,28 @@
+﻿# Kiro steering is never committed
+.kiro/steering/
+
+# Dependencies and build output
+node_modules/
+dist/
+build/
+.next/
+cdk.out/
+coverage/
+
+# Secrets and local state
+.env
+.env.*
+!.env.example
+.secrets/
+amplify.local.json
+amplify_outputs.json
+*.pem
+
+# User-provided source data (private, may carry third-party terms)
+data/imports/
+
+# OS and editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
