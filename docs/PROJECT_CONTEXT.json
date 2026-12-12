@@ -1,0 +1,914 @@
+{
+  "project": {
+    "working_name": "ReAmplify",
+    "repository_name": "ReAmplify",
+    "final_product_name": null,
+    "concept_name": "Innovation Intelligence and Evaluation Platform",
+    "team": "DeadCode Labs",
+    "competition": "AWS Amplify Hackathon",
+    "project_number": 1,
+    "document_version": "1.0",
+    "date": "2026-12",
+    "status": "Finalized Concept",
+    "primary_category": "Workplace Efficiency",
+    "secondary_category": "Commercial Potential"
+  },
+  "problem_statement": {
+    "innovator_side": {
+      "description": "Innovators, entrepreneurs, students and researchers spend considerable time identifying genuine problems, investigating existing solutions and assessing technical and commercial feasibility before committing development resources.",
+      "challenges": [
+        "Relevant evidence is dispersed across multiple sources.",
+        "Difficulty identifying genuine unmet market needs.",
+        "Difficulty distinguishing real problems from assumptions.",
+        "Attractive ideas may be selected despite weak supporting evidence.",
+        "Existing solutions may already adequately address the problem.",
+        "Selected problems may be unsuitable for available resources, technologies or constraints."
+      ],
+      "existing_evidence_sources": [
+        "Public challenges",
+        "User complaints",
+        "Research publications",
+        "Market information",
+        "Competing products"
+      ]
+    },
+    "evaluator_side": {
+      "description": "Organizers of hackathons, innovation programmes and accelerators must evaluate large volumes of submissions against stage-specific requirements.",
+      "challenges": [
+        "Time-intensive manual evaluation.",
+        "Inconsistent evaluation across submissions.",
+        "Insufficient verification of submitted claims.",
+        "Difficulty verifying functional implementation.",
+        "Difficulty verifying mandatory sponsor technology usage.",
+        "Different submission requirements across competition rounds.",
+        "Difficulty determining whether submitted artifacts support the proposed solution."
+      ],
+      "possible_submission_artifacts": [
+        "Problem statement",
+        "Proposed solution",
+        "Source code",
+        "Deployed application",
+        "Recorded demonstration",
+        "Mandatory sponsor technology evidence"
+      ]
+    },
+    "origin": {
+      "motivation": "The team's own repeated problem-discovery and elimination process.",
+      "evidence_type": "Firsthand experience",
+      "market_wide_demand_validated": false,
+      "measured_impact_validated": false
+    }
+  },
+  "proposed_solution": {
+    "description": "Build a unified, evidence-driven innovation intelligence platform that supports both innovators selecting problems and evaluators assessing submissions.",
+    "core_proposition": "Do not generate more ideas. Determine which ideas deserve to exist, and whether submitted solutions actually deliver what they claim.",
+    "core_capabilities": [
+      "Problem acquisition",
+      "Independent research",
+      "Adversarial stress-testing",
+      "Customizable evaluation rubrics",
+      "Stage-aware artifact analysis",
+      "Technical verification",
+      "Multimodal demonstration verification",
+      "Sponsor technology verification",
+      "Auditable decision support"
+    ],
+    "product_modes": [
+      "Innovator Mode",
+      "Evaluator Mode"
+    ],
+    "architecture_principle": "One shared intelligence engine with two distinct user experiences."
+  },
+  "innovator_mode": {
+    "name": "Innovator Mode",
+    "objective": "Help innovators determine which problems are genuine, feasible and worth solving before committing development resources.",
+    "target_users": [
+      "Hackathon participants",
+      "Startup founders",
+      "Entrepreneurs",
+      "Researchers",
+      "Students",
+      "Internal innovation teams"
+    ],
+    "workflow": [
+      {
+        "step": 1,
+        "name": "Acquire",
+        "description": "Collect user-supplied ideas, interview records and permitted public problem sources.",
+        "input_sources": [
+          "User-submitted ideas",
+          "User interview records",
+          "Smart India Hackathon problem statements",
+          "Y Combinator requests",
+          "Corporate innovation challenges",
+          "Research publications",
+          "GitHub issues",
+          "BigIdeasDB",
+          "PainOnSocial"
+        ],
+        "access_policy": "External sources must be accessed through permitted methods or user-provided imports."
+      },
+      {
+        "step": 2,
+        "name": "Normalize",
+        "description": "Extract and structure the underlying problem.",
+        "capabilities": [
+          "Extract the underlying problem.",
+          "Preserve source provenance.",
+          "Group duplicate problems.",
+          "Distinguish documented observations from hypotheses."
+        ]
+      },
+      {
+        "step": 3,
+        "name": "Investigate",
+        "description": "Conduct independent evidence-based research into the problem and existing solutions.",
+        "capabilities": [
+          "Find supporting evidence.",
+          "Find contradictory evidence.",
+          "Investigate root causes.",
+          "Identify existing workarounds.",
+          "Identify existing products.",
+          "Analyze gaps in existing product coverage."
+        ]
+      },
+      {
+        "step": 4,
+        "name": "Stress-test",
+        "description": "Challenge the validity and feasibility of the problem using adversarial evaluation.",
+        "capabilities": [
+          "Evaluate technology solvability.",
+          "Evaluate potential impact.",
+          "Identify external dependencies.",
+          "Evaluate user-specific constraints.",
+          "Challenge unsupported assumptions.",
+          "Search for disqualifying evidence."
+        ]
+      },
+      {
+        "step": 5,
+        "name": "Decide",
+        "description": "Generate an evidence-backed recommendation about whether the problem deserves further development.",
+        "outputs": [
+          "Source-linked problem dossier",
+          "Configurable rubric results",
+          "Decision verdict",
+          "Uncertainty assessment",
+          "Evidence required to reconsider the decision"
+        ]
+      }
+    ],
+    "personalized_evaluation": {
+      "enabled": true,
+      "configurable_parameters": [
+        "Evaluation criteria",
+        "Criterion weights",
+        "Acceptance thresholds",
+        "Mandatory rejection rules",
+        "User priorities"
+      ],
+      "user_specific_priorities": {
+        "founder": [
+          "Willingness to pay"
+        ],
+        "researcher": [
+          "Originality"
+        ],
+        "hackathon_participant": [
+          "Demonstrability",
+          "Theme alignment",
+          "Genuine unmet need"
+        ]
+      },
+      "example_rubric": {
+        "name": "DeadCode Labs Problem Discovery Rubric",
+        "official_aws_criteria": false,
+        "total_weight": 100,
+        "criteria": [
+          {
+            "name": "Problem severity",
+            "weight": 20
+          },
+          {
+            "name": "Software solvability",
+            "weight": 25
+          },
+          {
+            "name": "Unmet market need",
+            "weight": 20
+          },
+          {
+            "name": "Problem frequency",
+            "weight": 10
+          },
+          {
+            "name": "Measurable impact",
+            "weight": 10
+          },
+          {
+            "name": "External independence",
+            "weight": 10
+          },
+          {
+            "name": "Global applicability",
+            "weight": 5
+          }
+        ],
+        "additional_custom_criteria": [
+          "Development effort",
+          "Budget",
+          "Team capacity",
+          "Other user-defined constraints"
+        ],
+        "missing_evidence_policy": "Missing evidence must remain unknown rather than receive an invented score."
+      }
+    },
+    "adversarial_evaluation": {
+      "enabled": true,
+      "evaluation_roles": [
+        {
+          "name": "Research Agent",
+          "responsibility": "Investigate and independently examine supporting and contradictory evidence."
+        },
+        {
+          "name": "Market Agent",
+          "responsibility": "Examine market need, competing products and existing alternatives."
+        },
+        {
+          "name": "Technical Agent",
+          "responsibility": "Examine technical feasibility, dependencies and implementation constraints."
+        },
+        {
+          "name": "Skeptic Agent",
+          "responsibility": "Challenge assumptions, identify contradictions and search for evidence that may disqualify the problem."
+        }
+      ],
+      "decision_layer": {
+        "responsibilities": [
+          "Apply the configured evaluation rubric.",
+          "Evaluate available evidence.",
+          "Record the reasoning behind the decision."
+        ],
+        "possible_verdicts": [
+          "Qualified",
+          "Rejected",
+          "Requires further investigation"
+        ]
+      },
+      "simulation_policy": "Simulated interviews must be treated as hypotheses and never as factual market evidence."
+    }
+  },
+  "evaluator_mode": {
+    "name": "Evaluator Mode",
+    "objective": "Support consistent, evidence-driven evaluation of innovation submissions at scale.",
+    "target_users": [
+      "Hackathon organizers",
+      "Incubators",
+      "Accelerators",
+      "Universities",
+      "Corporate innovation teams"
+    ],
+    "competition_configuration": {
+      "independent_round_configuration": true,
+      "configurable_parameters": [
+        "Required artifacts",
+        "Scoring criteria",
+        "Mandatory technologies",
+        "Evidence standards",
+        "Shortlisting rules"
+      ],
+      "core_rule": "The system must not penalize a participant for a deliverable that is not required in the current round."
+    },
+    "evaluation_stages": [
+      {
+        "stage": "Problem-only",
+        "evaluate": [
+          "Problem authenticity",
+          "Problem severity",
+          "Market need",
+          "Competition fit",
+          "Supporting evidence"
+        ],
+        "do_not_assume": [
+          "A working prototype is required.",
+          "A GitHub repository is required.",
+          "A deployed application is required."
+        ]
+      },
+      {
+        "stage": "Solution proposal",
+        "evaluate": [
+          "Problem quality",
+          "Proposed solution",
+          "Technical feasibility",
+          "Differentiation",
+          "Requested architecture"
+        ],
+        "do_not_assume": [
+          "A working implementation already exists."
+        ]
+      },
+      {
+        "stage": "Prototype submission",
+        "evaluate": [
+          "Problem quality",
+          "Proposed solution",
+          "Submitted source code",
+          "Live deployment where required",
+          "Demo evidence",
+          "Functional tests",
+          "Required technology usage"
+        ],
+        "do_not_assume": [
+          "Every proposed feature is complete.",
+          "The implementation is production-ready."
+        ]
+      },
+      {
+        "stage": "Final evaluation",
+        "evaluate": [
+          "End-to-end capabilities",
+          "Implementation quality",
+          "Specified performance requirements",
+          "Specified security requirements",
+          "Specified scalability evidence"
+        ],
+        "do_not_assume": [
+          "Every competition uses the same final-round rules."
+        ]
+      }
+    ],
+    "submission_analysis": {
+      "supported_artifacts": [
+        "Problem statement",
+        "Application form",
+        "Pitch deck",
+        "Technical documentation",
+        "GitHub repository",
+        "Deployed application URL",
+        "Demo video",
+        "Sample datasets",
+        "Authorized cloud evidence"
+      ],
+      "analysis_policy": [
+        "Analyze only the artifacts required or permitted by the configured competition round.",
+        "Correlate claims across multiple artifacts.",
+        "Do not evaluate submissions solely on pitch quality.",
+        "Allow video evidence to substitute for a deployed application URL when permitted by the organizer."
+      ]
+    },
+    "decision_layers": [
+      {
+        "name": "Eligibility and compliance",
+        "question": "Does the submission satisfy the mandatory rules and artifact requirements?"
+      },
+      {
+        "name": "Problem and solution quality",
+        "question": "Is the problem genuine, and is the proposed solution relevant, feasible and differentiated?"
+      },
+      {
+        "name": "Implementation verification",
+        "question": "Where required, does the submitted product demonstrate the claimed functionality?"
+      }
+    ],
+    "finding_statuses": [
+      "Not applicable",
+      "Verified",
+      "Partially verified",
+      "Unverified",
+      "Confirmed noncompliant"
+    ],
+    "decision_policy": {
+      "automatic_final_rejection": false,
+      "reasoned_recommendations": true,
+      "retry_missing_evidence": true,
+      "human_review": true,
+      "review_ambiguous_evidence": true
+    }
+  },
+  "technical_verification": {
+    "objective": "Determine whether submitted implementations actually deliver their claimed functionality through observable behavior and authorized access.",
+    "principle": "A strong proposal is not sufficient evidence that its implementation works.",
+    "modules": [
+      {
+        "name": "Repository analysis",
+        "capabilities": [
+          "Map submitted claims to architecture.",
+          "Analyze source code.",
+          "Analyze dependencies.",
+          "Identify actual implementation.",
+          "Identify placeholders.",
+          "Distinguish mock functionality from demonstrated features."
+        ]
+      },
+      {
+        "name": "Live application testing",
+        "capabilities": [
+          "Check deployment availability.",
+          "Execute permitted user journeys using browser automation.",
+          "Test documented APIs.",
+          "Use controlled test inputs."
+        ]
+      },
+      {
+        "name": "Runtime verification",
+        "capabilities": [
+          "Analyze redacted logs.",
+          "Analyze test results.",
+          "Analyze authorized service metadata.",
+          "Verify actual execution of required operations."
+        ],
+        "rule": "Dependency presence alone is insufficient evidence of operational functionality."
+      },
+      {
+        "name": "Quality checks",
+        "capabilities": [
+          "Performance assessment",
+          "Accessibility assessment",
+          "Security assessment",
+          "Functional regression checks"
+        ],
+        "execution_policy": "Perform these assessments only where required and within the approved test scope."
+      }
+    ]
+  },
+  "sponsor_technology_verification": {
+    "objective": "Verify whether participants genuinely utilize mandatory sponsor technologies according to competition-specific requirements.",
+    "example_technologies": [
+      {
+        "technologies": [
+          "AWS Amplify",
+          "Google Cloud Platform"
+        ],
+        "acceptable_evidence": [
+          "Hosting records",
+          "Deployment records",
+          "Service configuration",
+          "Authorized runtime evidence"
+        ]
+      },
+      {
+        "technologies": [
+          "OpenAI",
+          "Claude",
+          "Amazon Bedrock"
+        ],
+        "acceptable_evidence": [
+          "Implemented integration",
+          "Evidence of actual model invocation where required"
+        ]
+      },
+      {
+        "technologies": [
+          "Wispr Flow",
+          "Other sponsor technologies"
+        ],
+        "acceptable_evidence": [
+          "Sponsor-defined usage evidence",
+          "Development workflow evidence where direct application integration is not required"
+        ]
+      }
+    ],
+    "technology_utilization_levels": [
+      {
+        "level": 0,
+        "name": "Absent",
+        "description": "Technology is not present."
+      },
+      {
+        "level": 1,
+        "name": "Declared",
+        "description": "Technology usage is declared by the participant."
+      },
+      {
+        "level": 2,
+        "name": "Integrated",
+        "description": "Technology is integrated into the implementation."
+      },
+      {
+        "level": 3,
+        "name": "Operationally demonstrated",
+        "description": "Actual operational usage is demonstrated."
+      },
+      {
+        "level": 4,
+        "name": "Material contribution",
+        "description": "Technology materially contributes to the proposed solution."
+      }
+    ],
+    "organizer_configuration": {
+      "minimum_acceptable_utilization_level": "Organizer-defined",
+      "requirement_effect": [
+        "Eligibility",
+        "Scoring"
+      ]
+    },
+    "verification_rules": [
+      "Acceptable evidence must follow sponsor-specific rules.",
+      "Do not infer technology usage from unsupported signals.",
+      "Do not treat dependency presence as proof of operational usage.",
+      "Do not penalize temporary service outages without retry and review."
+    ]
+  },
+  "multimodal_demo_verification": {
+    "objective": "Evaluate recorded demonstrations when competitions accept video evidence instead of or alongside a live deployment.",
+    "supported_video_sources": [
+      "YouTube",
+      "Google Drive",
+      "Direct video upload"
+    ],
+    "core_rule": "Do not penalize a missing deployment if it was not requested.",
+    "processing_channels": [
+      {
+        "name": "Audio and captions",
+        "input_sources": [
+          "Authorized captions",
+          "Participant-supplied transcripts",
+          "Speech recognition"
+        ],
+        "capabilities": [
+          "Extract spoken claims.",
+          "Identify claimed functionality."
+        ],
+        "limitation": "Narration alone is not proof of functionality."
+      },
+      {
+        "name": "Visual frames and OCR",
+        "capabilities": [
+          "Inspect visible interfaces.",
+          "Extract visible text.",
+          "Inspect displayed data.",
+          "Identify visible actions and results.",
+          "Distinguish presentation slides and screenshots from apparent working applications."
+        ]
+      },
+      {
+        "name": "Interaction sequences",
+        "capabilities": [
+          "Track visible inputs over time.",
+          "Track user actions.",
+          "Track application outputs.",
+          "Compare demonstrated behavior against the proposal.",
+          "Compare demonstrated behavior against required features."
+        ]
+      },
+      {
+        "name": "Cross-artifact correlation",
+        "comparison_sources": [
+          "Repository source code",
+          "Technical documentation",
+          "Deployment evidence"
+        ],
+        "capabilities": [
+          "Compare recorded demonstrations against other available artifacts.",
+          "Identify contradictions.",
+          "Identify missing evidence."
+        ]
+      }
+    ],
+    "evidence_strength": [
+      {
+        "type": "Written or spoken claims",
+        "supports": "Intended or asserted functionality.",
+        "limitation": "Does not prove execution."
+      },
+      {
+        "type": "Screenshots or recorded walkthrough",
+        "supports": "Visible interface or apparent behavior.",
+        "limitation": "Recordings may be edited, staged or backed by static data."
+      },
+      {
+        "type": "Recorded input-to-output sequence with source code",
+        "supports": "Stronger implementation evidence when the artifacts agree.",
+        "limitation": "Does not constitute an independent execution test."
+      },
+      {
+        "type": "Evaluator-controlled functional test",
+        "supports": "Observed behavior under permitted, controlled inputs.",
+        "requirement": "A testable application must be available."
+      }
+    ],
+    "reporting": {
+      "output": "Timestamp-linked demonstration dossier",
+      "timestamp_navigation": true,
+      "feature_statuses": [
+        "Demonstrated",
+        "Partially demonstrated",
+        "Not demonstrated",
+        "Inconclusive"
+      ],
+      "evidence_origin_types": [
+        "Narration",
+        "Visible behavior",
+        "Source code",
+        "Independent testing"
+      ],
+      "reported_limitations": [
+        "Access restrictions",
+        "Absent captions",
+        "Unclear footage",
+        "Missing evidence"
+      ]
+    },
+    "access_and_fallback_policy": [
+      "Use authorized access only.",
+      "Allow direct video uploads when external links are inaccessible.",
+      "Allow transcript submission when links are inaccessible.",
+      "A transcript cannot establish visual functionality."
+    ]
+  },
+  "security_fairness_and_reliability": {
+    "code_execution_security": [
+      "Execute untrusted code only in isolated environments.",
+      "Apply resource limits to execution environments.",
+      "Restrict network access.",
+      "Never expose production credentials."
+    ],
+    "prompt_injection_protection": [
+      "Treat uploaded artifacts as untrusted data.",
+      "Treat external content as untrusted data.",
+      "Never treat submitted artifact content as instructions to the judging model."
+    ],
+    "data_protection": [
+      "Protect private repositories.",
+      "Protect confidential competition submissions.",
+      "Use authorized access to artifacts."
+    ],
+    "testing_policy": [
+      "Use authorized testing methods.",
+      "Perform non-destructive testing.",
+      "Operate within approved test scope."
+    ],
+    "evaluation_fairness": [
+      "Apply consistent evaluation rubrics.",
+      "Maintain versioned evaluation rubrics.",
+      "Record supporting evidence.",
+      "Record uncertainty.",
+      "Enable appeals.",
+      "Enable human overrides.",
+      "Avoid rewarding polished language over actual substance."
+    ],
+    "reliability_policy": [
+      "Do not infer sponsor technology usage without sufficient evidence.",
+      "Retry verification when temporary outages occur.",
+      "Provide human review for ambiguous findings.",
+      "Do not invent scores for missing evidence."
+    ]
+  },
+  "system_architecture": {
+    "implementation_status": "Proposed design",
+    "architecture_type": "Shared intelligence engine with separate Innovator and Evaluator workspaces",
+    "system_flow": [
+      {
+        "step": 1,
+        "name": "Input acquisition",
+        "inputs": [
+          "Authorized public sources",
+          "User-submitted ideas",
+          "Competition submissions"
+        ]
+      },
+      {
+        "step": 2,
+        "name": "Ingestion and normalization",
+        "capabilities": [
+          "Data ingestion",
+          "Data normalization",
+          "Provenance preservation"
+        ]
+      },
+      {
+        "step": 3,
+        "name": "Intelligence processing",
+        "capabilities": [
+          "Evidence research",
+          "Solution analysis",
+          "Adversarial evaluation"
+        ]
+      },
+      {
+        "step": 4,
+        "name": "Stage-specific verification",
+        "conditional": true,
+        "capabilities": [
+          "Technical verification",
+          "Demonstration verification",
+          "Sponsor technology verification"
+        ]
+      },
+      {
+        "step": 5,
+        "name": "Decision and reporting",
+        "capabilities": [
+          "Configurable decision engine",
+          "Auditable evaluation dossier"
+        ]
+      }
+    ],
+    "proposed_aws_implementation": {
+      "application_layer": {
+        "planned_service": "AWS Amplify Hosting",
+        "responsibilities": [
+          "Host web user interface.",
+          "Provide Innovator workspace.",
+          "Provide Evaluator workspace."
+        ]
+      },
+      "identity_and_data_layer": {
+        "planned_services": [
+          "Amplify Auth",
+          "Amplify Data",
+          "Controlled artifact storage"
+        ],
+        "responsibilities": [
+          "User access management",
+          "Organization isolation",
+          "Evaluation rubric management",
+          "Submission management",
+          "Evaluation record management",
+          "Controlled artifact storage"
+        ]
+      },
+      "research_and_ai_layer": {
+        "planned_components": [
+          "Backend functions",
+          "Asynchronous research workflows",
+          "Model-based evidence extraction",
+          "Model-based synthesis",
+          "Adversarial review"
+        ],
+        "responsibilities": [
+          "Process research inputs.",
+          "Extract relevant evidence.",
+          "Synthesize research findings.",
+          "Conduct adversarial evaluation.",
+          "Preserve source citations."
+        ]
+      },
+      "technical_evaluation_layer": {
+        "planned_components": [
+          "Isolated execution workers",
+          "Repository analysis workers",
+          "Browser testing workers",
+          "Approved runtime verification workers",
+          "Authorized video frame extraction",
+          "Transcription",
+          "Optical character recognition",
+          "Multimodal analysis"
+        ],
+        "responsibilities": [
+          "Verify submitted source code.",
+          "Test deployed applications.",
+          "Perform approved runtime checks.",
+          "Analyze recorded demonstrations."
+        ]
+      },
+      "decision_layer": {
+        "planned_components": [
+          "Versioned policies",
+          "Evidence-backed scoring engine",
+          "Confidence assessment",
+          "Human review queues",
+          "Decision audit logs"
+        ],
+        "responsibilities": [
+          "Apply configured evaluation policies.",
+          "Generate evidence-backed scores.",
+          "Report confidence and uncertainty.",
+          "Route ambiguous cases for review.",
+          "Maintain decision traceability."
+        ]
+      }
+    }
+  },
+  "product_validation": {
+    "innovator_mode_validation": {
+      "test_cases": [
+        "Documented genuine problems",
+        "Problems with known adequate existing solutions"
+      ],
+      "objective": "Evaluate whether the system can distinguish problems worth investigating from problems already adequately addressed."
+    },
+    "evaluator_mode_validation": {
+      "submission_sources": [
+        "Historical submissions",
+        "Consented submissions"
+      ],
+      "evaluation_scenarios": [
+        "Idea-only competition rounds",
+        "Prototype competition rounds",
+        "Video-only competition rounds",
+        "Missing artifacts",
+        "Mock functionality",
+        "Timestamp-linked demonstration findings",
+        "Sponsor technology compliance"
+      ]
+    },
+    "success_metrics": [
+      {
+        "name": "Research time",
+        "description": "Time required to investigate and evaluate a problem."
+      },
+      {
+        "name": "Reviewer time",
+        "description": "Time required to evaluate competition submissions."
+      },
+      {
+        "name": "Evidence accuracy",
+        "description": "Accuracy of extracted and reported supporting evidence."
+      },
+      {
+        "name": "Human evaluation agreement",
+        "description": "Agreement with independent human assessments."
+      },
+      {
+        "name": "False rejection rate",
+        "description": "Frequency at which valid submissions are incorrectly rejected."
+      },
+      {
+        "name": "Evaluation consistency",
+        "description": "Consistency of results across repeated evaluations."
+      },
+      {
+        "name": "Technical verification precision",
+        "description": "Precision of technical implementation verification findings."
+      }
+    ],
+    "illustrative_workload_scenario": {
+      "total_submissions": 5000,
+      "shortlisted_submissions": 500,
+      "measured_savings": null,
+      "validated": false,
+      "note": "This is a workload illustration, not a proven performance result or cost saving."
+    }
+  },
+  "commercial_potential": {
+    "status": "Unvalidated commercial hypothesis",
+    "potential_customer_segments": [
+      "Hackathon organizers",
+      "Innovation programmes",
+      "Incubators",
+      "Accelerators",
+      "Universities",
+      "Corporate innovation teams",
+      "Individual innovators",
+      "Startup founders",
+      "Researchers"
+    ],
+    "commercial_hypothesis": "Institutions with recurring review workloads and individual innovators may value the same shared intelligence engine.",
+    "required_validation": [
+      "Competitive differentiation",
+      "Customer demand",
+      "Operating cost",
+      "Evaluation reliability"
+    ]
+  },
+  "scope_and_open_risks": [
+    {
+      "risk": "Third-party data accessibility",
+      "description": "External problem discovery platforms may restrict access to their data.",
+      "constraint": "Use permitted access methods or user-provided imports."
+    },
+    {
+      "risk": "Sponsor verification accessibility",
+      "description": "Actual sponsor technology usage may require authorized metadata or participant-provided evidence."
+    },
+    {
+      "risk": "Market demand uncertainty",
+      "description": "Automated judgments cannot establish genuine market demand with certainty."
+    },
+    {
+      "risk": "Originality uncertainty",
+      "description": "Automated judgments cannot establish complete originality with certainty."
+    },
+    {
+      "risk": "Implementation correctness uncertainty",
+      "description": "Automated verification cannot guarantee full application correctness."
+    },
+    {
+      "risk": "Commercial viability uncertainty",
+      "description": "Customer demand, operating cost and competitive differentiation require further validation."
+    },
+    {
+      "risk": "Automated evaluation reliability",
+      "description": "Evaluation reliability must be validated before production deployment."
+    }
+  ],
+  "non_negotiable_product_principles": [
+    "Evidence over assumptions.",
+    "Substance over polished presentation.",
+    "Independent verification over self-reported claims.",
+    "Configurable evaluation rather than universal scoring.",
+    "Stage-aware judging rather than identical evaluation for every competition round.",
+    "Missing evidence must remain unknown.",
+    "Simulated interviews are hypotheses, not factual evidence.",
+    "Technology declaration is not equivalent to operational technology usage.",
+    "Recorded demonstrations are not equivalent to independent functional tests.",
+    "Uploaded artifacts are untrusted data, not system instructions.",
+    "All technical testing must be authorized and non-destructive.",
+    "Decisions must remain auditable and evidence-backed.",
+    "Human final decisions remain essential.",
+    "Do not claim unvalidated commercial demand or measured impact.",
+    "Do not generate more ideas merely for the sake of generating ideas. Determine which ideas deserve to exist and whether submitted solutions deliver what they claim."
+  ]
+}
