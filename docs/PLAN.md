@@ -28,7 +28,7 @@ Status: **draft for approval**. Nothing below is built yet. Items marked `UNVERI
 |---|---|---|---|
 | D1 | Amplify generation | **Resolved: Gen 3.** The rules say "the new AWS Amplify". See `docs/SUBMISSION_CHECKLIST.md` | Done |
 | D2 | Deadline and judging | **Resolved:** due Jan 15, 2027 11:59 p.m. PT. Judging Jan 16 to Feb 12, finalist revisions in the week of Feb 1. The app must stay live throughout | Done |
-| D3 | MVP boundary | **Proposed, not yet approved:** cut demo-video verification and container live testing from the hackathon version. About 34 days remain from Dec 12 | You |
+| D3 | MVP boundary | **Resolved: no cut.** Two more developers join. Submit first, label unfinished capabilities In development, roll out after | Done |
 | D4 | Final product name. | Resource tags, package names, domain. | You (can stay `reamplify` until then) |
 
 Non-blocking decisions are in `docs/PENDING.md`.

@@ -21,7 +21,7 @@ Status values: `done`, `partial`, `todo`.
 | 9 | Video on YouTube, Vimeo, Facebook Video or Youku, publicly visible | todo | |
 | 10 | Video: no third-party trademarks or copyrighted music without permission | todo | Check logos and badges that appear on screen |
 | 11 | Article of **500+ words** published on AWS Builder Center | todo | Must cover the items in the next table |
-| 12 | One category tag: `#workplace-efficiency`, `#daily-life-enhancement`, `#commercial-potential`, `#social-good` or `#personal-expression` | todo | Team to choose. The proposal lists Workplace Efficiency first |
+| 12 | One category tag: `#workplace-efficiency`, `#daily-life-enhancement`, `#commercial-potential`, `#social-good` or `#personal-expression` | done | Chosen: `#workplace-efficiency`. Apply it in Builder Center when submitting |
 | 13 | Original application, not previously published | todo | |
 | 14 | Team of at most five, one entry per team | done | Three listed |
 
@@ -53,3 +53,7 @@ Status values: `done`, `partial`, `todo`.
 - **Keep-alive.** Ping the backend on a schedule so it never reaches the 7-day idle pause, and check it daily until Feb 12.
 - **Node.js.** AWS's guide for the Amplify skill lists Node.js 24 or later. This machine has Node 22.20. Check whether the CLI needs it before changing anything.
 - **Docker or Finch** is needed only to run the Amplify backend on this computer. Deploying does not need it.
+
+## Scope decision
+
+No scope cut. The team has two more developers. Plan: submit first, label every unfinished capability **In development** in the README (the status table is generated from `docs/README_CLAIMS.md`, so it cannot claim more than the ledger says), and roll the rest out after submission. `npm run release:check` enforces this before the repository is made public.
