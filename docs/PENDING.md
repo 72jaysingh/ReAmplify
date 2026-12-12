@@ -28,3 +28,12 @@ Blocking decisions are in `docs/PLAN.md` section 1 (D1 to D4). This file lists t
 - [ ] Hand-labelled sample of near-duplicate problems, to tune the 0.8 similarity threshold.
 - [ ] Decide how organisers' sponsor-technology rules are supplied (custom detection specs exist in code but have no UI).
 - [ ] D1 to D4 in docs/PLAN.md section 1 are still open. Deployment (Phase 5) and the destroy script (Phase 10) wait on D1.
+
+## Updated after reading the official hackathon rules
+- [x] D1 and D2 are resolved (see docs/PLAN.md and docs/SUBMISSION_CHECKLIST.md).
+- [ ] Run the signed AWS CLI installer once, in an administrator PowerShell (the Amplify skill and `aws amplifygen3` need a newer CLI than 2.34.25). Command is in the build notes.
+- [ ] Pick ONE category tag for the submission.
+- [ ] PainOnSocial and BigIdeasDB: say whether you have accounts. If yes, one export from each. If not, they are skipped.
+- [ ] Approve the proposed scope cut (D3).
+- [ ] Web search needs nothing yet: the Tavily adapter will start in keyless mode. An API key goes in `.env` as `TAVILY_API_KEY` only if the free limit is reached. Never paste keys in chat.
+- Not needed now: Docker (only for running the Amplify backend on this computer), the Anthropic use-case form (Nova models work).

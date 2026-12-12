@@ -8,7 +8,7 @@
 
 One evidence engine with two workspaces. **Innovator Mode** decides which problems deserve to be solved. **Evaluator Mode** judges competition submissions round by round and checks whether the work does what it claims.
 
-Built by **DeadCode Labs** for the AWS Amplify Hackathon
+Built by **ZeCode Labs** for the AWS Amplify Hackathon
 
 <p>
 
@@ -744,7 +744,7 @@ flowchart LR
 
 ### The team behind ReAmplify
 
-**DeadCode Labs**
+**ZeCode Labs**
 
 </div>
 

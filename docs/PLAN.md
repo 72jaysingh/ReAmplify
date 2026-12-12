@@ -26,9 +26,9 @@ Status: **draft for approval**. Nothing below is built yet. Items marked `UNVERI
 
 | # | Decision | Why it blocks | Needed from |
 |---|---|---|---|
-| D1 | Which Amplify generation does the hackathon accept or require? | Gen 2 and Gen 3 have different data, auth and function models (section 3). | You: read the hackathon rules |
-| D2 | Hackathon submission deadline and the stages that will be judged. | Sets the MVP boundary (section 7). | You |
-| D3 | MVP boundary (section 7 proposes one). | Without it every doc is designed for the full scope. | You |
+| D1 | Amplify generation | **Resolved: Gen 3.** The rules say "the new AWS Amplify". See `docs/SUBMISSION_CHECKLIST.md` | Done |
+| D2 | Deadline and judging | **Resolved:** due Jan 15, 2027 11:59 p.m. PT. Judging Jan 16 to Feb 12, finalist revisions in the week of Feb 1. The app must stay live throughout | Done |
+| D3 | MVP boundary | **Proposed, not yet approved:** cut demo-video verification and container live testing from the hackathon version. About 34 days remain from Dec 12 | You |
 | D4 | Final product name. | Resource tags, package names, domain. | You (can stay `reamplify` until then) |
 
 Non-blocking decisions are in `docs/PENDING.md`.
