@@ -58,7 +58,7 @@ Last updated against the repository at the commit that added this file. Update a
 | 48 | `npm run dev -w @reamplify/web` | partial | Defined in `apps/web/package.json`. The dev server itself was not run |
 | 49 | Environment variables in the Configuration block | built | Read in `apps/server/src/main.ts` |
 | 50 | Screenshots are of the real interface | built | Captured by `scripts/e2e-browser.mjs`. Retake after any visible UI change |
-| 51 | Team: Utkarsh Singh, Jay Singh, Akash Tiwari, shown as names only with no links | built | Names given by the owner. Links removed at the owner's request |
+| 51 | Team: Utkarsh Singh, Jay Singh, Akash Tiwari, each with GitHub, LinkedIn and Portfolio links | partial | Names confirmed by the owner. The nine links are `#TODO-` placeholders until the owner supplies them |
 | 52 | MIT License | confirm | `LICENSE` file added with holder "DeadCode Labs". Confirm the choice and the holder name |
 | 53 | A published validation report and a public verification page | planned | Listed only as planned work. Metrics and ground truth not yet defined |
 | 54 | Design: case-file visual system | confirm | `DESIGN.md` is provisional and not approved |

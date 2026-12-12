@@ -756,17 +756,47 @@ flowchart LR
 
 <h3>Utkarsh Singh</h3>
 
+<p>
+
+<a href="#TODO-github-utkarsh-singh" target="_blank"><img src="https://img.shields.io/badge/GitHub-181717?style=for-the-badge&logo=github&logoColor=white" alt="GitHub"/></a>
+
+<a href="#TODO-linkedin-utkarsh-singh" target="_blank"><img src="https://img.shields.io/badge/LinkedIn-0A66C2?style=for-the-badge&logo=linkedin&logoColor=white" alt="LinkedIn"/></a>
+
+<a href="#TODO-portfolio-utkarsh-singh" target="_blank"><img src="https://img.shields.io/badge/Portfolio-000000?style=for-the-badge&logo=vercel&logoColor=white" alt="Portfolio"/></a>
+
+</p>
+
 </td>
 
 <td align="center" width="33%">
 
 <h3>Jay Singh</h3>
 
+<p>
+
+<a href="#TODO-github-jay-singh" target="_blank"><img src="https://img.shields.io/badge/GitHub-181717?style=for-the-badge&logo=github&logoColor=white" alt="GitHub"/></a>
+
+<a href="#TODO-linkedin-jay-singh" target="_blank"><img src="https://img.shields.io/badge/LinkedIn-0A66C2?style=for-the-badge&logo=linkedin&logoColor=white" alt="LinkedIn"/></a>
+
+<a href="#TODO-portfolio-jay-singh" target="_blank"><img src="https://img.shields.io/badge/Portfolio-000000?style=for-the-badge&logo=vercel&logoColor=white" alt="Portfolio"/></a>
+
+</p>
+
 </td>
 
 <td align="center" width="33%">
 
 <h3>Akash Tiwari</h3>
+
+<p>
+
+<a href="#TODO-github-akash-tiwari" target="_blank"><img src="https://img.shields.io/badge/GitHub-181717?style=for-the-badge&logo=github&logoColor=white" alt="GitHub"/></a>
+
+<a href="#TODO-linkedin-akash-tiwari" target="_blank"><img src="https://img.shields.io/badge/LinkedIn-0A66C2?style=for-the-badge&logo=linkedin&logoColor=white" alt="LinkedIn"/></a>
+
+<a href="#TODO-portfolio-akash-tiwari" target="_blank"><img src="https://img.shields.io/badge/Portfolio-000000?style=for-the-badge&logo=vercel&logoColor=white" alt="Portfolio"/></a>
+
+</p>
 
 </td>
 

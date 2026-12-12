@@ -37,7 +37,11 @@ for (const m of readme.matchAll(/npm run ([\w:.-]+)([^`\n|]*)/g)) {
   } else if (!pkg.scripts?.[m[1]]) problems.push(`README runs "npm run ${m[1]}" but package.json has no such script`);
 }
 
-// 4. License
+// 4. Placeholder links
+const todo = [...new Set([...readme.matchAll(/#TODO-[a-z0-9-]+/g)].map((m) => m[0]))];
+if (todo.length > 0) problems.push(`README still has ${todo.length} placeholder link(s) to fill in: ${todo.join(", ")}`);
+
+// 5. License
 if (/MIT License/.test(readme) && !existsSync("LICENSE")) problems.push("README says MIT License but there is no LICENSE file.");
 
 console.log(`Ledger: ${counts.built} built, ${counts.partial} partial, ${counts.planned} planned, ${counts.confirm} to confirm (${rows.length} claims).`);
