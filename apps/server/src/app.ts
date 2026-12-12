@@ -1,0 +1,365 @@
+import { Hono, type Context } from "hono";
+import { bodyLimit } from "hono/body-limit";
+import { z, ZodError } from "zod";
+import {
+  DEADCODE_PROBLEM_DISCOVERY_RUBRIC,
+  InvalidRubricError,
+  RubricEvaluationError,
+  STAGE_CRITERIA_SUGGESTIONS,
+  STAGE_PRESETS,
+  STAGES,
+  isFinal,
+  openAppeal,
+  parseRubric,
+  recordHumanDecision,
+  rubricHash,
+  sha256Hex,
+  type DecisionRecord,
+  type ProblemRecord,
+  type Rubric,
+} from "@reamplify/core";
+import { BudgetedModel, sourceFromRaw, type ModelPort, type SourceDocument } from "@reamplify/agents";
+import { FORMATS, Corpus, fetchPublicPage, groupDuplicates, importFile, normalizeRecords, userIdeaRecord, type MappingProfile, type RawRecord } from "@reamplify/ingest";
+import { investigateProblem, type Dossier } from "@reamplify/agents";
+import { evaluateSubmission, type RepoHandle } from "./evaluate.js";
+import type { Store } from "./store.js";
+import { CompetitionSchema, RoundSchema, SubmissionInputSchema, type Competition, type Evaluation, type Round, type Submission } from "./types.js";
+
+export interface AppDeps {
+  store: Store;
+  /** Null when no model is configured. Routes that need one answer 503 with a clear message. */
+  model: ModelPort | null;
+  /** Local mode has no sign-in. Replace with an authenticated resolver when the Amplify backend is connected. */
+  resolveOrg?: (c: Context) => string;
+  fetchPage?: (url: string) => Promise<RawRecord>;
+  repoProvider?: (url: string) => Promise<RepoHandle>;
+  /** Hosts allowed in the Host and Origin headers. Guards a local server against DNS-rebinding. Set to null to disable. */
+  allowedHosts?: string[] | null;
+  now?: () => Date;
+  maxModelCallsPerRun?: number;
+}
+
+class HttpError extends Error {
+  constructor(readonly status: 400 | 404 | 409 | 422 | 429 | 503, message: string) {
+    super(message);
+  }
+}
+
+const MappingProfileSchema = z.object({
+  id: z.string().min(1),
+  sourceName: z.string().min(1),
+  format: z.enum(FORMATS),
+  jsonPath: z.string().optional(),
+  titleField: z.string().optional(),
+  statementFields: z.array(z.string().min(1)).min(1),
+  urlField: z.string().optional(),
+  tagFields: z.array(z.string()).optional(),
+});
+
+const ImportBodySchema = z.object({
+  fileName: z.string().min(1).max(200),
+  content: z.string().min(1).max(5_000_000),
+  format: z.enum(FORMATS),
+  sourceName: z.string().min(1).max(200),
+  licenseNote: z.string().max(500).optional(),
+  recordKind: z.enum(["documented_observation", "hypothesis"]).default("documented_observation"),
+  profile: MappingProfileSchema.optional(),
+});
+
+const InvestigateBodySchema = z.object({
+  rubricId: z.string().optional(),
+  rubricVersion: z.number().int().positive().optional(),
+  urls: z.array(z.string().max(2000)).max(5).default([]),
+});
+
+const HumanDecisionSchema = z.object({
+  decidedBy: z.string().trim().min(1).max(200),
+  decision: z.enum(["advance", "decline", "hold"]),
+  reason: z.string().trim().min(1).max(4000),
+});
+
+const AppealSchema = z.object({ openedBy: z.string().trim().min(1).max(200), grounds: z.string().trim().min(1).max(4000) });
+
+const C = { problems: "problems", imports: "imports", rubrics: "rubrics", dossiers: "dossiers", competitions: "competitions", rounds: "rounds", submissions: "submissions", evaluations: "evaluations", decisions: "decisions" } as const;
+
+export function createApp(deps: AppDeps): Hono {
+  const app = new Hono();
+  const now = () => (deps.now ?? (() => new Date()))();
+  const org = (c: Context) => (deps.resolveOrg ? deps.resolveOrg(c) : "local");
+  const allowed = deps.allowedHosts === undefined ? ["localhost", "127.0.0.1", "[::1]"] : deps.allowedHosts;
+  let running = 0;
+
+  // Local servers can be reached from a web page the user visits (DNS rebinding). Refuse unknown Host and Origin headers.
+  app.use("*", async (c, next) => {
+    if (allowed) {
+      let rawHost = c.req.header("host");
+      if (!rawHost) {
+        try {
+          rawHost = new URL(c.req.url).host;
+        } catch {
+          rawHost = "";
+        }
+      }
+      const host = rawHost.replace(/:\d+$/, "");
+      if (!allowed.includes(host)) return c.json({ error: "Host not allowed." }, 403);
+      const origin = c.req.header("origin");
+      if (origin) {
+        try {
+          const oh = new URL(origin).hostname.replace(/^\[|\]$/g, "");
+          if (!allowed.map((a) => a.replace(/^\[|\]$/g, "")).includes(oh)) return c.json({ error: "Origin not allowed." }, 403);
+        } catch {
+          return c.json({ error: "Origin not allowed." }, 403);
+        }
+      }
+    }
+    await next();
+  });
+  app.use("/api/*", bodyLimit({ maxSize: 6 * 1024 * 1024, onError: (c) => c.json({ error: "Request body too large." }, 413) }));
+
+  app.onError((err, c) => {
+    if (err instanceof HttpError) return c.json({ error: err.message }, err.status);
+    if (err instanceof ZodError) return c.json({ error: "Invalid request.", issues: err.issues.map((i) => ({ path: i.path.join("."), message: i.message })) }, 400);
+    if (err instanceof InvalidRubricError) return c.json({ error: err.message }, 400);
+    if (err instanceof RubricEvaluationError) return c.json({ error: err.message }, 422);
+    if (err instanceof SyntaxError) return c.json({ error: "Body is not valid JSON." }, 400);
+    console.error("Unhandled error:", err);
+    return c.json({ error: "Internal error." }, 500);
+  });
+
+  const body = async <S extends z.ZodType>(c: Context, schema: S): Promise<z.infer<S>> => schema.parse(await c.req.json());
+  const requireModel = (): ModelPort => {
+    if (!deps.model) throw new HttpError(503, "No model is configured. Set AWS credentials with Bedrock access (see docs/PENDING.md).");
+    return deps.model;
+  };
+  const guard = async <T>(fn: () => Promise<T>): Promise<T> => {
+    if (running >= 2) throw new HttpError(429, "Too many evaluations are running. Try again shortly.");
+    running++;
+    try {
+      return await fn();
+    } finally {
+      running--;
+    }
+  };
+
+  async function seedRubric(orgId: string) {
+    const key = `${DEADCODE_PROBLEM_DISCOVERY_RUBRIC.id}@${DEADCODE_PROBLEM_DISCOVERY_RUBRIC.version}`;
+    if (!(await deps.store.get(orgId, C.rubrics, key))) await deps.store.put(orgId, C.rubrics, key, DEADCODE_PROBLEM_DISCOVERY_RUBRIC);
+  }
+  async function loadRubric(orgId: string, id: string, version?: number): Promise<Rubric> {
+    await seedRubric(orgId);
+    const all = (await deps.store.list<Rubric>(orgId, C.rubrics)).filter((r) => r.id === id);
+    if (all.length === 0) throw new HttpError(404, `Rubric '${id}' not found.`);
+    const pick = version ? all.find((r) => r.version === version) : all.sort((a, b) => b.version - a.version)[0];
+    if (!pick) throw new HttpError(404, `Rubric '${id}' version ${version} not found.`);
+    return pick;
+  }
+
+  // ---------- meta ----------
+  app.get("/api/health", (c) => c.json({ ok: true, mode: "local", authentication: "none (local mode)", modelConfigured: deps.model !== null, model: deps.model?.id ?? null, webSearch: "not_configured" }));
+  app.get("/api/stage-presets", (c) => c.json({ stages: STAGES, presets: STAGE_PRESETS, criteriaSuggestions: STAGE_CRITERIA_SUGGESTIONS }));
+
+  // ---------- imports and problems ----------
+  app.post("/api/imports", async (c) => {
+    const orgId = org(c);
+    const b = await body(c, ImportBodySchema);
+    const { records, report } = await importFile({
+      fileName: b.fileName, content: b.content, format: b.format, sourceName: b.sourceName,
+      ...(b.licenseNote ? { licenseNote: b.licenseNote } : {}), ...(b.profile ? { profile: b.profile as MappingProfile } : {}), now: now(),
+    });
+    if (report.needsMapping || !report.usedProfile) return c.json({ report, stored: 0, duplicateGroups: 0 });
+
+    const problems = await normalizeRecords(records, report.usedProfile, b.recordKind, now().toISOString());
+    for (const p of problems) {
+      const existing = await deps.store.get<ProblemRecord>(orgId, C.problems, p.id);
+      await deps.store.put(orgId, C.problems, p.id, existing ? { ...p, createdAt: existing.createdAt } : p);
+    }
+    const regrouped = await groupDuplicates(await deps.store.list<ProblemRecord>(orgId, C.problems));
+    for (const p of regrouped) await deps.store.put(orgId, C.problems, p.id, p);
+    await deps.store.put(orgId, C.imports, `imp_${report.fileHash.slice(0, 16)}`, { ...report, importedAt: now().toISOString(), recordKind: b.recordKind, flaggedRecords: records.filter((r) => r.flags.length > 0).length });
+    return c.json({
+      report, stored: problems.length, flaggedRecords: records.filter((r) => r.flags.length > 0).length,
+      duplicateGroups: new Set(regrouped.filter((p) => p.duplicateGroupId).map((p) => p.duplicateGroupId)).size,
+    });
+  });
+  app.get("/api/imports", async (c) => c.json((await deps.store.list<{ importedAt: string }>(org(c), C.imports)).sort((a, b) => b.importedAt.localeCompare(a.importedAt))));
+
+  app.get("/api/problems", async (c) => {
+    const q = (c.req.query("q") ?? "").toLowerCase();
+    const kind = c.req.query("kind");
+    let all = await deps.store.list<ProblemRecord>(org(c), C.problems);
+    if (kind === "documented_observation" || kind === "hypothesis") all = all.filter((p) => p.kind === kind);
+    if (q) all = all.filter((p) => `${p.title ?? ""} ${p.statement}`.toLowerCase().includes(q));
+    all.sort((a, b) => b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id));
+    return c.json(all.slice(0, 500));
+  });
+  app.get("/api/problems/:id", async (c) => {
+    const p = await deps.store.get<ProblemRecord>(org(c), C.problems, c.req.param("id"));
+    if (!p) throw new HttpError(404, "Problem not found.");
+    const dossiers = (await deps.store.list<Dossier & { id: string }>(org(c), C.dossiers)).filter((d) => d.problem.id === p.id).sort((a, b) => b.generatedAt.localeCompare(a.generatedAt));
+    return c.json({ problem: p, dossiers: dossiers.map((d) => ({ id: d.id, generatedAt: d.generatedAt, verdict: d.result.verdict, lowerBound: d.result.lowerBound, upperBound: d.result.upperBound, coverage: d.result.coverage, rubricId: d.result.rubricId, rubricVersion: d.result.rubricVersion })) });
+  });
+  app.post("/api/problems", async (c) => {
+    const { text } = await body(c, z.object({ text: z.string().min(3).max(5000) }));
+    const p = await userIdeaRecord(text, now());
+    await deps.store.put(org(c), C.problems, p.id, p);
+    return c.json(p, 201);
+  });
+  app.delete("/api/problems/:id", async (c) => {
+    if (!(await deps.store.delete(org(c), C.problems, c.req.param("id")))) throw new HttpError(404, "Problem not found.");
+    return c.json({ ok: true });
+  });
+
+  // ---------- rubrics ----------
+  app.get("/api/rubrics", async (c) => {
+    await seedRubric(org(c));
+    const all = await deps.store.list<Rubric>(org(c), C.rubrics);
+    const latest = new Map<string, Rubric>();
+    for (const r of all) if (!latest.has(r.id) || (latest.get(r.id) as Rubric).version < r.version) latest.set(r.id, r);
+    return c.json([...latest.values()]);
+  });
+  app.get("/api/rubrics/:id", async (c) => {
+    await seedRubric(org(c));
+    const all = (await deps.store.list<Rubric>(org(c), C.rubrics)).filter((r) => r.id === c.req.param("id")).sort((a, b) => a.version - b.version);
+    if (all.length === 0) throw new HttpError(404, "Rubric not found.");
+    return c.json(await Promise.all(all.map(async (r) => ({ rubric: r, hash: await rubricHash(r) }))));
+  });
+  app.post("/api/rubrics", async (c) => {
+    const orgId = org(c);
+    await seedRubric(orgId);
+    const rubric = parseRubric((await c.req.json()) as unknown);
+    const versions = (await deps.store.list<Rubric>(orgId, C.rubrics)).filter((r) => r.id === rubric.id);
+    const max = versions.reduce((m, r) => Math.max(m, r.version), 0);
+    if (rubric.version !== max + 1) throw new HttpError(409, `Rubric versions are immutable. The next version of '${rubric.id}' must be ${max + 1}.`);
+    await deps.store.put(orgId, C.rubrics, `${rubric.id}@${rubric.version}`, rubric);
+    return c.json({ rubric, hash: await rubricHash(rubric) }, 201);
+  });
+
+  // ---------- investigate (Innovator) ----------
+  app.post("/api/problems/:id/investigate", async (c) => {
+    const orgId = org(c);
+    const model = requireModel();
+    const b = await body(c, InvestigateBodySchema);
+    const problem = await deps.store.get<ProblemRecord>(orgId, C.problems, c.req.param("id"));
+    if (!problem) throw new HttpError(404, "Problem not found.");
+    const rubric = await loadRubric(orgId, b.rubricId ?? DEADCODE_PROBLEM_DISCOVERY_RUBRIC.id, b.rubricVersion);
+
+    const extra: SourceDocument[] = [];
+    const fetchWarnings: string[] = [];
+    for (const url of b.urls) {
+      try {
+        extra.push(await sourceFromRaw(await (deps.fetchPage ?? ((u: string) => fetchPublicPage(u)))(url)));
+      } catch (e) {
+        fetchWarnings.push(`Could not read ${url}: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    }
+    const corpus = new Corpus((await deps.store.list<ProblemRecord>(orgId, C.problems)).filter((p) => p.kind === "documented_observation"));
+    const dossier = await guard(() =>
+      investigateProblem({ problem, corpus, extraSources: extra, rubric, model: new BudgetedModel(model, { maxCalls: deps.maxModelCallsPerRun ?? 30 }), now: now() }),
+    );
+    dossier.warnings.unshift(...fetchWarnings);
+    const id = `dos_${(await sha256Hex(`${problem.id}|${dossier.result.rubricHash}|${dossier.generatedAt}`)).slice(0, 16)}`;
+    await deps.store.put(orgId, C.dossiers, id, { ...dossier, id });
+    return c.json({ ...dossier, id });
+  });
+  app.get("/api/dossiers/:id", async (c) => {
+    const d = await deps.store.get(org(c), C.dossiers, c.req.param("id"));
+    if (!d) throw new HttpError(404, "Dossier not found.");
+    return c.json(d);
+  });
+
+  // ---------- competitions, rounds, submissions (Evaluator) ----------
+  app.post("/api/competitions", async (c) => {
+    const b = await body(c, z.object({ name: z.string().min(1).max(200), description: z.string().max(2000).optional() }));
+    const comp: Competition = CompetitionSchema.parse({ id: `comp_${(await sha256Hex(`${b.name}|${now().toISOString()}`)).slice(0, 12)}`, name: b.name, description: b.description ?? "", createdAt: now().toISOString() });
+    await deps.store.put(org(c), C.competitions, comp.id, comp);
+    return c.json(comp, 201);
+  });
+  app.get("/api/competitions", async (c) => c.json((await deps.store.list<Competition>(org(c), C.competitions)).sort((a, b) => b.createdAt.localeCompare(a.createdAt))));
+  app.get("/api/competitions/:id/rounds", async (c) => c.json((await deps.store.list<Round>(org(c), C.rounds)).filter((r) => r.competitionId === c.req.param("id"))));
+  app.post("/api/competitions/:id/rounds", async (c) => {
+    const orgId = org(c);
+    const comp = await deps.store.get<Competition>(orgId, C.competitions, c.req.param("id"));
+    if (!comp) throw new HttpError(404, "Competition not found.");
+    const input = RoundSchema.omit({ id: true, competitionId: true }).parse(await c.req.json());
+    const rubric = parseRubric(input.rubric);
+    const id = `round_${(await sha256Hex(`${comp.id}|${input.roundName}|${now().toISOString()}`)).slice(0, 12)}`;
+    const round: Round = { ...input, rubric, id, competitionId: comp.id };
+    await deps.store.put(orgId, C.rounds, id, round);
+    return c.json(round, 201);
+  });
+  app.get("/api/rounds/:id", async (c) => {
+    const r = await deps.store.get<Round>(org(c), C.rounds, c.req.param("id"));
+    if (!r) throw new HttpError(404, "Round not found.");
+    return c.json(r);
+  });
+  app.post("/api/rounds/:id/submissions", async (c) => {
+    const orgId = org(c);
+    const round = await deps.store.get<Round>(orgId, C.rounds, c.req.param("id"));
+    if (!round) throw new HttpError(404, "Round not found.");
+    const b = await body(c, SubmissionInputSchema);
+    const id = `sub_${(await sha256Hex(`${round.id}|${b.team}|${now().toISOString()}|${Math.random()}`)).slice(0, 12)}`;
+    const sub: Submission = { ...b, id, roundId: round.id, createdAt: now().toISOString() };
+    await deps.store.put(orgId, C.submissions, id, sub);
+    return c.json(sub, 201);
+  });
+  app.get("/api/rounds/:id/submissions", async (c) => {
+    const orgId = org(c);
+    const subs = (await deps.store.list<Submission>(orgId, C.submissions)).filter((s) => s.roundId === c.req.param("id"));
+    const evals = await deps.store.list<Evaluation>(orgId, C.evaluations);
+    const decisions = await deps.store.list<DecisionRecord>(orgId, C.decisions);
+    return c.json(
+      subs.sort((a, b) => a.createdAt.localeCompare(b.createdAt)).map((s) => {
+        const e = evals.filter((x) => x.submissionId === s.id).sort((a, b) => b.generatedAt.localeCompare(a.generatedAt))[0];
+        const d = e ? decisions.find((x) => x.id === e.decisionId) : undefined;
+        return { id: s.id, team: s.team, createdAt: s.createdAt, artifactTypes: s.artifacts.map((a) => a.type), evaluationId: e?.id ?? null, recommendation: e?.recommendation.recommendation ?? null, humanDecision: d?.humanDecision?.decision ?? null, final: d ? isFinal(d) : false };
+      }),
+    );
+  });
+  app.get("/api/submissions/:id", async (c) => {
+    const s = await deps.store.get<Submission>(org(c), C.submissions, c.req.param("id"));
+    if (!s) throw new HttpError(404, "Submission not found.");
+    return c.json(s);
+  });
+  app.post("/api/submissions/:id/evaluate", async (c) => {
+    const orgId = org(c);
+    const model = requireModel();
+    const sub = await deps.store.get<Submission>(orgId, C.submissions, c.req.param("id"));
+    if (!sub) throw new HttpError(404, "Submission not found.");
+    const round = await deps.store.get<Round>(orgId, C.rounds, sub.roundId);
+    if (!round) throw new HttpError(404, "Round not found.");
+    const independentRecords = (await deps.store.list<ProblemRecord>(orgId, C.problems)).filter((p) => p.kind === "documented_observation");
+    const { evaluation, decision } = await guard(() =>
+      evaluateSubmission({ model: new BudgetedModel(model, { maxCalls: deps.maxModelCallsPerRun ?? 60 }), independentRecords, ...(deps.repoProvider ? { repoProvider: deps.repoProvider } : {}), now: now() }, round, sub),
+    );
+    await deps.store.put(orgId, C.evaluations, evaluation.id, evaluation);
+    await deps.store.put(orgId, C.decisions, decision.id, decision);
+    return c.json({ evaluation, decision });
+  });
+  app.get("/api/evaluations/:id", async (c) => {
+    const orgId = org(c);
+    const e = await deps.store.get<Evaluation>(orgId, C.evaluations, c.req.param("id"));
+    if (!e) throw new HttpError(404, "Evaluation not found.");
+    const decision = await deps.store.get<DecisionRecord>(orgId, C.decisions, e.decisionId);
+    return c.json({ evaluation: e, decision });
+  });
+  app.post("/api/decisions/:id/human", async (c) => {
+    const orgId = org(c);
+    const rec = await deps.store.get<DecisionRecord>(orgId, C.decisions, c.req.param("id"));
+    if (!rec) throw new HttpError(404, "Decision not found.");
+    const b = await body(c, HumanDecisionSchema);
+    const updated = recordHumanDecision(rec, { ...b, decidedAt: now().toISOString() });
+    await deps.store.put(orgId, C.decisions, updated.id, updated);
+    return c.json(updated);
+  });
+  app.post("/api/decisions/:id/appeals", async (c) => {
+    const orgId = org(c);
+    const rec = await deps.store.get<DecisionRecord>(orgId, C.decisions, c.req.param("id"));
+    if (!rec) throw new HttpError(404, "Decision not found.");
+    const b = await body(c, AppealSchema);
+    const updated = openAppeal(rec, { id: `app_${rec.appeals.length + 1}`, openedBy: b.openedBy, openedAt: now().toISOString(), grounds: b.grounds });
+    await deps.store.put(orgId, C.decisions, updated.id, updated);
+    return c.json(updated, 201);
+  });
+
+  return app;
+}
