@@ -15,7 +15,9 @@
                     "start":  "npm run start -w @reamplify/server",
                     "e2e:browser":  "node scripts/e2e-browser.mjs",
                     "smoke:http":  "node scripts/live-http.mjs",
-                    "smoke:models":  "tsx scripts/live-smoke.ts"
+                    "smoke:models":  "tsx scripts/live-smoke.ts",
+                    "release:check":  "node scripts/check-readme-claims.mjs",
+                    "check:diagrams":  "node scripts/check-readme-diagrams.mjs"
                 },
     "devDependencies":  {
                             "@types/node":  "26.6.12",

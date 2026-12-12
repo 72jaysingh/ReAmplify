@@ -32,3 +32,12 @@ Tests use `ScriptedModel`, a test double. Only the smoke scripts and `e2e:browse
 
 ## Git
 Do not commit until the user has accepted the work. `.kiro/steering/` is git-ignored and stays that way. `data/imports/` is git-ignored because it holds third-party data.
+
+## README is the target
+
+README.md is written as the finished product and drives the build. Its format follows the owner's README standard (global steering eadme-standard).
+- Every claim in it must become true. `docs/README_CLAIMS.md` records the status of each claim. Update the row in the same commit that changes the code.
+- Change the README when a decision changes. Do not leave a claim that the code will not meet.
+- Never add invented numbers, benchmarks or screenshots of screens that do not exist.
+- The repository stays **private** until `npm run release:check` passes with every claim built. Do not push this README to a public repository.
+- `npm run check:diagrams` renders the README's Mermaid diagrams with the real parser.
