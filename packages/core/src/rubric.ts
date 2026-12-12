@@ -105,9 +105,9 @@ export function nextRubricVersion(rubric: Rubric, changes: Partial<Omit<Rubric, 
  * The rubric from the project proposal. The seven criteria and weights come from `docs/PROJECT_CONTEXT.json`.
  * The thresholds are NOT in the proposal. They are illustrative engineering placeholders that the team must confirm.
  */
-export const DEADCODE_PROBLEM_DISCOVERY_RUBRIC: Rubric = parseRubric({
-  id: "deadcode-problem-discovery",
-  name: "DeadCode Labs Problem Discovery Rubric",
+export const ZECODE_PROBLEM_DISCOVERY_RUBRIC: Rubric = parseRubric({
+  id: "zecode-problem-discovery",
+  name: "ZeCode Labs Problem Discovery Rubric",
   version: 1,
   totalWeight: 100,
   criteria: [

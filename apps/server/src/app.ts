@@ -2,7 +2,7 @@ import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { z, ZodError } from "zod";
 import {
-  DEADCODE_PROBLEM_DISCOVERY_RUBRIC,
+  ZECODE_PROBLEM_DISCOVERY_RUBRIC,
   InvalidRubricError,
   RubricEvaluationError,
   STAGE_CRITERIA_SUGGESTIONS,
@@ -142,8 +142,8 @@ export function createApp(deps: AppDeps): Hono {
   };
 
   async function seedRubric(orgId: string) {
-    const key = `${DEADCODE_PROBLEM_DISCOVERY_RUBRIC.id}@${DEADCODE_PROBLEM_DISCOVERY_RUBRIC.version}`;
-    if (!(await deps.store.get(orgId, C.rubrics, key))) await deps.store.put(orgId, C.rubrics, key, DEADCODE_PROBLEM_DISCOVERY_RUBRIC);
+    const key = `${ZECODE_PROBLEM_DISCOVERY_RUBRIC.id}@${ZECODE_PROBLEM_DISCOVERY_RUBRIC.version}`;
+    if (!(await deps.store.get(orgId, C.rubrics, key))) await deps.store.put(orgId, C.rubrics, key, ZECODE_PROBLEM_DISCOVERY_RUBRIC);
   }
   async function loadRubric(orgId: string, id: string, version?: number): Promise<Rubric> {
     await seedRubric(orgId);
@@ -241,7 +241,7 @@ export function createApp(deps: AppDeps): Hono {
     const b = await body(c, InvestigateBodySchema);
     const problem = await deps.store.get<ProblemRecord>(orgId, C.problems, c.req.param("id"));
     if (!problem) throw new HttpError(404, "Problem not found.");
-    const rubric = await loadRubric(orgId, b.rubricId ?? DEADCODE_PROBLEM_DISCOVERY_RUBRIC.id, b.rubricVersion);
+    const rubric = await loadRubric(orgId, b.rubricId ?? ZECODE_PROBLEM_DISCOVERY_RUBRIC.id, b.rubricVersion);
 
     const extra: SourceDocument[] = [];
     const fetchWarnings: string[] = [];

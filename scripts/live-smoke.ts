@@ -1,6 +1,6 @@
 // Live smoke test against real Bedrock models. Uses SYNTHETIC records, so its output is a test of the pipeline, not research.
 // Run: npx tsx scripts/live-smoke.ts
-import { DEADCODE_PROBLEM_DISCOVERY_RUBRIC as RUBRIC } from "@reamplify/core";
+import { ZECODE_PROBLEM_DISCOVERY_RUBRIC as RUBRIC } from "@reamplify/core";
 import { Corpus, importFile, normalizeRecords, type MappingProfile } from "@reamplify/ingest";
 import { BedrockModel, BudgetedModel, DEFAULT_BEDROCK_MODEL_IDS, FallbackChain, investigateProblem } from "@reamplify/agents";
 

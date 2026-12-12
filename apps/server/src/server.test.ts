@@ -124,14 +124,14 @@ describe("rubrics are immutable and versioned", () => {
   it("seeds the proposal rubric and enforces the next version number", async () => {
     const { call } = client();
     const list = await call("GET", "/api/rubrics");
-    expect(list.body[0].id).toBe("deadcode-problem-discovery");
+    expect(list.body[0].id).toBe("zecode-problem-discovery");
     const v1 = list.body[0];
     const v2 = { ...v1, version: 2, thresholds: { ...v1.thresholds, qualify: 75 } };
     expect((await call("POST", "/api/rubrics", v2)).status).toBe(201);
     expect((await call("POST", "/api/rubrics", v2)).status).toBe(409);
     expect((await call("POST", "/api/rubrics", { ...v1, version: 5 })).status).toBe(409);
     expect((await call("POST", "/api/rubrics", { ...v1, version: 3, criteria: v1.criteria.slice(1) })).status).toBe(400);
-    const versions = await call("GET", "/api/rubrics/deadcode-problem-discovery");
+    const versions = await call("GET", "/api/rubrics/zecode-problem-discovery");
     expect(versions.body.map((x: any) => x.rubric.version)).toEqual([1, 2]);
     expect(versions.body[0].hash).not.toBe(versions.body[1].hash);
   });

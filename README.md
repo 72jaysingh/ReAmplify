@@ -940,6 +940,6 @@ npm run aws:destroy     # preview, confirm, delete everything tagged for this pr
 
 <div align="center">
 
-<sub>MIT License · Built by DeadCode Labs</sub>
+<sub>MIT License · Built by ZeCode Labs</sub>
 
 </div>

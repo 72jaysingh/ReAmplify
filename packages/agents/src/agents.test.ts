@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { DEADCODE_PROBLEM_DISCOVERY_RUBRIC as RUBRIC, sha256Hex, type ProblemRecord } from "@reamplify/core";
+import { ZECODE_PROBLEM_DISCOVERY_RUBRIC as RUBRIC, sha256Hex, type ProblemRecord } from "@reamplify/core";
 import { Corpus, importFile, normalizeRecords, type MappingProfile } from "@reamplify/ingest";
 import {
   AllModelsFailedError,

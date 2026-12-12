@@ -59,6 +59,6 @@ Last updated against the repository at the commit that added this file. Update a
 | 49 | Environment variables in the Configuration block | built | Read in `apps/server/src/main.ts` |
 | 50 | Screenshots are of the real interface | built | Captured by `scripts/e2e-browser.mjs`. Retake after any visible UI change |
 | 51 | Team: Utkarsh Singh, Jay Singh, Akash Tiwari, each with GitHub, LinkedIn and Portfolio links | partial | Names confirmed by the owner. The nine links are `#TODO-` placeholders until the owner supplies them |
-| 52 | MIT License | confirm | `LICENSE` file added with holder "DeadCode Labs". Confirm the choice and the holder name |
+| 52 | MIT License | confirm | `LICENSE` file added with holder "ZeCode Labs". Confirm the choice and the holder name |
 | 53 | A published validation report and a public verification page | planned | Listed only as planned work. Metrics and ground truth not yet defined |
 | 54 | Design: case-file visual system | confirm | `DESIGN.md` is provisional and not approved |

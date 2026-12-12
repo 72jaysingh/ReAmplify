@@ -4,7 +4,7 @@
     "repository_name": "ReAmplify",
     "final_product_name": null,
     "concept_name": "Innovation Intelligence and Evaluation Platform",
-    "team": "DeadCode Labs",
+    "team": "ZeCode Labs",
     "competition": "AWS Amplify Hackathon",
     "project_number": 1,
     "document_version": "1.0",
@@ -181,7 +181,7 @@
         ]
       },
       "example_rubric": {
-        "name": "DeadCode Labs Problem Discovery Rubric",
+        "name": "ZeCode Labs Problem Discovery Rubric",
         "official_aws_criteria": false,
         "total_weight": 100,
         "criteria": [

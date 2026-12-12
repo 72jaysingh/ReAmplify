@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  DEADCODE_PROBLEM_DISCOVERY_RUBRIC as RUBRIC,
+  ZECODE_PROBLEM_DISCOVERY_RUBRIC as RUBRIC,
   EvidenceSchema,
   CriterionAssessmentSchema,
   RubricEvaluationError,
