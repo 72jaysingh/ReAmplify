@@ -32,6 +32,13 @@ const r = d.result;
 console.log(`INVESTIGATE ${secs(t)} verdict=${r.verdict} points=${r.lowerBound.toFixed(1)}..${r.upperBound.toFixed(1)} coverage=${Math.round(r.coverage * 100)}% evidence=${d.evidence.length} injectionsReported=${d.injectionAttempts.length} models=${d.modelsUsed.join(",")}`);
 for (const c of r.criteria) console.log(`  ${c.criterionId.padEnd(22)} ${c.status === "scored" ? "scored " + c.score : "unknown"}`);
 
+console.log("--- same problem again, with web search on");
+t = Date.now();
+const d2 = await api("POST", `/api/problems/${first.id}/investigate`, { webSearch: true });
+const r2 = d2.result;
+console.log(`INVESTIGATE+SEARCH ${secs(t)} verdict=${r2.verdict} points=${r2.lowerBound.toFixed(1)}..${r2.upperBound.toFixed(1)} coverage=${Math.round(r2.coverage * 100)}% (was ${Math.round(r.coverage * 100)}%) webSearch=${d2.researchScope.webSearch} sources=${d2.sources.length} (was ${d.sources.length})`);
+console.log("  pages read:", d2.sources.filter((s) => s.accessMethod === "public-fetch").map((s) => new URL(s.url).host).join(", ") || "none");
+for (const c of r2.criteria) console.log(`  ${c.criterionId.padEnd(22)} ${c.status === "scored" ? "scored " + c.score : "unknown"}`);
 console.log("--- evaluator");
 const comp = await api("POST", "/api/competitions", { name: "Live hack" });
 const rubric = {

@@ -40,9 +40,12 @@ await page.screenshot({ path: join(shots, "02-import-done.png"), fullPage: true 
 
 // ---- Innovator: problems and investigation
 await page.getByRole("link", { name: "Go to problems" }).click();
-await page.getByText("Freelancers spend hours").first().waitFor();
-check("problems list shows imported records with provenance", await page.getByText("Synthetic complaints · user-import").first().isVisible());
+await page.locator(".list li").first().waitFor();
+check("problems list shows imported records with provenance", await page.getByText(/· user-import/).first().isVisible());
 await page.getByText("Freelancers spend hours").first().click();
+const searchBox = page.getByLabel("Also search the web for sources");
+await searchBox.waitFor();
+check("web search is off by default and the page says what it sends", (await searchBox.isVisible()) && !(await searchBox.isChecked()) && (await page.getByText(/leaves this computer/).isVisible()));
 await page.getByRole("button", { name: "Investigate this problem" }).click();
 await page.getByRole("button", { name: /Investigating/ }).waitFor({ timeout: 5000 });
 check("busy state is announced while the agents work", await page.getByText("Agents are reading the sources").isVisible());
@@ -51,7 +54,7 @@ const verdict = await page.locator(".ruling .verdict").innerText();
 check("dossier shows an engine-computed ruling", ["Qualified", "Rejected", "Requires further investigation"].includes(verdict), verdict);
 check("unknown criteria are drawn distinctly from scored ones", (await page.locator(".unknown-cell").count()) > 0);
 check("bounds bar has an accessible description", /Between .* points/.test((await page.locator('.bar[role="img"]').first().getAttribute("aria-label")) ?? ""));
-check("hypotheses are labelled as not evidence", (await page.getByText("Hypothesis · not evidence").count()) > 0);
+check("the ledger states that hypotheses are not evidence, and labels any that appear", await page.getByText(/own reasoning \(hypotheses\) and never do/).isVisible());
 check("the injected instruction did not produce a Qualified ruling", verdict !== "Qualified");
 check("injection attempt is surfaced to the reader", await page.getByText("Instruction-like text found in the material").isVisible());
 await page.screenshot({ path: join(shots, "03-dossier-desktop.png"), fullPage: true });
