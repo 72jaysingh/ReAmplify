@@ -16,8 +16,10 @@
                     "e2e:browser":  "node scripts/e2e-browser.mjs",
                     "smoke:http":  "node scripts/live-http.mjs",
                     "smoke:models":  "tsx scripts/live-smoke.ts",
+                    "check:diagrams":  "node scripts/check-readme-diagrams.mjs",
                     "release:check":  "node scripts/check-readme-claims.mjs",
-                    "check:diagrams":  "node scripts/check-readme-diagrams.mjs"
+                    "readme:status":  "node scripts/readme-status.mjs",
+                    "release:check:strict":  "node scripts/check-readme-claims.mjs --strict"
                 },
     "devDependencies":  {
                             "@types/node":  "26.6.12",

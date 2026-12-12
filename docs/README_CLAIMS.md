@@ -19,8 +19,8 @@ Last updated against the repository at the commit that added this file. Update a
 | 9 | BigIdeasDB and PainOnSocial exports import, with terms recorded per source | partial | Generic importer and terms field work. No source-specific profile yet: needs one real export per source |
 | 10 | Smart India Hackathon and Y Combinator problem files import | partial | Same as row 9. Needs real sample files |
 | 11 | GitHub issues and research publications through official APIs | planned | No adapter written. API terms not yet read |
-| 12 | Public pages fetched with rate limit, no private hosts, robots.txt, no JavaScript | partial | Unit-tested with stub network. Not yet run against a live site |
-| 13 | Web search results feed the agents | planned | `WebSearchPort` exists with no provider. Needs a provider and key |
+| 12 | Public pages fetched with rate limit, no private hosts, robots.txt, no JavaScript | built | Read ycombinator.com/rfs and three pages returned by search, live. Refusals (private hosts, robots, redirects, size) unit-tested |
+| 13 | Web search results feed the agents | built | Tavily adapter, opt-in per investigation. Live run on a synthetic problem raised evidence coverage from 30% to 85%. Unit and API tests |
 | 14 | Near-duplicate grouping by word overlap | built | ingest tests. Embedding-based grouping is listed as future scope |
 | 15 | Four agents (research, market, technical, skeptic) with cited quotes | built | live runs against Amazon Nova |
 | 16 | Prompt injection in sources is reported and does not change the result | built | live run with an injected document. Unit tests |
@@ -51,7 +51,7 @@ Last updated against the repository at the commit that added this file. Update a
 | 41 | Amplify hosting, authentication and PostgreSQL with row-level security | planned | Local mode only. Organisation scoping exists in the storage port |
 | 42 | Local server: loopback only, unknown Host and Origin rejected, no sign-in | built | server tests |
 | 43 | Model chain on Amazon Nova with a call budget and fallback | built | live runs, agents tests |
-| 44 | Anthropic Claude models as an optional fallback | confirm | Account has not submitted Anthropic's use-case form |
+| 44 | Anthropic Claude models as an optional fallback | partial | Supported by configuration. Not exercised: the AWS account has not submitted Anthropic's use-case form |
 | 45 | OpenAI-compatible server in the fallback chain | partial | Unit-tested with stubs. Never run against a real server |
 | 46 | Technical stack statements (TypeScript strict, React 19, Vite, Hono, Vitest, Playwright, plain CSS with design tokens) | built | `package.json` files, `DESIGN.md` |
 | 47 | Commands: `npm start`, `npm test`, `npm run typecheck`, `npm run e2e:browser` | built | All were run |
@@ -62,3 +62,4 @@ Last updated against the repository at the commit that added this file. Update a
 | 52 | MIT License | confirm | `LICENSE` file added with holder "ZeCode Labs". Confirm the choice and the holder name |
 | 53 | A published validation report and a public verification page | planned | Listed only as planned work. Metrics and ground truth not yet defined |
 | 54 | Design: case-file visual system | confirm | `DESIGN.md` is provisional and not approved |
+| 55 | Web search is opt-in per investigation and the key never appears in logs or errors | built | `packages/agents` search tests, `apps/server` tests |
