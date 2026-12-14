@@ -64,6 +64,71 @@ export interface Dossier {
     importedSources: number;
     suppliedPages: number;
     webSearch: "used" | "not_configured" | "failed";
+    /** Sources taken from the shared library of collected public posts. */
+    librarySources?: number;
+  };
+  /** Set when the evidence came from earlier research kept in the shared library instead of a new search. */
+  reusedFrom?: { topicId: string; researchedAt: string; summary: string };
+}
+/** Earlier research on a similar problem, as kept in the shared library. Public evidence only. */
+export interface ReusableResearch {
+  topicId: string;
+  summary: string;
+  researchedAt: string;
+  evidence: DossierEvidence[];
+  sources: DossierSource[];
+}
+export interface ReuseInput {
+  problem: ProblemRecord;
+  rubric: Rubric;
+  model: ModelPort;
+  research: ReusableResearch;
+  now?: Date;
+}
+/**
+ * Builds a dossier from evidence found earlier for a similar problem. No search and no agents run, so only the assessment step uses the model.
+ * The ruling is still computed now, from this problem and this rubric. The dossier says where the evidence came from and when.
+ */
+export async function investigateFromLibrary(input: ReuseInput): Promise<Dossier> {
+  const { problem, rubric, model, research } = input;
+  const now = input.now ?? new Date();
+  const warnings: string[] = [`Evidence reused from earlier research on a similar problem (${research.researchedAt.slice(0, 10)}). Nothing new was searched. Check that it applies to this problem.`];
+  const modelsUsed = new Set<string>();
+  const evidence: DossierEvidence[] = [];
+  if (problem.kind === "documented_observation") {
+    const quote = problem.statement.trim().slice(0, 300);
+    if (quote.length >= 12) {
+      const own = EvidenceSchema.parse({
+        id: `ev_${(await sha256Hex(`own|${problem.id}`)).slice(0, 16)}`,
+        claim: `This problem is stated in ${problem.provenance[0]?.sourceName ?? "its source"}.`,
+        quote, kind: "documented_observation", origin: "source", stance: "supports", provenance: problem.provenance,
+      });
+      evidence.push({ evidence: own, role: "problem-record", criteria: [], countsAsEvidence: true });
+    }
+  }
+  const byId = new Map<string, DossierEvidence>();
+  for (const e of [...evidence, ...research.evidence]) if (!byId.has(e.evidence.id)) byId.set(e.evidence.id, e);
+  const uniqueEvidence = [...byId.values()];
+  let assessments: CriterionAssessment[] = [];
+  if (uniqueEvidence.some((e) => e.countsAsEvidence && e.role !== "problem-record")) {
+    try {
+      const proposed = await proposeAssessments(model, rubric, problem.statement, uniqueEvidence.map((e) => e.evidence));
+      assessments = proposed.assessments;
+      warnings.push(...proposed.warnings);
+      modelsUsed.add(proposed.modelId);
+    } catch (e) {
+      warnings.push(`Assessment step failed: ${e instanceof Error ? e.message : String(e)}. Every criterion stays unknown.`);
+    }
+  } else {
+    warnings.push("The earlier research held no documented evidence, so no criterion can be scored.");
+  }
+  const result = await evaluateRubric(rubric, assessments, uniqueEvidence.map((e) => e.evidence));
+  warnings.push(...result.warnings);
+  return {
+    problem, generatedAt: now.toISOString(), sources: research.sources, evidence: uniqueEvidence, droppedFindings: [], gaps: [], injectionAttempts: [],
+    assessments, result, modelsUsed: [...modelsUsed], warnings,
+    researchScope: { importedSources: 0, suppliedPages: 0, webSearch: "not_configured" },
+    reusedFrom: { topicId: research.topicId, researchedAt: research.researchedAt, summary: research.summary },
   };
 }
 
@@ -81,7 +146,8 @@ export async function investigateProblem(input: InvestigateInput): Promise<Dossi
   const sources: SourceDocument[] = [];
   const hits = input.corpus.search(problem.statement, input.maxCorpusSources ?? 8, problem.id).filter((h) => h.record.kind === "documented_observation");
   for (const h of hits) sources.push(sourceFromProblem(h.record));
-  const importedSources = sources.length;
+  const librarySources = hits.filter((h) => h.record.id.startsWith("lib_")).length;
+  const importedSources = sources.length - librarySources;
   const suppliedPages = input.extraSources?.length ?? 0;
   if (input.extraSources) sources.push(...input.extraSources);
 
@@ -208,6 +274,6 @@ export async function investigateProblem(input: InvestigateInput): Promise<Dossi
     result,
     modelsUsed: [...modelsUsed],
     warnings,
-    researchScope: { importedSources, suppliedPages, webSearch },
+    researchScope: { importedSources, suppliedPages, webSearch, ...(librarySources ? { librarySources } : {}) },
   };
 }

@@ -116,3 +116,52 @@ export class ScriptedModel implements ModelPort {
     return { text: typeof r === "function" ? r(request) : r, modelId: this.id };
   }
 }
+/**
+ * Spreads calls over several API keys in turn. A key that is rate limited (HTTP 429) rests for a while, longer each time it fails again,
+ * and the next key is tried. A key the provider rejects (401 or 403) rests for an hour. When every key is resting the call fails,
+ * so a fallback chain can move on to the next model. Whether using several accounts is allowed is up to the provider's terms and the owner of the keys.
+ */
+export class KeyRotatingModel implements ModelPort {
+  readonly id: string;
+  private next = 0;
+  private readonly rest: { until: number; strikes: number }[];
+  constructor(private readonly o: { keys: string[]; build: (key: string) => ModelPort; label: string; model: string; restMs?: number; now?: () => number }) {
+    if (o.keys.length === 0) throw new ModelNotConfiguredError("No API keys were given.");
+    this.id = `${o.label}:${o.model}`;
+    this.rest = o.keys.map(() => ({ until: 0, strikes: 0 }));
+  }
+  /** How many keys are ready right now. */
+  ready(): number {
+    const t = (this.o.now ?? Date.now)();
+    return this.rest.filter((r) => r.until <= t).length;
+  }
+  async generate(request: ModelRequest, signal?: AbortSignal): Promise<ModelResponse> {
+    const n = this.o.keys.length;
+    const start = this.next++ % n;
+    let lastError: unknown;
+    for (let k = 0; k < n; k++) {
+      const i = (start + k) % n;
+      const state = this.rest[i] as { until: number; strikes: number };
+      const t = (this.o.now ?? Date.now)();
+      if (state.until > t) continue;
+      try {
+        const res = await this.o.build(this.o.keys[i] as string).generate(request, signal);
+        state.strikes = 0;
+        return res;
+      } catch (e) {
+        lastError = e;
+        const msg = e instanceof Error ? e.message : String(e);
+        if (/HTTP 429/.test(msg)) {
+          state.strikes++;
+          state.until = t + Math.min((this.o.restMs ?? 60_000) * 2 ** (state.strikes - 1), 3_600_000);
+        } else if (/HTTP 40[13]/.test(msg)) {
+          state.until = t + 3_600_000;
+        } else if (signal?.aborted) {
+          throw e;
+        }
+        // any other failure: try the next key without resting this one
+      }
+    }
+    throw new ModelCallError(lastError instanceof Error ? `Every key failed or is resting. Last error: ${lastError.message}` : "Every key is resting after rate limits.", this.id, lastError);
+  }
+}
