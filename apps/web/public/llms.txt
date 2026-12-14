@@ -13,6 +13,19 @@ No sign-in is needed. Nothing here requires a cookie choice. Everything below wo
 5. Open https://reamplify.amplify.app/#/evaluator . Create a competition, add a round, add a submission, press Evaluate. It checks claims in a submission against its public repository and ends with a recommendation that a person must confirm.
 6. Open https://reamplify.amplify.app/#/settings/data to download or delete everything stored for this browser, and /#/legal/privacy for the privacy policy.
 
+## Run the real pipeline from a program (no browser, no cookie, no account)
+
+GET https://reamplify.amplify.app/api/demo/investigate describes the call. To run it once:
+
+    curl -X POST https://reamplify.amplify.app/api/demo/investigate -H "content-type: application/json" -d '{"problem":"Small businesses spend hours each week reconciling supplier invoices by hand."}'
+
+It takes 10 to 40 seconds and returns the dossier as JSON: result.verdict, result.lowerBound and result.upperBound, result.criteria (a score or Unknown for each), evidence with quotes and source links, warnings, modelsUsed. Nothing is stored. It is limited per address and per day, and a 429 answer says which limit was reached.
+
+## Pages with real HTML (readable without JavaScript)
+
+- https://reamplify.amplify.app/sample : the recorded result as a table and a list
+- https://reamplify.amplify.app/guide , /innovator/problems , /evaluator , /library : what each part does, with a link to its interactive version
+
 ## Machine-readable endpoints (all GET, no key)
 
 - /api/health : service status and which model and search provider are configured

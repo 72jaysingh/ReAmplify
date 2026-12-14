@@ -54,3 +54,10 @@ Blocking decisions are in `docs/PLAN.md` section 1 (D1 to D4). This file lists t
 - [ ] Measure the shared-library match: collect pairs of problems a person judges the same or different, then pick the overlap threshold from them. The current threshold (0.45 and 4 shared words) is a guess that let one real pair through.
 - [ ] Remove `.env` copies of `COLLECT_TOKEN` when the schedule exists, or rotate it.
 - [ ] Groq: decide which model to use and compare its verdicts with Nova on the same inputs before relying on it. Keys 5 and 6 add no capacity because they share an organisation with key 4.
+
+## From the outside review of 2026-12-14
+- [ ] Evaluator: a one-click sample evaluation, and repository checks that do not need the `git` program (fetch the archive from GitHub instead).
+- [ ] Make a criterion depend on at least two different sites before it can be scored. Today the recorded sample scores "unmet market need" 7/10 mostly from one vendor site and from statements the team wrote, which does not show the need is unmet. The warning exists, the rule does not.
+- [ ] Separate three kinds of evidence in the rubric: that the problem exists, that existing solutions fall short, that a new one would help.
+- [ ] Cold start: the first request after a deploy or a long idle can return 504. A keep-alive would remove most of it.
+- [ ] Run the whole thing once with a bare AI agent that has a browser and only the link, and record what it did.

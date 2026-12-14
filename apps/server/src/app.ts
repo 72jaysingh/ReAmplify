@@ -52,6 +52,8 @@ export interface AppDeps {
   /** Secret that allows POST /api/library/collect. When absent, collecting over HTTP is closed. */
   collectToken?: string;
   collectKeys?: CollectKeys;
+  /** Reported by /api/health so a visitor is not told a hosted service is a local one. */
+  mode?: "local" | "hosted";
 }
 
 class HttpError extends Error {
@@ -177,7 +179,7 @@ export function createApp(deps: AppDeps): Hono {
   }
 
   // ---------- meta ----------
-  app.get("/api/health", (c) => c.json({ ok: true, mode: "local", authentication: "none (local mode)", modelConfigured: deps.model !== null, model: deps.model?.id ?? null, webSearch: deps.search ? (deps.searchLabel ?? "configured") : "not_configured" }));
+  app.get("/api/health", (c) => c.json({ ok: true, mode: deps.mode ?? "local", authentication: deps.mode === "hosted" ? "none (no sign-in: each browser keeps a private workspace code)" : "none (local mode)", modelConfigured: deps.model !== null, model: deps.model?.id ?? null, webSearch: deps.search ? (deps.searchLabel ?? "configured") : "not_configured" }));
   app.get("/api/stage-presets", (c) => c.json({ stages: STAGES, presets: STAGE_PRESETS, criteriaSuggestions: STAGE_CRITERIA_SUGGESTIONS }));
 
   // ---------- your data: export and delete ----------
@@ -280,6 +282,26 @@ export function createApp(deps: AppDeps): Hono {
     return c.json({ rubric, hash: await rubricHash(rubric) }, 201);
   });
 
+  // A bounded way for a program with no browser to run the real pipeline once, with no cookie, no workspace and nothing stored.
+  const DemoBodySchema = z.object({ problem: z.string().trim().min(20).max(600) });
+  app.get("/api/demo/investigate", (c) => c.json({
+    what: "Runs the real investigation pipeline once on a problem you describe, and returns the dossier. Nothing is stored and nothing is added to the shared library.",
+    method: "POST", contentType: "application/json", body: { problem: "20 to 600 characters describing a problem" },
+    example: `curl -X POST ${new URL(c.req.url).origin}/api/demo/investigate -H "content-type: application/json" -d '{"problem":"Small businesses spend hours each week reconciling supplier invoices by hand."}'`,
+    returns: "The dossier: result.verdict, result.lowerBound and upperBound, result.criteria (a score or Unknown for each), evidence with quotes and source links, warnings and modelsUsed.",
+    limits: "Takes 10 to 40 seconds. Limited per address and per day, and 2 runs at a time. A 429 answer says which limit was reached.",
+  }));
+  app.post("/api/demo/investigate", async (c) => {
+    const model = requireModel();
+    const b = await body(c, DemoBodySchema);
+    const problem = await userIdeaRecord(b.problem, now());
+    const libraryRecords = deps.corpus ? (await deps.corpus.search(problem.statement, 8)).map(corpusItemToRecord) : [];
+    const pageFetcher = deps.fetchPage ?? ((u: string) => fetchPublicPage(u));
+    const dossier = await guard(() =>
+      investigateProblem({ problem, corpus: new Corpus(libraryRecords), rubric: ZECODE_PROBLEM_DISCOVERY_RUBRIC, model: new BudgetedModel(model, { maxCalls: deps.maxModelCallsPerRun ?? 30 }), now: now(), ...(deps.search ? { search: deps.search, fetchPage: pageFetcher } : {}) }),
+    );
+    return c.json({ demo: true, stored: false, ...dossier });
+  });
   // A recorded run, so a visitor (or an automated reviewer) can see a finished result without spending a model call. It is labelled as recorded in the app.
   app.get("/api/sample/dossier", (c) => c.json({ ...sampleDossier, recorded: true }));
   // ---------- shared library ----------

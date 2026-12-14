@@ -70,6 +70,7 @@ const store: Store = hosted ? new PostgresStore(getPool) : new FileStore(dataDir
 const corpus = hosted ? new PostgresCorpus(getPool) : new FileCorpus(resolve(dataDir, "library", "corpus.json"));
 const api = createApp({
   allowedHosts: hosted ? null : undefined,
+  mode: hosted ? "hosted" : "local",
   store,
   corpus,
   ...(process.env.COLLECT_TOKEN ? { collectToken: process.env.COLLECT_TOKEN } : {}),
@@ -85,6 +86,16 @@ if (hosted) {
   root.use("/api/*", async (c, next) => {
     const method = c.req.method;
     if (method === "GET" || method === "HEAD" || method === "OPTIONS") return next();
+    if (c.req.path === "/api/demo/investigate") {
+      // A program with no browser: no workspace, no cookie. Limited by address and by a separate daily total, so it cannot drain the budget.
+      const ip = (c.req.header("x-forwarded-for") ?? "").split(",")[0]?.trim().slice(0, 64) || "unknown";
+      const pool = await getPool();
+      const mine = await countUse(pool, "demo-ip", ip, Number(process.env.REAMPLIFY_DAILY_DEMO_PER_IP ?? 5));
+      if (!mine.allowed) return c.json({ error: "This address has used its daily runs of the demo endpoint. Try again tomorrow, or use the app in a browser.", code: "daily_limit_ip" }, 429);
+      const all = await countUse(pool, "demo-global", "all", Number(process.env.REAMPLIFY_DAILY_DEMO_GLOBAL ?? 100));
+      if (!all.allowed) return c.json({ error: "The demo endpoint has reached its daily total. Try again tomorrow.", code: "daily_limit_global" }, 429);
+      return next();
+    }
     if (c.req.path === "/api/csrf" || c.req.path === "/api/csrf/clear" || c.req.path === "/api/library/collect") return next();
     const ws = workspaceOf(c);
     if (!ws) return c.json({ error: "Your browser has no workspace yet. Allow the necessary storage in Cookie settings, then try again.", code: "workspace_required" }, 400);
@@ -104,7 +115,8 @@ root.route("/", api);
 // The folder comes from a variable on purpose: the hosting adapter's dependency tracer must not treat the web bundle as server code.
 const webDir = process.env.REAMPLIFY_WEB_DIR ?? ["apps", "web", "dist"].join("/");
 if (!hosted && existsSync(resolve(webDir))) {
-  root.use("/*", serveStatic({ root: webDir }));
+  // A path such as /sample is served from sample/index.html when the build pre-rendered that page.
+  root.use("/*", serveStatic({ root: webDir, rewriteRequestPath: (p) => (!/\.[a-z0-9]+$/i.test(p) && existsSync(resolve(webDir, `.${p}`, "index.html")) ? `${p.replace(/\/$/, "")}/index.html` : p) }));
   root.get("*", serveStatic({ path: `${webDir}/index.html` }));
 }
 // Bind to loopback only. Local mode has no sign-in.

@@ -70,6 +70,27 @@ export interface Dossier {
   /** Set when the evidence came from earlier research kept in the shared library instead of a new search. */
   reusedFrom?: { topicId: string; researchedAt: string; summary: string };
 }
+/**
+ * Evidence from one site is one voice, however many agents quote it. This says so when most of the evidence comes from a single site.
+ * Returns null when the evidence is spread out enough or too thin to judge.
+ */
+export function concentrationWarning(evidence: DossierEvidence[]): string | null {
+  const hosts = new Map<string, number>();
+  let total = 0;
+  for (const e of evidence) {
+    if (e.role === "problem-record" || !e.countsAsEvidence) continue;
+    const url = e.evidence.provenance[0]?.sourceUrl;
+    if (!url) continue;
+    let host: string;
+    try { host = new URL(url).host.replace(/^www\./, ""); } catch { continue; }
+    hosts.set(host, (hosts.get(host) ?? 0) + 1);
+    total++;
+  }
+  if (total < 4) return null;
+  const [top, n] = [...hosts.entries()].sort((a, b) => b[1] - a[1])[0] as [string, number];
+  if (n / total <= 0.5) return null;
+  return `${n} of ${total} evidence items come from one site (${top}), and the site may sell a product in this area. Repeated quotes from one site are not independent corroboration: this result rests on ${hosts.size} site${hosts.size === 1 ? "" : "s"}.`;
+}
 /** Earlier research on a similar problem, as kept in the shared library. Public evidence only. */
 export interface ReusableResearch {
   topicId: string;
@@ -124,6 +145,7 @@ export async function investigateFromLibrary(input: ReuseInput): Promise<Dossier
   }
   const result = await evaluateRubric(rubric, assessments, uniqueEvidence.map((e) => e.evidence));
   warnings.push(...result.warnings);
+  { const concentrated = concentrationWarning(uniqueEvidence); if (concentrated) warnings.push(concentrated); }
   return {
     problem, generatedAt: now.toISOString(), sources: research.sources, evidence: uniqueEvidence, droppedFindings: [], gaps: [], injectionAttempts: [],
     assessments, result, modelsUsed: [...modelsUsed], warnings,
@@ -255,6 +277,7 @@ export async function investigateProblem(input: InvestigateInput): Promise<Dossi
 
   const result = await evaluateRubric(rubric, assessments, uniqueEvidence.map((e) => e.evidence));
   warnings.push(...result.warnings);
+  { const concentrated = concentrationWarning(uniqueEvidence); if (concentrated) warnings.push(concentrated); }
 
   return {
     problem,

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { ScriptedModel, tokenize, overlap } from "@reamplify/agents";
+import { ScriptedModel, tokenize, overlap, concentrationWarning, type DossierEvidence } from "@reamplify/agents";
 import { createApp, MemoryStore, type AppDeps } from "./index.js";
 import { MemoryCorpus, collect, contribute, corpusItemToRecord, publicEvidence, topicMatch, type LibraryTopic } from "./library.js";
 import { readFileSync } from "node:fs";
@@ -182,5 +182,46 @@ describe("collecting", () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+});
+describe("demo endpoint for programs without a browser", () => {
+  const PROBLEM = "Hospital night nurses lose forty minutes each shift re-entering the same patient notes into two separate systems.";
+  it("explains itself to a GET, runs the pipeline on a POST, and stores nothing", async () => {
+    const { call, store } = client();
+    const info = await call("GET", "/api/demo/investigate");
+    expect(info.status).toBe(200);
+    expect(info.body.method).toBe("POST");
+    expect(info.body.example).toContain("/api/demo/investigate");
+    const r = await call("POST", "/api/demo/investigate", { problem: PROBLEM });
+    expect(r.status).toBe(200);
+    expect(r.body.demo).toBe(true);
+    expect(r.body.stored).toBe(false);
+    expect(r.body.result.verdict).toBeTruthy();
+    expect(r.body.researchScope.webSearch).toBe("used");
+    expect(await store.list("local", "problems")).toHaveLength(0);
+    expect(await store.list("library", "topics")).toHaveLength(0);
+  });
+  it("rejects a problem that is too short or too long", async () => {
+    const { call } = client();
+    expect((await call("POST", "/api/demo/investigate", { problem: "too short" })).status).toBe(400);
+    expect((await call("POST", "/api/demo/investigate", { problem: "x".repeat(601) })).status).toBe(400);
+  });
+  it("health says whether the service is hosted or local", async () => {
+    expect((await client({ mode: "hosted" }).call("GET", "/api/health")).body.mode).toBe("hosted");
+    expect((await client({ mode: "hosted" }).call("GET", "/api/health")).body.authentication).not.toMatch(/local/);
+    expect((await client().call("GET", "/api/health")).body.mode).toBe("local");
+  });
+});
+describe("evidence concentration", () => {
+  const ev = (url: string, documented = true): DossierEvidence => ({ role: "research", countsAsEvidence: documented, criteria: [], evidence: { provenance: [{ sourceUrl: url }] } } as unknown as DossierEvidence);
+  it("warns when most evidence comes from one site", () => {
+    const w = concentrationWarning([...Array(6).fill(0).map(() => ev("https://www.vendor.example/a")), ev("https://other.example/b")]);
+    expect(w).toMatch(/6 of 7 evidence items come from one site \(vendor\.example\)/);
+    expect(w).toMatch(/2 sites/);
+  });
+  it("stays quiet when evidence is spread out or too thin to judge", () => {
+    expect(concentrationWarning([ev("https://a.example/1"), ev("https://b.example/1"), ev("https://c.example/1"), ev("https://a.example/2")])).toBeNull();
+    expect(concentrationWarning([ev("https://a.example/1"), ev("https://a.example/2")])).toBeNull();
+    expect(concentrationWarning([...Array(5).fill(0).map(() => ev("https://a.example/1", false))])).toBeNull();
   });
 });

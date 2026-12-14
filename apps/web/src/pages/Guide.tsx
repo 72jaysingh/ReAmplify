@@ -13,6 +13,8 @@ export function GuidePage() {
         <li><strong>Try Evaluator mode.</strong> On <a href={href("evaluator")}>Evaluator</a>, create a competition, add a round, add a submission with a public repository address, and press Evaluate. It ends in a recommendation that a person must confirm.</li>
         <li><strong>Check the safeguards.</strong> <a href={href("settings", "data")}>Your data</a> downloads or deletes everything stored for this browser. <a href={href("settings", "cookies")}>Cookie settings</a> changes the choice. Rejecting everything blocks actions that save data and shows an error with a link back to the settings.</li>
       </ol>
+      <h2>From a program, with no browser</h2>
+      <p><code>GET /api/demo/investigate</code> describes the call. <code>POST /api/demo/investigate</code> with <code>{"{"}"problem": "..."{"}"}</code> (20 to 600 characters) runs the real pipeline once and returns the dossier as JSON. It needs no cookie or account, stores nothing, and is limited per address and per day.</p>
       <h2>What a pass looks like</h2>
       <ul>
         <li>No score appears for a criterion that has no evidence. It says Unknown, and says what evidence is missing.</li>

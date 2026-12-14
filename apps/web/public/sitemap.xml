@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://reamplify.amplify.app/</loc></url>
+  <url><loc>https://reamplify.amplify.app/sample</loc></url>
+  <url><loc>https://reamplify.amplify.app/guide</loc></url>
+  <url><loc>https://reamplify.amplify.app/innovator/problems</loc></url>
+  <url><loc>https://reamplify.amplify.app/evaluator</loc></url>
+  <url><loc>https://reamplify.amplify.app/library</loc></url>
   <url><loc>https://reamplify.amplify.app/llms.txt</loc></url>
 </urlset>
