@@ -242,7 +242,7 @@ export async function evaluateRubric(
     reconsider.push({
       type: "resolve_unknown",
       criterionId: u.criterionId,
-      detail: u.neededEvidence ?? `Evidence for '${u.name}' (weight ${u.weight}). Reason unknown: ${u.unknownReason ?? "not assessed"}.`,
+      detail: u.neededEvidence ?? `Evidence for '${u.name}' (weight ${u.weight}). Reason unknown: ${(u.unknownReason ?? "not assessed").replace(/[.\s]+$/, "")}.`,
     });
   }
   if (verdict === "Qualified") {

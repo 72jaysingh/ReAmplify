@@ -41,6 +41,8 @@ export interface OpenAICompatibleOptions {
   baseUrl: string;
   model: string;
   apiKey?: string;
+  /** Shown in results as the model's name prefix, for example groq. Defaults to openai-compatible. */
+  label?: string;
   fetchImpl?: typeof fetch;
 }
 
@@ -51,7 +53,7 @@ export interface OpenAICompatibleOptions {
 export class OpenAICompatibleModel implements ModelPort {
   readonly id: string;
   constructor(private readonly o: OpenAICompatibleOptions) {
-    this.id = `openai-compatible:${o.model}`;
+    this.id = `${o.label ?? "openai-compatible"}:${o.model}`;
   }
 
   async generate(request: ModelRequest, signal?: AbortSignal): Promise<ModelResponse> {

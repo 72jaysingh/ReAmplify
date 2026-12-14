@@ -13,6 +13,7 @@ import type { Corpus, RawRecord } from "@reamplify/ingest";
 import { proposeAssessments } from "./assess.js";
 import type { ModelPort } from "./model.js";
 import { ROLES, findingsToEvidence, runRole, type DroppedFinding, type Role } from "./roles.js";
+import { screenOutboundQuery } from "./screen.js";
 import { sourceFromProblem, sourceFromRaw, type SourceDocument, type WebSearchPort } from "./sources.js";
 
 export interface InvestigateInput {
@@ -87,7 +88,13 @@ export async function investigateProblem(input: InvestigateInput): Promise<Dossi
   let webSearch: Dossier["researchScope"]["webSearch"] = "not_configured";
   if (input.search && input.fetchPage) {
     try {
-      const results = await input.search.search(problem.statement.slice(0, 200), input.maxSearchPages ?? 5);
+      // Personal identifiers and secrets are removed before the text leaves this machine.
+      const screened = screenOutboundQuery(problem.statement.slice(0, 200));
+      if (screened.redactions.length > 0) {
+        warnings.push(`Before searching the web, removed text that looks like personal data or a secret: ${screened.redactions.map((r) => `${r.kind} x${r.count}`).join(", ")}. It was not sent.`);
+      }
+      if (screened.query.length < 8) throw new Error("nothing was left to search for after removing personal data");
+      const results = await input.search.search(screened.query, input.maxSearchPages ?? 5);
       for (const r of results.slice(0, input.maxSearchPages ?? 5)) {
         try {
           sources.push(await sourceFromRaw(await input.fetchPage(r.url)));

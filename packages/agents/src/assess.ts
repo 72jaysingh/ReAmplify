@@ -12,7 +12,7 @@ const OUTPUT_DESCRIPTION = `{
     { "status": "unknown", "criterionId": "id", "reason": "why the evidence is not enough", "neededEvidence": "what would settle it" }
   ]
 }
-Give exactly one entry per rubric criterion. Do not add a score to an "unknown" entry.`;
+Give exactly one entry per rubric criterion. The reply must be valid JSON: "score" is a whole number from 0 to 10, written as a JSON number such as 7. An "unknown" entry has no "score" key at all, and the word unknown is only ever the value of "status".`;
 
 export interface ProposedAssessments {
   assessments: CriterionAssessment[];

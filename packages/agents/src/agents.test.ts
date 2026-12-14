@@ -317,3 +317,29 @@ describe("citing the problem under review", () => {
     expect(out.dropped[0]?.reason).toMatch(/user's own idea/);
   });
 });
+
+describe("web search privacy", () => {
+  it("removes personal identifiers from the query before it is sent, and says so", async () => {
+    const { problem: base, corpus } = await fixture();
+    const problem: ProblemRecord = { ...base, statement: "Priya (priya.sharma@example.com, +91 98765 43210) says freelancers spend hours every month chasing late invoices by email." };
+    const sent: string[] = [];
+    const search = { search: async (q: string) => { sent.push(q); return []; } };
+    const page = async () => { throw new Error("no pages expected"); };
+    const d = await investigateProblem({ problem, corpus, rubric: RUBRIC, model: honestModel(), search, fetchPage: page as never, now: NOW });
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).not.toMatch(/example\.com|98765/);
+    expect(sent[0]).toContain("freelancers spend hours");
+    expect(d.warnings.join(" ")).toMatch(/removed text that looks like personal data or a secret: email address x1, phone number x1/);
+  });
+
+  it("does not search at all when nothing is left after screening", async () => {
+    const { problem: base, corpus } = await fixture();
+    const problem: ProblemRecord = { ...base, statement: "a@b.example" };
+    const sent: string[] = [];
+    const search = { search: async (q: string) => { sent.push(q); return []; } };
+    const d = await investigateProblem({ problem, corpus, rubric: RUBRIC, model: honestModel(), search, fetchPage: (async () => { throw new Error("x"); }) as never, now: NOW });
+    expect(sent).toHaveLength(0);
+    expect(d.researchScope.webSearch).toBe("failed");
+    expect(d.warnings.join(" ")).toMatch(/nothing was left to search for/);
+  });
+});
