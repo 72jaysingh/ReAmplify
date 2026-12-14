@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import type { Dossier as DossierData } from "@reamplify/agents";
 import { AiNotice, BoundsBar, Chip, Notice, fmtDate, shortHash } from "./ui";
 
+const SHOWS: Record<string, string> = { problem_exists: "shows the problem exists", existing_solutions_fall_short: "shows solutions fall short", solution_would_help: "shows a solution helps" };
+const CATEGORY: Record<string, string> = { institutional: "institutional", research: "research", community: "community forum", "other-web": "other website", "not-a-web-source": "not a web page" };
 const VERDICT_STYLE: Record<string, string> = { Qualified: "verified", Rejected: "reject", "Requires further investigation": "unknown" };
 
 /** True once the element has scrolled above the top of the window, so a compact ruling can stay in view. */
@@ -105,6 +107,9 @@ export function DossierView({ dossier }: { dossier: DossierData }) {
 
       <div className="card">
         <h2>Evidence ledger</h2>
+        {dossier.sourceSummary && dossier.sourceSummary.length > 0 && (
+          <p className="small">Independent sources: <strong>{dossier.sourceSummary.length}</strong>. {dossier.sourceSummary.map((s) => `${s.site} (${s.items} item${s.items === 1 ? "" : "s"}, ${CATEGORY[s.category] ?? s.category})`).join("; ")}. Several items from one site count as one source. The kind of site is a label, not a credibility score.</p>
+        )}
         <p className="small muted">{dossier.evidence.filter((e) => e.countsAsEvidence).length} documented observation(s) can back a score. {dossier.evidence.filter((e) => !e.countsAsEvidence).length} item(s) are the agents' own reasoning (hypotheses) and never do.</p>
         {dossier.evidence.length === 0 && <div className="empty">No evidence items.</div>}
         {dossier.evidence.map((e) => {
@@ -115,11 +120,12 @@ export function DossierView({ dossier }: { dossier: DossierData }) {
               <summary>
                 {e.countsAsEvidence ? <Chip tone="verified">Documented</Chip> : <Chip tone="hypothesis">Hypothesis, not evidence</Chip>}
                 <Chip tone="info">{ev.stance}</Chip>
+                {ev.shows && ev.shows !== "other" ? <Chip tone="info">{SHOWS[ev.shows]}</Chip> : null}
                 <span className="ev-claim">{ev.claim}</span>
               </summary>
               <div className="ev-body">
                 <div className="small muted">
-                  {e.role === "problem-record" ? "Problem record" : `${e.role} agent`} <span className="mono">{ev.id.slice(0, 11)}</span>
+                  {e.role === "problem-record" ? "Problem record" : `${e.citedBy && e.citedBy.length > 1 ? `cited by ${e.citedBy.join(", ")} agents` : `${e.role} agent`}`} <span className="mono">{ev.id.slice(0, 11)}</span>
                   {ev.selfReported ? <> <Chip tone="unknown">Self-reported</Chip></> : null}
                 </div>
                 {ev.quote ? <div className="quote">{ev.quote}</div> : null}

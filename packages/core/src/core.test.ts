@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
-  ZECODE_PROBLEM_DISCOVERY_RUBRIC as RUBRIC,
+  ZECODE_PROBLEM_DISCOVERY_RUBRIC,
+  independenceGroup,
+  registrableDomain,
+  sourceCategory,
   EvidenceSchema,
   CriterionAssessmentSchema,
   RubricEvaluationError,
@@ -24,6 +27,9 @@ import {
   type StageConfig,
 } from "./index.js";
 
+// The engine tests below use the plain shape of the shipped rubric (criteria and weights, no corroboration rules), so each test controls exactly one behaviour.
+// The rules the shipped rubric adds on top are tested on their own further down.
+const RUBRIC = parseRubric({ ...ZECODE_PROBLEM_DISCOVERY_RUBRIC, version: 1, criteria: ZECODE_PROBLEM_DISCOVERY_RUBRIC.criteria.map(({ requiresShowing: _r, minIndependentSources: _m, ...c }) => c) });
 const HASH = await sha256Hex("fixture");
 
 function doc(id: string, over: Partial<Evidence> = {}): Evidence {
@@ -396,5 +402,51 @@ describe("recommendations and human decisions", () => {
     const record = openDecisionRecord("d1", "sub1", rubric, composeRecommendation({ artifacts: [], rubric, technology: [], implementation: [] }));
     expect(() => openAppeal(record, { id: "a1", openedBy: "x", openedAt: "t", grounds: " " })).toThrow(/grounds/);
     expect(openAppeal(record, { id: "a1", openedBy: "x", openedAt: "t", grounds: "Scored on wrong round" }).appeals).toHaveLength(1);
+  });
+});
+
+describe("source independence and what evidence shows", () => {
+  const web = (id: string, url: string, over: Partial<Evidence> = {}) => doc(id, { provenance: [{ sourceId: "web:" + id, sourceName: "page", sourceUrl: url, accessMethod: "public-fetch", retrievedAt: "2026-12-14T00:00:00Z", contentHash: HASH, licenseNote: "unknown" }], ...over });
+  it("groups evidence by site, including subdomains and two-part country domains", () => {
+    expect(registrableDomain("www.plutio.com")).toBe("plutio.com");
+    expect(registrableDomain("blog.shop.example.co.uk")).toBe("example.co.uk");
+    expect(independenceGroup(web("a", "https://www.plutio.com/x"))).toBe(independenceGroup(web("b", "https://help.plutio.com/y")));
+    expect(independenceGroup(web("a", "https://a.example/x"))).not.toBe(independenceGroup(web("b", "https://b.example/y")));
+  });
+  it("labels the kind of site without scoring it", () => {
+    expect(sourceCategory(web("a", "https://www.census.gov/x"))).toBe("institutional");
+    expect(sourceCategory(web("a", "https://arxiv.org/abs/1"))).toBe("research");
+    expect(sourceCategory(web("a", "https://news.ycombinator.com/item?id=1"))).toBe("community");
+    expect(sourceCategory(web("a", "https://vendor.example/blog"))).toBe("other-web");
+    expect(sourceCategory(doc("a"))).toBe("not-a-web-source");
+  });
+  const need = parseRubric({ id: "need", name: "Need", version: 1, totalWeight: 10, criteria: [{ id: "unmet-market-need", name: "Unmet market need", weight: 10, requiresShowing: ["existing_solutions_fall_short"], minIndependentSources: 2 }], thresholds: { qualify: 7, reject: 2, minCoverage: 0.5 }, mandatoryRejectionRules: [], officialCriteria: false });
+  const scoreWith = (ids: string[]) => [{ status: "scored" as const, criterionId: "unmet-market-need", score: 8, evidenceIds: ids, rationale: "r" }];
+  it("is Unknown when the evidence only shows that the problem exists, however much of it there is", async () => {
+    const ev = [web("a", "https://a.example/1", { shows: "problem_exists" }), web("b", "https://b.example/1", { shows: "problem_exists" }), web("c", "https://c.example/1", { shows: "problem_exists" })];
+    const r = await evaluateRubric(need, scoreWith(["a", "b", "c"]), ev);
+    expect(r.criteria[0]?.status).toBe("unknown");
+    expect(r.criteria[0]?.unknownReason).toMatch(/does not show that the need is unmet/);
+  });
+  it("is Unknown when every item comes from one site, and does not lower the score instead", async () => {
+    const ev = [web("a", "https://www.vendor.example/1", { shows: "existing_solutions_fall_short" }), web("b", "https://help.vendor.example/2", { shows: "existing_solutions_fall_short" })];
+    const r = await evaluateRubric(need, scoreWith(["a", "b"]), ev);
+    expect(r.criteria[0]?.status).toBe("unknown");
+    expect(r.criteria[0]?.unknownReason).toMatch(/1 independent source \(vendor\.example\)/);
+    expect(r.criteria[0]?.points).toBeUndefined();
+  });
+  it("scores the full proposed value once two independent sites show the gap", async () => {
+    const ev = [web("a", "https://a.example/1", { shows: "existing_solutions_fall_short" }), web("b", "https://b.example/1", { shows: "problem_exists" })];
+    const r = await evaluateRubric(need, scoreWith(["a", "b"]), ev);
+    expect(r.criteria[0]).toMatchObject({ status: "scored", score: 8, points: 8 });
+  });
+  it("does not count the submission's own statements as an independent source", async () => {
+    const ev = [web("a", "https://a.example/1", { shows: "existing_solutions_fall_short" }), web("b", "https://b.example/1", { shows: "existing_solutions_fall_short", selfReported: true })];
+    expect((await evaluateRubric(need, scoreWith(["a", "b"]), ev)).criteria[0]?.status).toBe("unknown");
+  });
+  it("the shipped rubric asks this of unmet market need, and is a new version", () => {
+    const c = ZECODE_PROBLEM_DISCOVERY_RUBRIC.criteria.find((x) => x.id === "unmet-market-need");
+    expect(c).toMatchObject({ requiresShowing: ["existing_solutions_fall_short"], minIndependentSources: 2 });
+    expect(ZECODE_PROBLEM_DISCOVERY_RUBRIC.version).toBe(2);
   });
 });

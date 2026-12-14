@@ -184,7 +184,7 @@ check("keyboard focus shows an outline", /solid 3px/.test(outline), outline);
   await p.goto(base + "/#/library", { waitUntil: "networkidle" });
   check("the library page shows what it holds", await p.getByRole("heading", { name: "What it holds today" }).waitFor({ timeout: 10000 }).then(() => true, () => false));
   const txt = await (await p.request.get(base + "/llms.txt")).text().catch(() => "");
-  check("llms.txt is served for automated readers", /How to test it/.test(txt));
+  check("llms.txt is served for automated readers and documents both demo calls", /api\/demo\/investigate/.test(txt) && /api\/demo\/evaluate/.test(txt));
   const sampleHtml = await (await p.request.get(base + "/sample")).text();
   check("/sample holds the recorded result as plain HTML, before any script runs", /<table/.test(sampleHtml) && /Requires further investigation/.test(sampleHtml) && /Unknown/.test(sampleHtml));
   const guideHtml = await (await p.request.get(base + "/guide")).text();
@@ -232,6 +232,18 @@ check("keyboard focus shows an outline", /solid 3px/.test(outline), outline);
   check("the reused result is labelled as reused and still shows a ruling", (await b.p.locator(".ruling .verdict").count()) === 1);
   await a.ctx.close();
   await b.ctx.close();
+}
+// ---- Evaluator in one step
+{
+  const { ctx, p } = await fresh();
+  await p.goto(base + "/#/evaluator", { waitUntil: "networkidle" });
+  await p.getByRole("button", { name: "Run the sample evaluation" }).click();
+  const opened = await p.getByText(/Repository: read/).waitFor({ timeout: 120000 }).then(() => true, () => false);
+  check("one press runs a real sample evaluation and opens it with the repository read", opened);
+  check("the sample evaluation lists the claims with a status", (await p.getByText(/Validates values against a JSON Schema/).count()) > 0);
+  check("the sample evaluation is not final until a person decides", await p.getByText(/No decision recorded/).first().isVisible().catch(() => false));
+  await p.screenshot({ path: join(shots, "10-sample-evaluation.png"), fullPage: true });
+  await ctx.close();
 }
 // ---- Landing page
 {

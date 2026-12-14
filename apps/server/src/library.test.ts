@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { ScriptedModel, tokenize, overlap, concentrationWarning, type DossierEvidence } from "@reamplify/agents";
+import { ScriptedModel, tokenize, overlap, concentrationWarning, dedupeEvidence, summariseSources, type DossierEvidence } from "@reamplify/agents";
 import { createApp, MemoryStore, type AppDeps } from "./index.js";
 import { MemoryCorpus, collect, contribute, corpusItemToRecord, publicEvidence, topicMatch, type LibraryTopic } from "./library.js";
 import { readFileSync } from "node:fs";
@@ -223,5 +223,41 @@ describe("evidence concentration", () => {
     expect(concentrationWarning([ev("https://a.example/1"), ev("https://b.example/1"), ev("https://c.example/1"), ev("https://a.example/2")])).toBeNull();
     expect(concentrationWarning([ev("https://a.example/1"), ev("https://a.example/2")])).toBeNull();
     expect(concentrationWarning([...Array(5).fill(0).map(() => ev("https://a.example/1", false))])).toBeNull();
+  });
+});
+describe("evidence de-duplication and source summary", () => {
+  const item = (role: string, url: string, quote: string, criteria: string[] = []): DossierEvidence => ({ role, countsAsEvidence: true, criteria, evidence: { id: `ev_${role}_${quote.length}_${url.length}`, claim: "c", quote, kind: "documented_observation", origin: "source", stance: "supports", provenance: [{ sourceId: url, sourceName: "s", sourceUrl: url, accessMethod: "public-fetch", retrievedAt: "x", contentHash: "a".repeat(64), licenseNote: "u" }] } } as unknown as DossierEvidence);
+  it("merges the same passage quoted by several agents, joining criteria and roles", () => {
+    const q = "Late payments affect 85% of freelancers, and 29% of all freelance invoices arrive late.";
+    const out = dedupeEvidence([item("research", "https://a.example/p", q, ["problem-severity"]), item("market", "https://a.example/p", q.toUpperCase(), ["unmet-market-need"]), item("skeptic", "https://a.example/p", "Late payments affect 85% of freelancers")]);
+    expect(out).toHaveLength(1);
+    expect(out[0]!.criteria).toEqual(["problem-severity", "unmet-market-need"]);
+    expect(out[0]!.citedBy).toEqual(["research", "market", "skeptic"]);
+  });
+  it("keeps the same words from different sources apart, and different passages from one source apart", () => {
+    const q = "Late payments affect 85% of freelancers, and 29% of all freelance invoices arrive late.";
+    expect(dedupeEvidence([item("research", "https://a.example/p", q), item("market", "https://b.example/p", q)])).toHaveLength(2);
+    expect(dedupeEvidence([item("research", "https://a.example/p", q), item("market", "https://a.example/p", "Automated reminder systems reduce late payments by a third.")])).toHaveLength(2);
+  });
+  it("summarises documented evidence by independent site", () => {
+    const s = summariseSources([item("r", "https://www.vendor.example/1", "q1 long enough text"), item("r", "https://help.vendor.example/2", "q2 long enough text"), item("r", "https://news.ycombinator.com/item?id=1", "q3 long enough")]);
+    expect(s).toEqual([{ site: "vendor.example", items: 2, category: "other-web" }, { site: "ycombinator.com", items: 1, category: "community" }]);
+  });
+});
+describe("what is not filed", () => {
+  it("does not file a statement too short to describe a problem", async () => {
+    const { call, store } = client();
+    await call("POST", "/api/imports", { ...IMPORT, content: "Test problem statement" }, { "x-org": "a" });
+    const id = (await call("GET", "/api/problems", undefined, { "x-org": "a" })).body[0].id;
+    await call("POST", `/api/problems/${id}/investigate`, { webSearch: true }, { "x-org": "a" });
+    expect(await store.list("library", "topics")).toHaveLength(0);
+  });
+  it("refreshes an existing topic instead of filing a near-twin", async () => {
+    const { call, store } = client();
+    const a = await firstProblemId(call, "a");
+    await call("POST", `/api/problems/${a}/investigate`, { webSearch: true }, { "x-org": "a" });
+    const b = await firstProblemId(call, "b");
+    await call("POST", `/api/problems/${b}/investigate`, { webSearch: true }, { "x-org": "b" });
+    expect(await store.list("library", "topics")).toHaveLength(1);
   });
 });

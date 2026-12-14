@@ -12,7 +12,7 @@ const open = (hash) => `<p><a href="/#/${hash}"><strong>Open the interactive app
 const DEMO = `<h2>Run the real pipeline from a program</h2>
 <p>No browser, cookie or account is needed. <code>GET ${ORIGIN}/api/demo/investigate</code> describes the call. To run it:</p>
 <pre>curl -X POST ${ORIGIN}/api/demo/investigate -H "content-type: application/json" -d '{"problem":"Small businesses spend hours each week reconciling supplier invoices by hand."}'</pre>
-<p>It takes 10 to 40 seconds, returns the dossier as JSON (verdict, score range, a score or Unknown per criterion, evidence with quotes and links), and stores nothing. It is limited per address and per day, and a 429 answer says which limit was reached.</p>`;
+<p>It returns the dossier as JSON (verdict, score range, a score or Unknown per criterion, evidence with quotes and links) and stores nothing. A run takes 10 to 60 seconds: within about 20 seconds the answer is the result, otherwise HTTP 202 with a <code>statusUrl</code> to poll every 10 seconds. Errors are JSON with <code>error</code>, <code>code</code> and <code>retryable</code>. Limited per address and per day.</p>`;
 function sampleHtml() {
   const r = sample.result;
   const rows = r.criteria.map((c) => `<tr><td>${esc(c.name)} (weight ${c.weight})</td><td>${c.status === "scored" ? `${c.score} / 10` : "Unknown"}</td><td>${esc(c.status === "scored" ? c.rationale : `${c.unknownReason ?? ""}${c.neededEvidence ? ` Needs: ${c.neededEvidence}` : ""}`)}</td></tr>`).join("\n");
@@ -50,8 +50,11 @@ ${open("guide")}` },
 ${DEMO}
 ${open("innovator/problems")}` },
   "evaluator": { title: "Evaluator mode", desc: "Judge competition submissions round by round and check claims against the submitted repository.", body: `<h1>Evaluator mode</h1>
+<h2>Run a real evaluation from a program</h2>
+<pre>curl -X POST ${ORIGIN}/api/demo/evaluate -H "content-type: application/json" -d '{}'</pre>
+<p>An empty body uses a preconfigured round, rubric and sample submission: two texts written by the ReAmplify team, a public GitHub repository used as test material, and four claims, one false on purpose. Send <code>{"repository":"https://github.com/owner/repo","claims":["..."]}</code> to check your own. The repository is downloaded as an archive and only read, never run. The answer lists each claim as partially verified or unverified with the files read, says whether the repository could be read and why not, and ends in a recommendation that is not final. <code>GET ${ORIGIN}/api/demo/evaluate</code> describes the call.</p>
 <p>Create a competition, add a round that says which artifacts are required, add a submission (a pitch text and a public repository address), and press Evaluate. Claims in the submission are checked against the repository, anything the round does not require is marked not applicable and costs nothing, and the result is a recommendation that is not final until a named person records a decision.</p>
-<p>Status: the steps are manual. A one-click sample evaluation and repository checks on the hosted app are still in development, and the home page says so.</p>
+<p>In a browser, the Evaluator page has a “Run the sample evaluation” button that runs the same evaluation in one step.</p>
 ${open("evaluator")}` },
   "library": { title: "Shared library", desc: "Public posts collected from Hacker News, Stack Exchange and GitHub, and earlier research that later investigations can reuse.", body: `<h1>Shared library</h1>
 <p>Two things are kept so the same work is not paid for twice: short excerpts with links from public posts on Hacker News, Stack Exchange and GitHub issues (no author names), and the public evidence found while researching earlier problems, filed under a neutral one-sentence description. No one's own problem text and no personal data are kept.</p>

@@ -8,7 +8,7 @@ import { join, relative, sep, extname } from "node:path";
 
 const SKIP_DIRS = new Set(["node_modules", ".git", "dist", "build", ".next", ".nuxt", "venv", ".venv", "__pycache__", "vendor", "coverage", "target", ".idea", ".vscode", "cdk.out"]);
 const BINARY_EXT = new Set([".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico", ".pdf", ".zip", ".gz", ".tar", ".jar", ".class", ".exe", ".dll", ".so", ".dylib", ".woff", ".woff2", ".ttf", ".eot", ".mp3", ".mp4", ".mov", ".wasm", ".lock", ".map"]);
-const TEST_PATH = /(^|\/)(__tests__|__mocks__|tests?|spec|e2e|fixtures?|mocks?|stories)(\/|$)|\.(test|spec|stories)\.[cm]?[jt]sx?$|_test\.(py|go)$|(^|\/)test_[^/]*\.py$/i;
+const TEST_PATH = /(^|\/)(__tests__|__mocks__|tests?|spec|e2e|fixtures?|mocks?|stories)(\/|$)|\.(test|spec|stories)\.[cm]?[jt]sx?$|\.test-d\.[cm]?tsx?$|(^|\/)(test|tests|spec)\.[cm]?[jt]sx?$|_test\.(py|go)$|(^|\/)test_[^/]*\.py$/i;
 
 export interface RepoFile {
   /** Path relative to the repository root, using forward slashes. */

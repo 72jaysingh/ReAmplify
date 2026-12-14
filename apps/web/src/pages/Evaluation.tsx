@@ -8,6 +8,7 @@ import { DossierView } from "../Dossier";
 import { ARTIFACT_LABEL } from "./Competitions";
 import { REC_LABEL } from "./Round";
 
+const REPO_STATUS: Record<string, string> = { read: "read (files only, nothing was run)", not_found_or_private: "not found, or private", unreachable: "could not be reached", too_large: "too large to read", unsupported_url: "address not supported", failed: "could not be read" };
 interface Payload { evaluation: Evaluation; decision: DecisionRecord | null }
 
 const OUTCOME: Record<string, string> = {
@@ -131,10 +132,18 @@ export function EvaluationPage({ id }: { id: string }) {
         </div>
       )}
 
+      {e.repoAccess && e.repoAccess.status !== "not_supplied" && (
+        <Notice kind={e.repoAccess.status === "read" ? "info" : "warn"}>
+          <strong>Repository: {REPO_STATUS[e.repoAccess.status] ?? e.repoAccess.status}.</strong> {e.repoAccess.detail}
+          {e.repoAccess.skipped && (e.repoAccess.skipped.tooLarge + e.repoAccess.skipped.unsafePath + e.repoAccess.skipped.ignoredFolder > 0) ? <> Left unread: {e.repoAccess.skipped.tooLarge} file(s) over the size limit, {e.repoAccess.skipped.ignoredFolder} in dependency or build folders, {e.repoAccess.skipped.unsafePath} with unsafe paths.</> : null}
+          {e.repoAccess.status !== "read" ? <> Claims about this repository are shown as unverified, not as false.</> : null}
+        </Notice>
+      )}
       {e.repo && (
         <div className="card">
           <h2>Repository (read only, never run)</h2>
           <p className="small">{e.repo.url} · {e.repo.fileCount} file(s) read, {e.repo.testFileCount} test file(s) · languages: {Object.entries(e.repo.languages).map(([k, v]) => `${k} ${v}`).join(", ") || "none detected"} · CI config: {e.repo.hasCi ? "yes" : "no"} · README: {e.repo.hasReadme ? "yes" : "no"}{e.repo.truncated ? " · read limit reached" : ""}</p>
+          {e.repo.topLevel?.length ? <p className="small muted">Top level: <span className="mono">{e.repo.topLevel.join("  ")}</span></p> : null}
           {e.repo.placeholderSignals.length > 0 ? (
             <details><summary>{e.repo.placeholderSignals.reduce((s, x) => s + x.count, 0)} placeholder or mock signal(s) in non-test code</summary>
               {e.repo.placeholderSignals.map((s) => <div key={s.id}><h3>{s.description} ({s.count})</h3><ul className="small">{s.locations.map((l, i) => <li key={i}><span className="mono">{l.file}:{l.line}</span> {l.excerpt}</li>)}</ul></div>)}

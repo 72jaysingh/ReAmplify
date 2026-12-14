@@ -12,13 +12,14 @@ import {
 } from "@reamplify/core";
 import { investigateProblem, type ModelPort, type SourceDocument } from "@reamplify/agents";
 import { Corpus } from "@reamplify/ingest";
-import { analyzeRepo, checkClaims, cloneGithubRepo, detectTechnology, techSpecByName, type RepoAnalysis, type TechSpec } from "@reamplify/verify";
-import type { Evaluation, RepoSummary, Round, Submission, TechnologyReport } from "./types.js";
+import { RepoAccessError, analyzeRepo, checkClaims, detectTechnology, fetchGithubArchive, techSpecByName, type ArchiveInfo, type RepoAnalysis, type TechSpec } from "@reamplify/verify";
+import type { Evaluation, RepoAccess, RepoSummary, Round, Submission, TechnologyReport } from "./types.js";
 import type { DecisionRecord } from "@reamplify/core";
 
 export interface RepoHandle {
   dir: string;
   cleanup: () => Promise<void>;
+  info?: ArchiveInfo;
 }
 
 export interface EvaluateDeps {
@@ -115,12 +116,14 @@ export async function evaluateSubmission(deps: EvaluateDeps, round: Round, submi
   let analysis: RepoAnalysis | null = null;
   let repo: RepoSummary | null = null;
   let repoFailure: string | null = null;
+  let repoAccess: RepoAccess = { status: "not_supplied", detail: "No repository was part of this submission, or the round does not allow one." };
   const repoArtifact = submission.artifacts.find((a) => a.type === "github_repository" && a.url?.trim() && allowed.has("github_repository"));
   if (repoArtifact) {
-    const provider = deps.repoProvider ?? ((u: string) => cloneGithubRepo(u));
+    const provider = deps.repoProvider ?? ((u: string) => fetchGithubArchive(u));
     let handle: RepoHandle | undefined;
     try {
       handle = await provider((repoArtifact.url as string).trim());
+      repoAccess = { status: "read", detail: "Read from the repository files. Nothing in it was run.", method: handle.info ? "github-archive" : "local-folder", ...(handle.info ? { skipped: handle.info.filesSkipped } : {}) };
       analysis = await analyzeRepo(handle.dir);
       repo = {
         url: (repoArtifact.url as string).trim(),
@@ -129,11 +132,13 @@ export async function evaluateSubmission(deps: EvaluateDeps, round: Round, submi
         languages: analysis.languages,
         hasCi: analysis.hasCi,
         hasReadme: analysis.hasReadme,
+        topLevel: analysis.topLevel.slice(0, 40),
         truncated: analysis.truncated,
         placeholderSignals: analysis.placeholderSignals,
       };
     } catch (e) {
       repoFailure = e instanceof Error ? e.message : String(e);
+      repoAccess = e instanceof RepoAccessError ? { status: e.status, detail: e.message } : { status: "failed", detail: repoFailure };
       warnings.push(`The repository could not be read: ${repoFailure}. Retry, and check the repository is public.`);
     } finally {
       await handle?.cleanup();
@@ -191,6 +196,7 @@ export async function evaluateSubmission(deps: EvaluateDeps, round: Round, submi
     technology,
     implementation,
     repo,
+    repoAccess,
     recommendation,
     decisionId: decision.id,
     warnings: [...warnings, ...(dossier?.warnings ?? [])],

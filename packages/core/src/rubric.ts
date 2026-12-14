@@ -14,6 +14,13 @@ export const CriterionSchema = z.object({
    * Use it for facts about the world (problem authenticity, market need) that a submission cannot establish about itself.
    */
   requiresIndependentEvidence: z.boolean().optional(),
+  /**
+   * A score needs cited evidence from at least this many independent sources (different sites), or the criterion is Unknown.
+   * It never lowers a score: too little corroboration means the criterion cannot be scored, not that it scored badly.
+   */
+  minIndependentSources: z.number().int().min(2).max(5).optional(),
+  /** A score needs at least one cited item that demonstrates one of these, or the criterion is Unknown. */
+  requiresShowing: z.array(z.enum(["problem_exists", "existing_solutions_fall_short", "solution_would_help"])).min(1).optional(),
 });
 export type Criterion = z.infer<typeof CriterionSchema>;
 
@@ -108,12 +115,12 @@ export function nextRubricVersion(rubric: Rubric, changes: Partial<Omit<Rubric, 
 export const ZECODE_PROBLEM_DISCOVERY_RUBRIC: Rubric = parseRubric({
   id: "zecode-problem-discovery",
   name: "ZeCode Labs Problem Discovery Rubric",
-  version: 1,
+  version: 2,
   totalWeight: 100,
   criteria: [
     { id: "problem-severity", name: "Problem severity", weight: 20 },
     { id: "software-solvability", name: "Software solvability", weight: 25 },
-    { id: "unmet-market-need", name: "Unmet market need", weight: 20 },
+    { id: "unmet-market-need", name: "Unmet market need", weight: 20, description: "Existing solutions leave the need unmet. A problem being common does not show this.", requiresShowing: ["existing_solutions_fall_short"], minIndependentSources: 2 },
     { id: "problem-frequency", name: "Problem frequency", weight: 10 },
     { id: "measurable-impact", name: "Measurable impact", weight: 10 },
     { id: "external-independence", name: "External independence", weight: 10 },
@@ -123,5 +130,5 @@ export const ZECODE_PROBLEM_DISCOVERY_RUBRIC: Rubric = parseRubric({
   mandatoryRejectionRules: [],
   officialCriteria: false,
   notes:
-    "Criteria and weights are from the project proposal. Thresholds (qualify 70, reject 40, minCoverage 0.7) are illustrative placeholders, not from the proposal. The team must confirm them.",
+    "Version 2: unmet market need now needs evidence that existing solutions fall short, from at least two independent sources, or it is Unknown. Version 1 let prevalence of a problem stand in for it. Criteria and weights are from the project proposal. Thresholds (qualify 70, reject 40, minCoverage 0.7) are illustrative placeholders, not from the proposal. The team must confirm them.",
 });

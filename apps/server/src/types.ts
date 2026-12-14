@@ -43,6 +43,8 @@ export interface RepoSummary {
   languages: Record<string, number>;
   hasCi: boolean;
   hasReadme: boolean;
+  /** Names at the top of the repository, files and folders, so a reader can see its shape. */
+  topLevel: string[];
   truncated: boolean;
   placeholderSignals: { id: string; description: string; count: number; locations: { file: string; line: number; excerpt: string }[] }[];
 }
@@ -52,6 +54,13 @@ export interface TechnologyReport extends TechFinding {
   evidenceDetails: { type: string; detail: string }[];
 }
 
+/** Whether the repository could be read, and if not, why. Never inferred: it is what happened when the download was tried. */
+export interface RepoAccess {
+  status: "read" | "not_supplied" | "not_found_or_private" | "unreachable" | "too_large" | "unsupported_url" | "failed";
+  detail: string;
+  method?: "github-archive" | "local-folder";
+  skipped?: { tooLarge: number; unsafePath: number; ignoredFolder: number };
+}
 export interface Evaluation {
   id: string;
   submissionId: string;
@@ -64,6 +73,7 @@ export interface Evaluation {
   technology: TechnologyReport[];
   implementation: (ImplementationFinding & { claim?: string; filesExamined?: string[] })[];
   repo: RepoSummary | null;
+  repoAccess: RepoAccess;
   recommendation: EvaluatorRecommendation;
   decisionId: string;
   warnings: string[];

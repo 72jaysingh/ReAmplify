@@ -227,12 +227,17 @@ export function topicMatch(statement: string, topics: LibraryTopic[], now: Date,
 export const toReusable = (t: LibraryTopic): ReusableResearch => ({ topicId: t.id, summary: t.canonical, researchedAt: t.refreshedAt, evidence: t.evidence, sources: t.sources });
 /** Files the public part of a dossier under a neutral description. Returns null (and stores nothing) when no safe description or no public evidence exists. */
 export async function contribute(store: Store, model: ModelPort, statement: string, dossier: Dossier, now: Date): Promise<LibraryTopic | null> {
+  // Keep the library useful: a statement too short to describe a problem (a test entry such as "Test problem statement"),
+  // or research in which no criterion could be scored, is not filed.
+  if (tokenize(statement).length < 6) return null;
+  if (!dossier.result.criteria.some((c) => c.status === "scored")) return null;
   const { evidence, sources } = publicEvidence(dossier);
   if (evidence.length === 0) return null;
   const canonical = await canonicalizeProblem(model, statement);
   if (!canonical) return null;
   const topics = await store.list<LibraryTopic>(LIBRARY_ORG, TOPICS);
-  const same = topicMatch(canonical, topics, now, 0.85, 4);
+  // A new description that shares most of its words with an existing topic is the same problem researched again: refresh that topic instead of adding a twin.
+  const same = topicMatch(canonical, topics, now, 0.6, 4);
   const id = same?.topic.id ?? `top_${(await sha256Hex(canonical)).slice(0, 16)}`;
   const r = dossier.result;
   const topic: LibraryTopic = {

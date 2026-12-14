@@ -126,13 +126,13 @@ describe("rubrics are immutable and versioned", () => {
     const list = await call("GET", "/api/rubrics");
     expect(list.body[0].id).toBe("zecode-problem-discovery");
     const v1 = list.body[0];
-    const v2 = { ...v1, version: 2, thresholds: { ...v1.thresholds, qualify: 75 } };
+    const v2 = { ...v1, version: v1.version + 1, thresholds: { ...v1.thresholds, qualify: 75 } };
     expect((await call("POST", "/api/rubrics", v2)).status).toBe(201);
     expect((await call("POST", "/api/rubrics", v2)).status).toBe(409);
-    expect((await call("POST", "/api/rubrics", { ...v1, version: 5 })).status).toBe(409);
-    expect((await call("POST", "/api/rubrics", { ...v1, version: 3, criteria: v1.criteria.slice(1) })).status).toBe(400);
+    expect((await call("POST", "/api/rubrics", { ...v1, version: v1.version + 4 })).status).toBe(409);
+    expect((await call("POST", "/api/rubrics", { ...v1, version: v1.version + 2, criteria: v1.criteria.slice(1) })).status).toBe(400);
     const versions = await call("GET", "/api/rubrics/zecode-problem-discovery");
-    expect(versions.body.map((x: any) => x.rubric.version)).toEqual([1, 2]);
+    expect(versions.body.map((x: any) => x.rubric.version)).toEqual([v1.version, v1.version + 1]);
     expect(versions.body[0].hash).not.toBe(versions.body[1].hash);
   });
 });
@@ -196,7 +196,7 @@ describe("investigate", () => {
     const id = (await call("GET", "/api/problems")).body[0].id;
     const r = await call("POST", `/api/problems/${id}/investigate`, {});
     expect(r.status).toBe(200);
-    expect(r.body.result.rubricVersion).toBe(1);
+    expect(r.body.result.rubricVersion).toBe(2);
     expect(r.body.researchScope.webSearch).toBe("not_configured");
     expect(["Qualified", "Rejected", "Requires further investigation"]).toContain(r.body.result.verdict);
     const got = await call("GET", `/api/dossiers/${r.body.id}`);
@@ -509,5 +509,82 @@ describe("your data: export and delete", () => {
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
+  });
+});
+// ---------------- demo runs, jobs and the one-step sample evaluation ----------------
+describe("demo evaluation and jobs", () => {
+  const webPage = async (url: string) => ({ sourceId: `web:${new URL(url).host}:abc123abc123`, sourceName: "Stub page", sourceUrl: url, accessMethod: "public-fetch" as const, retrievedAt: T.toISOString(), contentHash: "a".repeat(64), fileHash: "b".repeat(64), rowIndex: 0, licenseNote: "Public web page.", flags: [] as string[], fields: { title: "Stub", text: "Night nurses report re-entering the same patient notes into two systems on every shift." } });
+  const webSearch = { search: async () => [{ title: "Stub", url: "https://stub.example/page", snippet: "s" }] };
+  it("GET explains the evaluation call, POST runs the real pipeline on the sample round and stores nothing", async () => {
+    const store = new MemoryStore();
+    const { call } = client({ repoProvider, store });
+    const info = await call("GET", "/api/demo/evaluate");
+    expect(info.body.method).toBe("POST");
+    expect(info.body.defaults.claims).toHaveLength(4);
+    const r = await call("POST", "/api/demo/evaluate", { claims: ["Exports a function named chaseLateInvoices.", "Includes an automated test file."] });
+    expect(r.status).toBe(200);
+    expect(r.body.status).toBe("done");
+    expect(r.body.stored).toBe(false);
+    expect(r.body.evaluation.repoAccess.status).toBe("read");
+    expect(r.body.evaluation.implementation).toHaveLength(2);
+    expect(r.body.evaluation.implementation[1].status).toBe("unverified");
+    expect(r.body.evaluation.implementation[1].detail).toMatch(/not proof that it is absent/);
+    expect(r.body.decision.status ?? r.body.decision.finalDecision ?? "open").not.toBe("final");
+    expect(await store.list("local", "evaluations")).toHaveLength(0);
+    const job = await call("GET", `/api/demo/jobs/${r.body.jobId}`);
+    expect(job.body.status).toBe("done");
+  });
+  it("reports a repository that cannot be read as such, and leaves its claims unverified", async () => {
+    const { call } = client({ repoProvider: async () => { const { RepoAccessError } = await import("@reamplify/verify"); throw new RepoAccessError("not_found_or_private", "GitHub has no public repository at a/b."); } });
+    const r = await call("POST", "/api/demo/evaluate", { repository: "https://github.com/a/b" });
+    expect(r.status).toBe(200);
+    expect(r.body.evaluation.repoAccess).toMatchObject({ status: "not_found_or_private" });
+    expect(r.body.evaluation.implementation).toEqual([]);
+    expect(r.body.evaluation.warnings.join(" ")).toMatch(/could not be read/);
+  });
+  it("refuses a repository address that is not public GitHub before doing anything", async () => {
+    const { call } = client({ repoProvider });
+    expect((await call("POST", "/api/demo/evaluate", { repository: "https://gitlab.com/a/b" })).status).toBe(400);
+  });
+  it("answers 202 with a job to poll when the run takes longer than the wait budget, and the job finishes", async () => {
+    const inner = honestModel();
+    const slow = { id: "slow-test-model", generate: async (req: Parameters<typeof inner.generate>[0]) => { await new Promise((r) => setTimeout(r, 60)); return inner.generate(req); } };
+    const { call } = client({ model: slow as never, jobWaitMs: 20, search: webSearch, fetchPage: webPage });
+    const r = await call("POST", "/api/demo/investigate", { problem: "Hospital night nurses lose forty minutes each shift re-entering the same notes." });
+    expect(r.status).toBe(202);
+    expect(r.body.status).toBe("running");
+    expect(r.body.statusUrl).toContain(`/api/demo/jobs/${r.body.jobId}`);
+    let job;
+    for (let i = 0; i < 100; i++) {
+      job = await call("GET", `/api/demo/jobs/${r.body.jobId}`);
+      if (job.body.status !== "running") break;
+      await new Promise((res) => setTimeout(res, 50));
+    }
+    expect(job?.body.status).toBe("done");
+    expect(job?.body.result.verdict).toBeTruthy();
+  });
+  it("a failed run is reported with a reason and a retry hint, not a bare error", async () => {
+    const broken = new ScriptedModel([() => { throw new Error("All models failed: bedrock: throttled"); }]);
+    const { call } = client({ model: broken as never, search: webSearch, fetchPage: webPage });
+    const r = await call("POST", "/api/demo/investigate", { problem: "Hospital night nurses lose forty minutes each shift re-entering the same notes." });
+    expect(r.status).toBe(500);
+    expect(r.body).toMatchObject({ status: "failed", retryable: true });
+    expect(r.body.error).toMatch(/Retry/);
+    const job = await call("GET", `/api/demo/jobs/${r.body.jobId}`);
+    expect(job.body.status).toBe("failed");
+  });
+  it("rejects malformed job ids and unknown jobs", async () => {
+    const { call } = client();
+    expect((await call("GET", "/api/demo/jobs/../../etc")).status).toBe(404);
+    expect((await call("GET", "/api/demo/jobs/job_00000000000000000000")).status).toBe(404);
+  });
+  it("the one-step sample evaluation stores a normal evaluation the visitor can open and decide on", async () => {
+    const { call } = client({ repoProvider });
+    const r = await call("POST", "/api/sample/evaluation", {});
+    expect(r.status).toBe(200);
+    const got = await call("GET", `/api/evaluations/${r.body.evaluationId}`);
+    expect(got.status).toBe(200);
+    expect(got.body.evaluation.repoAccess.status).toBe("read");
+    expect(got.body.decision).toBeTruthy();
   });
 });

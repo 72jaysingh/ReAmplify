@@ -2,6 +2,9 @@ import {
   EvidenceSchema,
   countsAsEvidence,
   evaluateRubric,
+  independenceGroup,
+  sourceCategory,
+  type SourceCategory,
   sha256Hex,
   type CriterionAssessment,
   type Evidence,
@@ -46,6 +49,8 @@ export interface DossierEvidence {
   criteria: string[];
   /** False for hypotheses. They are shown for transparency and never back a score. */
   countsAsEvidence: boolean;
+  /** Every role that cited this same passage. Several roles citing one passage is still one piece of evidence. */
+  citedBy?: (Role | "problem-record")[];
 }
 
 export interface Dossier {
@@ -67,8 +72,52 @@ export interface Dossier {
     /** Sources taken from the shared library of collected public posts. */
     librarySources?: number;
   };
+  /** The sites the documented evidence comes from, with how many items each and what kind of site it is. Several items from one site are one source. */
+  sourceSummary?: { site: string; items: number; category: SourceCategory }[];
   /** Set when the evidence came from earlier research kept in the shared library instead of a new search. */
   reusedFrom?: { topicId: string; researchedAt: string; summary: string };
+}
+const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9%$.]+/g, " ").trim();
+/**
+ * Merges evidence items that quote the same passage of the same source: equal quotes, or one quote contained in the other.
+ * The first item is kept, the criteria of all of them are joined, and the roles that cited it are listed in citedBy.
+ * Hypotheses (no quote) are merged only when their claim is identical.
+ */
+/** Documented evidence grouped by independent site, largest first. */
+export function summariseSources(items: DossierEvidence[]): { site: string; items: number; category: SourceCategory }[] {
+  const m = new Map<string, { site: string; items: number; category: SourceCategory }>();
+  for (const e of items) {
+    if (!e.countsAsEvidence) continue;
+    const site = independenceGroup(e.evidence);
+    const cur = m.get(site) ?? { site, items: 0, category: sourceCategory(e.evidence) };
+    cur.items++;
+    m.set(site, cur);
+  }
+  return [...m.values()].sort((a, b) => b.items - a.items);
+}
+export function dedupeEvidence(items: DossierEvidence[]): DossierEvidence[] {
+  const out: DossierEvidence[] = [];
+  for (const it of items) {
+    const p = it.evidence.provenance[0];
+    const src = p ? p.sourceUrl ?? p.sourceId : "none";
+    const q = it.evidence.quote ? norm(it.evidence.quote) : "";
+    const same = out.find((o) => {
+      if (o.evidence.id === it.evidence.id) return true;
+      if (o.countsAsEvidence !== it.countsAsEvidence) return false;
+      const op = o.evidence.provenance[0];
+      if ((op ? op.sourceUrl ?? op.sourceId : "none") !== src) return false;
+      const oq = o.evidence.quote ? norm(o.evidence.quote) : "";
+      if (!q || !oq) return !q && !oq && norm(o.evidence.claim) === norm(it.evidence.claim);
+      return oq === q || (Math.min(oq.length, q.length) >= 24 && (oq.includes(q) || q.includes(oq)));
+    });
+    if (!same) {
+      out.push({ ...it, criteria: [...it.criteria], citedBy: [it.role] });
+      continue;
+    }
+    for (const c of it.criteria) if (!same.criteria.includes(c)) same.criteria.push(c);
+    if (!same.citedBy?.includes(it.role)) same.citedBy = [...(same.citedBy ?? [same.role]), it.role];
+  }
+  return out;
 }
 /**
  * Evidence from one site is one voice, however many agents quote it. This says so when most of the evidence comes from a single site.
@@ -127,9 +176,7 @@ export async function investigateFromLibrary(input: ReuseInput): Promise<Dossier
       evidence.push({ evidence: own, role: "problem-record", criteria: [], countsAsEvidence: true });
     }
   }
-  const byId = new Map<string, DossierEvidence>();
-  for (const e of [...evidence, ...research.evidence]) if (!byId.has(e.evidence.id)) byId.set(e.evidence.id, e);
-  const uniqueEvidence = [...byId.values()];
+  const uniqueEvidence = dedupeEvidence([...evidence, ...research.evidence]);
   let assessments: CriterionAssessment[] = [];
   if (uniqueEvidence.some((e) => e.countsAsEvidence && e.role !== "problem-record")) {
     try {
@@ -146,10 +193,12 @@ export async function investigateFromLibrary(input: ReuseInput): Promise<Dossier
   const result = await evaluateRubric(rubric, assessments, uniqueEvidence.map((e) => e.evidence));
   warnings.push(...result.warnings);
   { const concentrated = concentrationWarning(uniqueEvidence); if (concentrated) warnings.push(concentrated); }
+  const sourceSummary = summariseSources(uniqueEvidence);
   return {
     problem, generatedAt: now.toISOString(), sources: research.sources, evidence: uniqueEvidence, droppedFindings: [], gaps: [], injectionAttempts: [],
     assessments, result, modelsUsed: [...modelsUsed], warnings,
     researchScope: { importedSources: 0, suppliedPages: 0, webSearch: "not_configured" },
+    sourceSummary,
     reusedFrom: { topicId: research.topicId, researchedAt: research.researchedAt, summary: research.summary },
   };
 }
@@ -252,10 +301,10 @@ export async function investigateProblem(input: InvestigateInput): Promise<Dossi
   }
   if (dropped.length > 0) warnings.push(`${dropped.length} finding(s) were dropped because their quote could not be verified in the cited source.`);
 
-  // De-duplicate evidence by id (two roles can find the same quote)
-  const byId = new Map<string, DossierEvidence>();
-  for (const e of evidence) if (!byId.has(e.evidence.id)) byId.set(e.evidence.id, e);
-  const uniqueEvidence = [...byId.values()];
+  // Several agents often quote the same passage of the same source. That is one piece of evidence, not several.
+  const uniqueEvidence = dedupeEvidence(evidence);
+  const merged = evidence.length - uniqueEvidence.length;
+  if (merged > 0) warnings.push(`${merged} evidence item(s) repeated a passage another agent had already quoted from the same source, and were merged into it.`);
 
   // 4. Propose per-criterion assessments, then let the engine decide
   let assessments: CriterionAssessment[] = [];
@@ -278,6 +327,7 @@ export async function investigateProblem(input: InvestigateInput): Promise<Dossi
   const result = await evaluateRubric(rubric, assessments, uniqueEvidence.map((e) => e.evidence));
   warnings.push(...result.warnings);
   { const concentrated = concentrationWarning(uniqueEvidence); if (concentrated) warnings.push(concentrated); }
+  const sourceSummary = summariseSources(uniqueEvidence);
 
   return {
     problem,
@@ -298,5 +348,6 @@ export async function investigateProblem(input: InvestigateInput): Promise<Dossi
     modelsUsed: [...modelsUsed],
     warnings,
     researchScope: { importedSources, suppliedPages, webSearch, ...(librarySources ? { librarySources } : {}) },
+    sourceSummary,
   };
 }

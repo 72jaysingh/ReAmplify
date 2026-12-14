@@ -1,5 +1,5 @@
 import { CriterionAssessmentSchema, type CriterionAssessment } from "./assessment.js";
-import { countsAsEvidence, type Evidence } from "./evidence.js";
+import { countsAsEvidence, independenceGroup, type Evidence } from "./evidence.js";
 import { SCORE_MAX, rubricHash, validateRubric, type Rubric } from "./rubric.js";
 
 export const VERDICTS = ["Qualified", "Rejected", "Requires further investigation"] as const;
@@ -163,6 +163,23 @@ export async function evaluateRubric(
       continue;
     }
 
+    if (c.requiresShowing?.length) {
+      const shown = new Set(documented.map((e) => e.shows).filter(Boolean));
+      if (!c.requiresShowing.some((k) => shown.has(k))) {
+        const need = c.requiresShowing.map((k) => (k === "existing_solutions_fall_short" ? "that existing solutions fall short" : k === "solution_would_help" ? "that a new solution would help" : "that the problem exists")).join(" or ");
+        warnings.push(`Criterion '${c.id}' needs evidence ${need}, and none of the cited evidence shows that. Treated as unknown.`);
+        criteria.push({ criterionId: c.id, name: c.name, weight: c.weight, status: "unknown", evidenceIds: a.evidenceIds, unknownReason: `The cited evidence does not show ${need}. Evidence that a problem exists or is common does not show that the need is unmet.`, neededEvidence: `A documented observation showing ${need}.`, downgraded: true });
+        continue;
+      }
+    }
+    if (c.minIndependentSources) {
+      const groups = new Set(documented.filter((e) => !e.selfReported).map(independenceGroup));
+      if (groups.size < c.minIndependentSources) {
+        warnings.push(`Criterion '${c.id}' needs evidence from ${c.minIndependentSources} independent sources and the cited evidence comes from ${groups.size}. Treated as unknown.`);
+        criteria.push({ criterionId: c.id, name: c.name, weight: c.weight, status: "unknown", evidenceIds: a.evidenceIds, unknownReason: `The cited evidence comes from ${groups.size} independent source${groups.size === 1 ? "" : "s"} (${[...groups].join(", ") || "none"}). The rubric needs ${c.minIndependentSources}, because repeated quotes from one site are not corroboration.`, neededEvidence: `Documented observations from at least ${c.minIndependentSources} different sites.`, downgraded: true });
+        continue;
+      }
+    }
     criteria.push({
       criterionId: c.id,
       name: c.name,

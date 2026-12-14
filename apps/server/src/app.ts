@@ -24,6 +24,7 @@ import { investigateFromLibrary, investigateProblem, type Dossier } from "@reamp
 import { LIBRARY_ORG, TOPICS, collect, contribute, corpusItemToRecord, planForTopics, toReusable, topicMatch, type CollectKeys, type CorpusIndex, type LibraryTopic } from "./library.js";
 import { timingSafeEqual } from "node:crypto";
 import sampleDossier from "./samples/sample-dossier.json";
+import { SAMPLE_CLAIMS, SAMPLE_PROBLEM, SAMPLE_REPOSITORY, SAMPLE_SOLUTION, sampleCompetition, sampleRound, sampleSubmission } from "./sample-evaluation.js";
 import { evaluateSubmission, type RepoHandle } from "./evaluate.js";
 import { csrfGuard, csrfRoutes, securityHeaders } from "./security.js";
 import type { Store } from "./store.js";
@@ -54,6 +55,8 @@ export interface AppDeps {
   collectKeys?: CollectKeys;
   /** Reported by /api/health so a visitor is not told a hosted service is a local one. */
   mode?: "local" | "hosted";
+  /** How long a demo request waits for its result before answering 202 with a job to poll. */
+  jobWaitMs?: number;
 }
 
 class HttpError extends Error {
@@ -147,7 +150,13 @@ export function createApp(deps: AppDeps): Hono {
     if (err instanceof RubricEvaluationError) return c.json({ error: err.message }, 422);
     if (err instanceof SyntaxError) return c.json({ error: "Body is not valid JSON." }, 400);
     console.error("Unhandled error:", err);
-    return c.json({ error: "Internal error." }, 500);
+    const msg = err instanceof Error ? err.message : String(err);
+    // Name the kind of failure without leaking internals, and say whether a retry is worth it.
+    const kind = /All models failed|AllModelsFailed|not authorized to perform: bedrock/i.test(msg) ? { code: "model_unavailable", error: "The language model did not answer. Nothing was stored. Retry in a minute." }
+      : /All research agents failed/i.test(msg) ? { code: "agents_failed", error: "Every research agent failed, usually because the model did not answer. Nothing was stored. Retry in a minute." }
+      : /ECONN|ETIMEDOUT|53300|connect|database|pool/i.test(msg) ? { code: "storage_unavailable", error: "The database did not answer, which can happen while it wakes up. Retry in a few seconds." }
+      : { code: "internal_error", error: "Something failed on the server. Nothing was stored. Retry once, and if it fails again the problem is ours." };
+    return c.json({ ...kind, retryable: true }, 500);
   });
 
   const body = async <S extends z.ZodType>(c: Context, schema: S): Promise<z.infer<S>> => schema.parse(await c.req.json());
@@ -155,6 +164,56 @@ export function createApp(deps: AppDeps): Hono {
     if (!deps.model) throw new HttpError(503, "No model is configured. Set AWS credentials with Bedrock access (see docs/PENDING.md).");
     return deps.model;
   };
+  /**
+   * Demo runs: the work starts at once and is recorded as a job. If it finishes within the wait budget the answer is the result itself (200),
+   * so the simplest client needs one request. Otherwise the answer is 202 with a job id to poll, well before the hosting service's 60-second cutoff,
+   * and the work carries on and saves its result. A job still running long after its start is reported as lost, not as running forever.
+   */
+  const JOBS_ORG = "jobs";
+  // 20 seconds: a first request after a quiet spell was once cut off by the hosting service at about 25 seconds, so answer well before that.
+  const JOB_WAIT_MS = deps.jobWaitMs ?? 20_000;
+  /** The public address of this service. Behind the hosting proxy the request URL says http, so trust the forwarded protocol and host. */
+  const publicOrigin = (c: Context) => {
+    const host = c.req.header("x-forwarded-host") ?? c.req.header("host") ?? new URL(c.req.url).host;
+    const proto = c.req.header("x-forwarded-proto") ?? (/^(localhost|127\.0\.0\.1)(:|$)/.test(host) ? "http" : "https");
+    return `${proto.split(",")[0]?.trim()}://${host}`;
+  };
+  const JOB_LOST_MS = 4 * 60_000;
+  type Job = { id: string; kind: "investigate" | "evaluate"; status: "running" | "done" | "failed"; startedAt: string; finishedAt?: string; result?: unknown; error?: { code: string; error: string } };
+  async function runAsJob(c: Context, kind: Job["kind"], work: () => Promise<unknown>) {
+    const id = `job_${(await sha256Hex(`${kind}|${Date.now()}|${Math.random()}`)).slice(0, 20)}`;
+    const job: Job = { id, kind, status: "running", startedAt: new Date().toISOString() };
+    await deps.store.put(JOBS_ORG, "demo", id, job);
+    const statusUrl = `${publicOrigin(c)}/api/demo/jobs/${id}`;
+    const finished = work().then(
+      async (result) => { const done: Job = { ...job, status: "done", finishedAt: new Date().toISOString(), result }; await deps.store.put(JOBS_ORG, "demo", id, done).catch(() => undefined); return done; },
+      async (e: unknown) => {
+        const http = e instanceof HttpError ? { code: e.status === 429 ? "busy" : "rejected", error: e.message } : null;
+        const failed: Job = { ...job, status: "failed", finishedAt: new Date().toISOString(), error: http ?? { code: "run_failed", error: `The run failed: ${e instanceof Error ? e.message.slice(0, 200) : String(e)}. Nothing was stored. Retry in a minute.` } };
+        await deps.store.put(JOBS_ORG, "demo", id, failed).catch(() => undefined);
+        if (e instanceof HttpError && e.status === 429) throw e;
+        return failed;
+      },
+    );
+    const timer = new Promise<"waiting">((res) => setTimeout(() => res("waiting"), JOB_WAIT_MS));
+    const first = await Promise.race([finished, timer]);
+    if (first === "waiting") {
+      c.header("retry-after", "10");
+      return c.json({ jobId: id, status: "running", statusUrl, retryAfterSeconds: 10, message: `Still running after ${Math.round(JOB_WAIT_MS / 1000)} seconds. GET ${statusUrl} every 10 seconds until status is done or failed.` }, 202);
+    }
+    if (first.status === "failed") return c.json({ jobId: id, status: "failed", statusUrl, ...first.error, retryable: true }, first.error?.code === "busy" ? 429 : 500);
+    return c.json({ jobId: id, status: "done", statusUrl, ...(first.result as object) });
+  }
+  app.get("/api/demo/jobs/:id", async (c) => {
+    const id = c.req.param("id");
+    if (!/^job_[a-f0-9]{20}$/.test(id)) throw new HttpError(404, "No such job.");
+    const job = await deps.store.get<Job>(JOBS_ORG, "demo", id);
+    if (!job) throw new HttpError(404, "No such job. Jobs are kept for a while and then removed.");
+    if (job.status === "running" && Date.now() - new Date(job.startedAt).getTime() > JOB_LOST_MS) {
+      return c.json({ jobId: id, kind: job.kind, status: "lost", startedAt: job.startedAt, error: "The run did not report back within 4 minutes, so it was probably stopped by the hosting service. Start a new run.", retryable: true });
+    }
+    return c.json({ jobId: id, kind: job.kind, status: job.status, startedAt: job.startedAt, ...(job.finishedAt ? { finishedAt: job.finishedAt } : {}), ...(job.error ? job.error : {}), ...(job.result ? (job.result as object) : {}) });
+  });
   const guard = async <T>(fn: () => Promise<T>): Promise<T> => {
     if (running >= 2) throw new HttpError(429, "Too many evaluations are running. Try again shortly.");
     running++;
@@ -287,7 +346,7 @@ export function createApp(deps: AppDeps): Hono {
   app.get("/api/demo/investigate", (c) => c.json({
     what: "Runs the real investigation pipeline once on a problem you describe, and returns the dossier. Nothing is stored and nothing is added to the shared library.",
     method: "POST", contentType: "application/json", body: { problem: "20 to 600 characters describing a problem" },
-    example: `curl -X POST ${new URL(c.req.url).origin}/api/demo/investigate -H "content-type: application/json" -d '{"problem":"Small businesses spend hours each week reconciling supplier invoices by hand."}'`,
+    example: `curl -X POST ${publicOrigin(c)}/api/demo/investigate -H "content-type: application/json" -d '{"problem":"Small businesses spend hours each week reconciling supplier invoices by hand."}'`,
     returns: "The dossier: result.verdict, result.lowerBound and upperBound, result.criteria (a score or Unknown for each), evidence with quotes and source links, warnings and modelsUsed.",
     limits: "Takes 10 to 40 seconds. Limited per address and per day, and 2 runs at a time. A 429 answer says which limit was reached.",
   }));
@@ -297,10 +356,57 @@ export function createApp(deps: AppDeps): Hono {
     const problem = await userIdeaRecord(b.problem, now());
     const libraryRecords = deps.corpus ? (await deps.corpus.search(problem.statement, 8)).map(corpusItemToRecord) : [];
     const pageFetcher = deps.fetchPage ?? ((u: string) => fetchPublicPage(u));
-    const dossier = await guard(() =>
-      investigateProblem({ problem, corpus: new Corpus(libraryRecords), rubric: ZECODE_PROBLEM_DISCOVERY_RUBRIC, model: new BudgetedModel(model, { maxCalls: deps.maxModelCallsPerRun ?? 30 }), now: now(), ...(deps.search ? { search: deps.search, fetchPage: pageFetcher } : {}) }),
-    );
-    return c.json({ demo: true, stored: false, ...dossier });
+    return runAsJob(c, "investigate", async () => {
+      const dossier = await guard(() =>
+        investigateProblem({ problem, corpus: new Corpus(libraryRecords), rubric: ZECODE_PROBLEM_DISCOVERY_RUBRIC, model: new BudgetedModel(model, { maxCalls: deps.maxModelCallsPerRun ?? 30 }), now: now(), ...(deps.search ? { search: deps.search, fetchPage: pageFetcher } : {}) }),
+      );
+      return { demo: true, stored: false, ...dossier };
+    });
+  });
+  // ---------- demo evaluation: the real pipeline on a preconfigured competition ----------
+  const DemoEvaluateSchema = z.object({
+    repository: z.string().trim().max(200).regex(/^https:\/\/github\.com\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+\/?$/, "Use a public https://github.com/<owner>/<repo> address.").optional(),
+    claims: z.array(z.string().trim().min(5).max(200)).min(1).max(5).optional(),
+    problem: z.string().trim().min(20).max(1500).optional(),
+    solution: z.string().trim().min(20).max(1500).optional(),
+  });
+  app.get("/api/demo/evaluate", (c) => c.json({
+    what: "Runs the real evaluation pipeline once on a preconfigured competition round and a sample submission, and returns the evaluation and the recommendation. Nothing is stored. The recommendation is not final: only a named person records a decision.",
+    method: "POST", contentType: "application/json",
+    body: { repository: `optional, a public GitHub repository address. Default: ${SAMPLE_REPOSITORY}`, claims: "optional, 1 to 5 statements about what the code does, each 5 to 200 characters. Default: four claims, one of which is false on purpose", problem: "optional, 20 to 1500 characters", solution: "optional, 20 to 1500 characters" },
+    round: { name: "Prototype round (sample)", requires: ["problem_statement", "proposed_solution", "github_repository"], rubric: sampleRound().rubric.criteria.map((x) => ({ id: x.id, weight: x.weight })) },
+    defaults: { repository: SAMPLE_REPOSITORY, claims: SAMPLE_CLAIMS, problem: SAMPLE_PROBLEM, solution: SAMPLE_SOLUTION },
+    example: `curl -X POST ${publicOrigin(c)}/api/demo/evaluate -H "content-type: application/json" -d '{}'`,
+    returns: "evaluation.recommendation (the action and its reasons), evaluation.artifacts (what was required and present), evaluation.implementation (each claim as verified, partially verified, unverified or confirmed noncompliant, with the files read), evaluation.repoAccess (read, or why it could not be: not_found_or_private, unreachable, too_large, unsupported_url), evaluation.repo (file count, top-level names, languages, tests, CI), evaluation.warnings.",
+    limits: "Takes 10 to 60 seconds. The repository is downloaded as an archive and only read, never run. Limited per address and per day, and 2 runs at a time.",
+  }));
+  async function runSample(orgId: string, overrides: z.infer<typeof DemoEvaluateSchema>, independentRecords: ProblemRecord[]) {
+    const model = requireModel();
+    const round = sampleRound();
+    const sub = sampleSubmission(now(), { ...(overrides.repository ? { repository: overrides.repository } : {}), ...(overrides.claims ? { claims: overrides.claims } : {}), ...(overrides.problem ? { problem: overrides.problem } : {}), ...(overrides.solution ? { solution: overrides.solution } : {}) });
+    const result = await guard(() => evaluateSubmission({ model: new BudgetedModel(model, { maxCalls: deps.maxModelCallsPerRun ?? 60 }), independentRecords, ...(deps.repoProvider ? { repoProvider: deps.repoProvider } : {}), now: now() }, round, sub));
+    return { round, sub, ...result, orgId };
+  }
+  app.post("/api/demo/evaluate", async (c) => {
+    const b = await body(c, DemoEvaluateSchema);
+    const related = deps.corpus ? (await deps.corpus.search(b.problem ?? SAMPLE_PROBLEM, 8)).map(corpusItemToRecord) : [];
+    requireModel();
+    return runAsJob(c, "evaluate", async () => {
+    const r = await runSample("demo", b, related);
+    return { demo: true, stored: false, round: { name: r.round.roundName, requiredArtifacts: r.round.requiredArtifacts, rubric: r.round.rubric.criteria }, submission: { team: r.sub.team, claims: r.sub.claims, repository: r.sub.artifacts.find((a) => a.type === "github_repository")?.url }, evaluation: r.evaluation, decision: r.decision };
+    });
+  });
+  // The same run inside the visitor's own workspace, so the normal evaluation page and decision form work on it.
+  app.post("/api/sample/evaluation", async (c) => {
+    const orgId = org(c);
+    const related = deps.corpus ? (await deps.corpus.search(SAMPLE_PROBLEM, 8)).map(corpusItemToRecord) : [];
+    const r = await runSample(orgId, {}, related);
+    await deps.store.put(orgId, C.competitions, sampleCompetition(now()).id, sampleCompetition(now()));
+    await deps.store.put(orgId, C.rounds, r.round.id, r.round);
+    await deps.store.put(orgId, C.submissions, r.sub.id, r.sub);
+    await deps.store.put(orgId, C.evaluations, r.evaluation.id, r.evaluation);
+    await deps.store.put(orgId, C.decisions, r.decision.id, r.decision);
+    return c.json({ competitionId: r.round.competitionId, roundId: r.round.id, submissionId: r.sub.id, evaluationId: r.evaluation.id });
   });
   // A recorded run, so a visitor (or an automated reviewer) can see a finished result without spending a model call. It is labelled as recorded in the app.
   app.get("/api/sample/dossier", (c) => c.json({ ...sampleDossier, recorded: true }));

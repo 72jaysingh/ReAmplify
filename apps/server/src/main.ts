@@ -55,7 +55,21 @@ async function getPool(): Promise<Pool> {
   if (poolCache && Date.now() - poolCache.at < 20 * 60_000) return poolCache.pool;
   const { createDatabaseConnector } = await import("@aws-amplifygen3/db-js");
   const pg = (await import("pg")).default;
-  const pool = new pg.Pool({ ...(await createDatabaseConnector().pgConfig()), max: 4 } as never);
+  // The database can be slow to answer while it scales up after a quiet spell. Try three times, a little longer each time, before giving up.
+  let pool: Pool | null = null;
+  let lastError: unknown;
+  for (let attempt = 1; attempt <= 3 && !pool; attempt++) {
+    try {
+      const candidate = new pg.Pool({ ...(await createDatabaseConnector().pgConfig()), max: 4, connectionTimeoutMillis: 8_000 } as never);
+      await candidate.query("select 1");
+      pool = candidate;
+    } catch (e) {
+      lastError = e;
+      console.error(`Database connection attempt ${attempt} failed: ${e instanceof Error ? e.message : String(e)}`);
+      if (attempt < 3) await new Promise((r) => setTimeout(r, attempt * 1500));
+    }
+  }
+  if (!pool) throw new Error(`database connection failed after 3 attempts: ${lastError instanceof Error ? lastError.message : String(lastError)}`);
   const old = poolCache?.pool;
   poolCache = { pool, at: Date.now() };
   if (old) setTimeout(() => void old.end().catch(() => undefined), 60_000);
@@ -86,20 +100,21 @@ if (hosted) {
   root.use("/api/*", async (c, next) => {
     const method = c.req.method;
     if (method === "GET" || method === "HEAD" || method === "OPTIONS") return next();
-    if (c.req.path === "/api/demo/investigate") {
+    if (c.req.path === "/api/demo/investigate" || c.req.path === "/api/demo/evaluate") {
       // A program with no browser: no workspace, no cookie. Limited by address and by a separate daily total, so it cannot drain the budget.
       const ip = (c.req.header("x-forwarded-for") ?? "").split(",")[0]?.trim().slice(0, 64) || "unknown";
       const pool = await getPool();
-      const mine = await countUse(pool, "demo-ip", ip, Number(process.env.REAMPLIFY_DAILY_DEMO_PER_IP ?? 5));
+      const kind = c.req.path.endsWith("evaluate") ? "evaluate" : "investigate";
+      const mine = await countUse(pool, `demo-ip-${kind}`, ip, Number(process.env.REAMPLIFY_DAILY_DEMO_PER_IP ?? 5));
       if (!mine.allowed) return c.json({ error: "This address has used its daily runs of the demo endpoint. Try again tomorrow, or use the app in a browser.", code: "daily_limit_ip" }, 429);
-      const all = await countUse(pool, "demo-global", "all", Number(process.env.REAMPLIFY_DAILY_DEMO_GLOBAL ?? 100));
+      const all = await countUse(pool, `demo-global-${kind}`, "all", Number(process.env.REAMPLIFY_DAILY_DEMO_GLOBAL ?? 100));
       if (!all.allowed) return c.json({ error: "The demo endpoint has reached its daily total. Try again tomorrow.", code: "daily_limit_global" }, 429);
       return next();
     }
     if (c.req.path === "/api/csrf" || c.req.path === "/api/csrf/clear" || c.req.path === "/api/library/collect") return next();
     const ws = workspaceOf(c);
     if (!ws) return c.json({ error: "Your browser has no workspace yet. Allow the necessary storage in Cookie settings, then try again.", code: "workspace_required" }, 400);
-    if (method === "POST" && /^\/api\/(problems\/[^/]+\/investigate|submissions\/[^/]+\/evaluate)$/.test(c.req.path)) {
+    if (method === "POST" && /^\/api\/(problems\/[^/]+\/investigate|submissions\/[^/]+\/evaluate)$|^\/api\/sample\/evaluation$/.test(c.req.path)) {
       const pool = await getPool();
       const mine = await countUse(pool, "ai-workspace", ws, perWorkspace);
       if (!mine.allowed) return c.json({ error: `This demo allows ${perWorkspace} model-backed runs per workspace per day, and you have used them. Try again tomorrow.`, code: "daily_limit" }, 429);

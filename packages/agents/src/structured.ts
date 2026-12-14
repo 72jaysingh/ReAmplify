@@ -7,9 +7,33 @@ export class StructuredOutputError extends Error {
   }
 }
 
-/** Pulls the first JSON object out of a reply, tolerating code fences and stray text around it. */
+/**
+ * Models quoting code often put raw tabs and line breaks inside JSON strings, which JSON does not allow.
+ * This escapes control characters only while inside a string, so the reply's content is unchanged.
+ */
+export function escapeControlCharsInStrings(text: string): string {
+  let out = "";
+  let inString = false;
+  let escape = false;
+  for (const ch of text) {
+    if (inString) {
+      if (escape) { escape = false; out += ch; continue; }
+      if (ch === "\\") { escape = true; out += ch; continue; }
+      if (ch === '"') { inString = false; out += ch; continue; }
+      const code = ch.charCodeAt(0);
+      if (code < 0x20) { out += ch === "\n" ? "\\n" : ch === "\r" ? "\\r" : ch === "\t" ? "\\t" : `\\u${code.toString(16).padStart(4, "0")}`; continue; }
+      out += ch;
+      continue;
+    }
+    if (ch === '"') inString = true;
+    out += ch;
+  }
+  return out;
+}
+/** Pulls the first JSON object out of a reply, tolerating code fences, stray text around it, and raw control characters inside strings. */
 export function extractJson(text: string): unknown {
-  const trimmed = text.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
+  const raw = text.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
+  const trimmed = escapeControlCharsInStrings(raw);
   try {
     return JSON.parse(trimmed);
   } catch {

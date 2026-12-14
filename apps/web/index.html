@@ -14,8 +14,10 @@
         <h1>ReAmplify</h1>
         <p>An AI judge that says "unknown" when it does not know. It scores a problem, or a competition submission, against a rubric, quotes the evidence behind every score, shows a range when evidence is missing, and leaves the final decision to a named person. No sign-in is needed.</p>
         <p>This app needs JavaScript. A plain-text guide to testing it, with every page and endpoint, is at <a href="/llms.txt">/llms.txt</a>.</p>
+        <p>To run the real pipeline from a program, with no browser, cookie or key: <code>POST /api/demo/investigate</code> with <code>{"problem": "..."}</code>, or <code>POST /api/demo/evaluate</code> with <code>{}</code>. A GET on either address describes the call.</p>
         <ul>
-          <li><a href="/#/sample">Recorded sample result</a></li>
+          <li><a href="/sample">Recorded sample result</a></li>
+          <li><a href="/guide">How to test (people and programs)</a></li>
           <li><a href="/#/innovator/problems">Add and investigate problems</a></li>
           <li><a href="/#/evaluator">Evaluate a competition</a></li>
           <li><a href="/#/library">Shared library</a></li>

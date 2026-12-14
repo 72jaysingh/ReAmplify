@@ -34,7 +34,7 @@ export async function proposeAssessments(
   const criteria = rubric.criteria.map((c) => `- ${c.id} (weight ${c.weight}): ${c.name}${c.description ? `. ${c.description}` : ""}`).join("\n");
   const evidenceText = evidence.length
     ? evidence
-        .map((e) => `id=${e.id} | kind=${e.kind} | stance=${e.stance} | claim=${e.claim}${e.quote ? ` | quote="${e.quote}"` : ""}`)
+        .map((e) => `id=${e.id} | kind=${e.kind} | stance=${e.stance} | shows=${e.shows ?? "other"} | site=${e.provenance[0]?.sourceUrl ? (() => { try { return new URL(e.provenance[0]!.sourceUrl!).host; } catch { return "unknown"; } })() : e.provenance[0]?.sourceName ?? "none"} | claim=${e.claim}${e.quote ? ` | quote="${e.quote}"` : ""}`)
         .join("\n")
     : "(no evidence items)";
   const prompt = buildPrompt({
@@ -44,6 +44,7 @@ export async function proposeAssessments(
       "For each rubric criterion, either give a score from 0 to 10 backed by evidence ids from the list, or mark it unknown.",
       "Only evidence with kind=documented_observation can back a score. Items with kind=hypothesis are the agents' own reasoning and are not evidence.",
       "Take contradicting evidence into account. If evidence is thin, mixed or missing, choose unknown. Do not average over missing criteria.",
+      "Several items from the same site are one source, not several. Evidence that a problem is common (shows=problem_exists) does not show that existing solutions fall short. Use the criterion description to decide what the evidence must show.",
       "",
       "Rubric criteria:",
       criteria,

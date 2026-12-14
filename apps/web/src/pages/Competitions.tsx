@@ -16,7 +16,19 @@ export function CompetitionsPage() {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [err, setErr] = useState<string | null>(null);
-
+  const [sampleBusy, setSampleBusy] = useState(false);
+  const [sampleErr, setSampleErr] = useState<string | null>(null);
+  async function runSample() {
+    setSampleBusy(true);
+    setSampleErr(null);
+    try {
+      const r = await api<{ evaluationId: string }>("POST", "/api/sample/evaluation", {});
+      go("evaluator", "evaluations", r.evaluationId);
+    } catch (e) {
+      setSampleErr(describeError(e));
+      setSampleBusy(false);
+    }
+  }
   async function create() {
     setErr(null);
     try {
@@ -30,6 +42,13 @@ export function CompetitionsPage() {
     <div>
       <h1>Competitions</h1>
       <p className="lede">A competition has rounds. Each round states which artifacts are required, how they are scored, and which technologies are mandatory. Nothing outside the round's rules is held against a participant.</p>
+      <section className="card" aria-labelledby="sample-eval">
+        <h2 id="sample-eval">Try a sample evaluation in one step</h2>
+        <p>A competition, rubric, round and submission are already set up. One press runs the real pipeline: it reads the submission's texts, downloads a public repository as an archive (and only reads it, never runs it), and checks four claims against the files. One claim is false on purpose, so you can see an unsupported claim reported as unverified. It ends in a recommendation that is not final until a person records a decision.</p>
+        <button className="btn" type="button" disabled={sampleBusy} onClick={() => void runSample()}>{sampleBusy ? "Evaluating…" : "Run the sample evaluation"}</button>
+        <p className="small muted">The submission text is written by the ReAmplify team. The repository belongs to a third party and is used only as public test material. Takes 10 to 60 seconds and counts as one of your 5 model-backed runs a day.</p>
+        {sampleErr && <Notice kind="error">{sampleErr}</Notice>}
+      </section>
       <form className="card" onSubmit={(e) => { e.preventDefault(); void create(); }}>
         <h2>New competition</h2>
         <div className="grid2">

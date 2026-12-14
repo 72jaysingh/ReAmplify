@@ -56,8 +56,8 @@ Blocking decisions are in `docs/PLAN.md` section 1 (D1 to D4). This file lists t
 - [ ] Groq: decide which model to use and compare its verdicts with Nova on the same inputs before relying on it. Keys 5 and 6 add no capacity because they share an organisation with key 4.
 
 ## From the outside review of 2026-12-14
-- [ ] Evaluator: a one-click sample evaluation, and repository checks that do not need the `git` program (fetch the archive from GitHub instead).
-- [ ] Make a criterion depend on at least two different sites before it can be scored. Today the recorded sample scores "unmet market need" 7/10 mostly from one vendor site and from statements the team wrote, which does not show the need is unmet. The warning exists, the rule does not.
-- [ ] Separate three kinds of evidence in the rubric: that the problem exists, that existing solutions fall short, that a new one would help.
+- [ ] Re-record the sample dossier (`apps/server/src/samples/sample-dossier.json`) with rubric version 2. The recording still shows version 1, where unmet market need scored 7/10 from one vendor site.
 - [ ] Cold start: the first request after a deploy or a long idle can return 504. A keep-alive would remove most of it.
-- [ ] Run the whole thing once with a bare AI agent that has a browser and only the link, and record what it did.
+- [ ] Find the cause of the empty 504 on the first request after a production deploy.
+- [ ] Remove the three test topics from the production shared library (needs `aws amplifygen3 db query`, which needs Docker).
+- [ ] Run the AI agent review again with drop-down support and a second model, and see whether any agent finds `/llms.txt` or the demo API by itself.

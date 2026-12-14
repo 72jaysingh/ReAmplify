@@ -9,7 +9,7 @@ const UNSAFE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
 /** Paths that change no data and so need no token. */
 // The collect route carries no cookies and checks its own secret header instead.
-const EXEMPT = new Set(["/api/csrf/clear", "/api/library/collect", "/api/demo/investigate"]);
+const EXEMPT = new Set(["/api/csrf/clear", "/api/library/collect", "/api/demo/investigate", "/api/demo/evaluate"]);
 
 export const COOKIES_REQUIRED_MESSAGE =
   "This action needs the necessary cookie, which was not sent. If you rejected cookies, change your choice in Cookie settings. Reading is still available.";

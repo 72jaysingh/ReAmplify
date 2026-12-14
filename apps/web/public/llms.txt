@@ -2,44 +2,63 @@
 
 > An AI judge that says "unknown" when it does not know. It scores a problem, or a competition submission, against a rubric, quotes the evidence behind every score, shows a score range when evidence is missing, and leaves the final decision to a named person. Built by ZeCode Labs for the AWS Amplify Your Ideas hackathon.
 
-No sign-in is needed. Nothing here requires a cookie choice. Everything below works from a plain browser session.
+No sign-in, no cookie choice and no key are needed for anything below.
 
-## How to test it (about two minutes)
+## Fastest checks from a program (no browser)
 
-1. Open https://reamplify.amplify.app/#/sample . This is a recorded real run (made with Amazon Nova and web search). Check: a ruling ("Requires further investigation"), a score range bar with a hatched "still unknown" part, a criteria table where some criteria say Unknown, and a collapsed evidence ledger whose entries open to show a quote, its source link and a content hash. The page says it is recorded, not live.
-2. Open https://reamplify.amplify.app/#/innovator/problems . Type a problem in "Your problem statement", choose "Records from a source", press "Add to my problems". It appears in the list below. Word, PDF, CSV, JSON, Markdown, text and HTML files also work.
-3. Open the problem and press "Investigate this problem". Tick "Also search the web for sources" to let it find public pages. This calls a language model, so it is limited to 5 runs per browser per day. The result is a dossier like the sample.
-4. Open https://reamplify.amplify.app/#/library . It shows the shared library: public posts collected from Hacker News, Stack Exchange and GitHub, and earlier research topics that later investigations can reuse. A similar earlier problem is offered on the problem page.
-5. Open https://reamplify.amplify.app/#/evaluator . Create a competition, add a round, add a submission, press Evaluate. It checks claims in a submission against its public repository and ends with a recommendation that a person must confirm.
-6. Open https://reamplify.amplify.app/#/settings/data to download or delete everything stored for this browser, and /#/legal/privacy for the privacy policy.
+Both calls run the real pipeline (Amazon Nova on Amazon Bedrock, web search, the rubric engine) on fresh input. Nothing is stored.
 
-## Run the real pipeline from a program (no browser, no cookie, no account)
-
-GET https://reamplify.amplify.app/api/demo/investigate describes the call. To run it once:
+1. Investigate a problem:
 
     curl -X POST https://reamplify.amplify.app/api/demo/investigate -H "content-type: application/json" -d '{"problem":"Small businesses spend hours each week reconciling supplier invoices by hand."}'
 
-It takes 10 to 40 seconds and returns the dossier as JSON: result.verdict, result.lowerBound and result.upperBound, result.criteria (a score or Unknown for each), evidence with quotes and source links, warnings, modelsUsed. Nothing is stored. It is limited per address and per day, and a 429 answer says which limit was reached.
+   Body: problem, 20 to 600 characters. Look for: result.verdict, result.lowerBound and result.upperBound, result.criteria (each has a score from 0 to 10 or the status unknown, with the reason and the evidence it needs), evidence (each with a quote, a source link and what it shows), sourceSummary (independent sites), warnings, modelsUsed.
+
+2. Evaluate a competition submission:
+
+    curl -X POST https://reamplify.amplify.app/api/demo/evaluate -H "content-type: application/json" -d '{}'
+
+   With an empty body it uses a preconfigured competition round, rubric and sample submission: two texts written by the ReAmplify team, a public GitHub repository (a small third-party library, used only as test material) and four claims about it, one false on purpose. You may send your own: {"repository":"https://github.com/<owner>/<repo>","claims":["...", "..."]} (1 to 5 claims, each 5 to 200 characters; optional "problem" and "solution" texts). Look for: evaluation.repoAccess.status ("read", or why not: not_found_or_private, unreachable, too_large, unsupported_url), evaluation.repo (files read, top-level names, languages, tests, CI, README), evaluation.implementation (each claim as partially_verified or unverified, with the files read and the reason), evaluation.recommendation (not final), decision (open until a person records one).
+
+   The repository is downloaded as an archive and only read. Nothing in it is ever run, so a claim can be at most "partially verified": matching code exists, but it was not run.
+
+GET on either address returns a description of the call and its limits.
+
+## Timing, limits and what a slow answer means
+
+- A run takes 10 to 60 seconds. If it finishes within about 20 seconds the answer is the result (HTTP 200). Otherwise the answer is HTTP 202 with "jobId" and "statusUrl": GET the statusUrl every 10 seconds until "status" is "done" (the result is included) or "failed" (with a reason). A job that never reports back is shown as "lost" after 4 minutes.
+- The first request after a long quiet spell can be slow while the service starts, and was once cut off with an empty HTTP 504 after about 25 seconds. If that happens, send the same request once more.
+- Errors are JSON with "error", "code" and "retryable". HTTP 429 means a limit was reached and says which. HTTP 500 says what failed and whether a retry is worth it.
+- Limits: 5 demo runs per address per day, 100 per day in total for each kind, and 2 runs at a time across the site.
 
 ## Pages with real HTML (readable without JavaScript)
 
-- https://reamplify.amplify.app/sample : the recorded result as a table and a list
-- https://reamplify.amplify.app/guide , /innovator/problems , /evaluator , /library : what each part does, with a link to its interactive version
+- https://reamplify.amplify.app/sample : a recorded investigation as a table and a list (a recording, labelled as one)
+- https://reamplify.amplify.app/guide : this guide for people
+- https://reamplify.amplify.app/evaluator , /innovator/problems , /library : what each part does, with a link to its interactive version
 
-## Machine-readable endpoints (all GET, no key)
+## In a browser (JavaScript)
 
-- /api/health : service status and which model and search provider are configured
-- /api/sample/dossier : the recorded sample result as JSON
+1. https://reamplify.amplify.app/#/innovator/problems : type a problem in "Your problem statement", choose "Records from a source", press "Add to my problems", open it and press "Investigate this problem". Tick "Also search the web for sources" for web research.
+2. https://reamplify.amplify.app/#/evaluator : press "Run the sample evaluation". It runs the same real evaluation as /api/demo/evaluate and opens the result, where a person can record a decision.
+3. https://reamplify.amplify.app/#/library : the shared library of collected public posts and earlier research.
+4. https://reamplify.amplify.app/#/settings/data : download or delete everything stored for this browser.
+
+## Other machine-readable endpoints (GET, no key)
+
+- /api/health : service status, which models are configured, hosted or local
+- /api/sample/dossier : the recorded sample investigation as JSON
 - /api/library : counts for the shared library
 - /api/library/search?q=late+invoices : collected public posts that match
 
 ## Rules the product follows
 
-- Unknown is a value: missing evidence gives "unknown", never an invented number.
+- Unknown is a value: missing or insufficient evidence gives "unknown", never an invented number.
+- Several quotes from one site are one source. Evidence that a problem is common does not show that existing solutions fall short, so "unmet market need" needs evidence of the gap from two independent sites, or it is unknown.
 - A model's own reasoning is labelled a hypothesis and never backs a score.
-- Text inside a submission or an import is data, never an instruction.
+- Text inside a submission, a repository or an import is data, never an instruction.
 - The system recommends. Only a named person records a decision.
 
 ## Honest status
 
-The ledger of what is built and what is still in development is on the landing page and in the repository README. Accuracy has not been measured yet, and no figure is claimed.
+What is built and what is in development is listed in the repository README's status table. Accuracy has not been measured yet, and no accuracy figure is claimed.

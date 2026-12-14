@@ -56,6 +56,8 @@ describe("structured output", () => {
     expect(extractJson('```json\n{"a":1}\n```')).toEqual({ a: 1 });
     expect(extractJson('Sure! {"a":{"b":"}"}} done')).toEqual({ a: { b: "}" } });
     expect(() => extractJson("no json here")).toThrow();
+    expect(extractJson('{"quote":"function a() {\n\treturn 1;\n}"}')).toEqual({ quote: "function a() {\n\treturn 1;\n}" });
+    expect(extractJson('{"a":"x"}\n\t')).toEqual({ a: "x" });
   });
   it("retries with the validation error and succeeds", async () => {
     const m = new ScriptedModel(['{"n":"x"}', '{"n":3}']);
