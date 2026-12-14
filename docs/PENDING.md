@@ -43,3 +43,13 @@ Blocking decisions are in `docs/PLAN.md` section 1 (D1 to D4). This file lists t
 - [ ] In the Tavily account, confirm "Allow use of query data" is off. This cannot be checked from the repository.
 - [ ] Decide whether to use Bedrock's zero-retention mode for sensitive deployments. The default retains data for abuse monitoring.
 - [ ] Set CloudWatch log retention before any hosted deploy, and match the figure to the privacy policy.
+
+## Shared library, collection and models (added 2026-12-14)
+- [ ] A Stack Exchange key from Stack Apps. Without it the quota is 300 requests a day. With it, 10,000 (per their docs).
+- [ ] A GitHub token (no scopes needed). Without it search is 10 requests a minute, with it 30.
+- [ ] Groq keys in `.env` as `GROQ_API_KEYS=key1,key2,key3` (several keys, from the owner's own accounts). Then set the same value as an Amplify secret for `preview` and `production`. Groq's terms on several accounts were not read in full, so the owner takes that risk.
+- [ ] A schedule that calls `POST /api/library/collect` with the `x-collect-token` header. Plan: an EventBridge schedule and a small function. Until then, run it by hand with `curl`.
+- [ ] A keep-alive so the free plan does not pause the backend after 7 days. Plan: the same schedule calling `/api/health` and one database read.
+- [ ] Ask the owners of Hacker News, Stack Exchange and GitHub, or a lawyer, whether storing excerpts is fine. The adapters record what the public docs say and nothing more.
+- [ ] Measure the shared-library match: collect pairs of problems a person judges the same or different, then pick the overlap threshold from them. The current threshold (0.45 and 4 shared words) is a guess that let one real pair through.
+- [ ] Remove `.env` copies of `COLLECT_TOKEN` when the schedule exists, or rotate it.

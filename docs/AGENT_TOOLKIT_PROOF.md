@@ -62,6 +62,9 @@ Kiro loaded the skill into the build session right after installation (resource 
 | 2026-12-13 | `aws amplifygen3 var set TAVILY_API_KEY --secret -e preview -e production` | Stored as a secret. A hosted investigation with web search then reported Tavily (keyed) |
 | 2026-12-13 | `aws amplifygen3 deploy -e production` after the owner said to deploy production | Succeeded. URL `https://reamplify.amplify.app`. A write, read-back and delete on production worked |
 
+| 2026-12-14 | `aws amplifygen3 var set COLLECT_TOKEN --secret -e preview -e production`, then `deploy` to `preview` | Second migration (`corpus_items`) applied. A collection pass over the three sources added 240 items on preview |
+| 2026-12-14 | `aws amplifygen3 migration list --env preview` | Both migrations listed as applied |
+
 Add a row for every later `create`, `deploy`, `local`, `db` or `var` command, with the date and the result.
 
 ## Notes

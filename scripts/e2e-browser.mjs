@@ -159,6 +159,70 @@ check("keyboard focus shows an outline", /solid 3px/.test(outline), outline);
   check("a PDF file is read and added", await p.getByText(/School bus routes/).first().waitFor({ timeout: 8000 }).then(() => true, () => false));
   await ctx.close();
 }
+// ---- No choice needed: the site works with the cookie card left alone
+{
+  const { ctx, p } = await fresh();
+  await p.goto(base + "/#/innovator/problems", { waitUntil: "networkidle" });
+  check("the cookie card floats and does not cover the page", await p.locator(".banner").evaluate((el) => getComputedStyle(el).position === "fixed"));
+  await p.getByLabel("Your problem statement").fill("Church volunteers spend Sunday evenings re-typing rota changes into three group chats.");
+  await p.getByRole("button", { name: "Add to my problems" }).click();
+  await p.getByText(/Added 1 of 1 row/).waitFor({ timeout: 15000 });
+  check("a problem can be added without choosing any cookie option", await p.getByText(/Church volunteers/).first().waitFor({ timeout: 8000 }).then(() => true, () => false));
+  check("the card is still there, because nothing was chosen", (await p.locator(".banner").count()) === 1);
+  await p.getByRole("button", { name: "Not now" }).click();
+  check("Not now folds the card into a small button", (await p.locator(".banner").count()) === 0 && (await p.getByRole("button", { name: "Open cookie choices" }).isVisible()));
+  await ctx.close();
+}
+// ---- Recorded sample, guide, library
+{
+  const { ctx, p } = await fresh();
+  await p.goto(base + "/#/sample", { waitUntil: "networkidle" });
+  check("the sample page says it is a recording", await p.getByText(/This is a recording, not a live run/).waitFor({ timeout: 10000 }).then(() => true, () => false));
+  check("the sample shows a ruling and unknown criteria", (await p.locator(".ruling .verdict").count()) === 1 && (await p.locator(".unknown-cell").count()) > 0);
+  await p.goto(base + "/#/guide", { waitUntil: "networkidle" });
+  check("the guide lists how to test the site", await p.getByRole("heading", { name: "How to test ReAmplify" }).isVisible());
+  await p.goto(base + "/#/library", { waitUntil: "networkidle" });
+  check("the library page shows what it holds", await p.getByRole("heading", { name: "What it holds today" }).waitFor({ timeout: 10000 }).then(() => true, () => false));
+  const txt = await (await p.request.get(base + "/llms.txt")).text().catch(() => "");
+  check("llms.txt is served for automated readers", /How to test it/.test(txt));
+  const html = await (await p.request.get(base + "/")).text();
+  check("the first HTML holds readable text before any script runs", /An AI judge that says/.test(html));
+  await ctx.close();
+}
+// ---- Shared library: research filed by one visitor is offered to another
+{
+  const a = await fresh();
+  await a.p.goto(base + "/#/innovator/problems", { waitUntil: "networkidle" });
+  await a.p.getByRole("button", { name: "Only necessary" }).click();
+  await a.p.getByLabel("Your problem statement").fill("Freelance designers lose whole afternoons chasing clients who pay their invoices late, which wrecks their monthly cash flow.");
+  await a.p.getByLabel(/Records from a source/).check();
+  await a.p.getByRole("button", { name: "Add to my problems" }).click();
+  await a.p.getByText(/Added 1 of 1 row/).waitFor({ timeout: 15000 });
+  await a.p.locator(".list a.item", { hasText: "Freelance designers lose whole afternoons" }).first().click();
+  const searchBox = a.p.getByLabel("Also search the web for sources");
+  await searchBox.waitFor();
+  if (await searchBox.isEnabled()) await searchBox.check();
+  await a.p.getByRole("button", { name: "Investigate this problem" }).click();
+  await a.p.getByText(/Ruling · computed by the rubric engine/).waitFor({ timeout: 150000 });
+  const lib = await (await a.p.request.get(base + "/api/library")).json();
+  check("the finished research is filed in the shared library", lib.topics >= 1, String(lib.topics));
+  const b = await fresh();
+  await b.p.goto(base + "/#/innovator/problems", { waitUntil: "networkidle" });
+  await b.p.getByRole("button", { name: "Only necessary" }).click();
+  await b.p.getByLabel("Your problem statement").fill("Freelance designers waste afternoons chasing clients who pay invoices late and it ruins cash flow each month.");
+  await b.p.getByLabel(/Records from a source/).check();
+  await b.p.getByRole("button", { name: "Add to my problems" }).click();
+  await b.p.getByText(/Added 1 of 1 row/).waitFor({ timeout: 15000 });
+  await b.p.locator(".list a.item", { hasText: "Freelance designers waste afternoons" }).first().click();
+  check("a second visitor with a similar problem is offered the earlier research", await b.p.getByRole("heading", { name: "Similar research already exists" }).waitFor({ timeout: 10000 }).then(() => true, () => false));
+  const shown = await b.p.locator(".reuse").innerText().catch(() => "");
+  check("the offer shows a neutral description and none of the first visitor's words verbatim", !/Freelance designers lose whole afternoons/.test(shown));
+  await b.p.getByRole("button", { name: /Use this research/ }).click();
+  await b.p.getByText(/Evidence reused from the shared library/).waitFor({ timeout: 90000 });
+  check("the reused result is labelled as reused and still shows a ruling", (await b.p.locator(".ruling .verdict").count()) === 1);
+  await a.ctx.close();
+  await b.ctx.close();
+}
 // ---- Landing page
 {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
