@@ -3,7 +3,7 @@ import type { DecisionRecord } from "@reamplify/core";
 import type { Evaluation } from "@reamplify/server";
 import { api, describeError } from "../api";
 import { href } from "../router";
-import { Chip, Field, Level, Notice, StatusChip, fmtDate, useAsync } from "../ui";
+import { AiNotice, Chip, Field, Level, Notice, StatusChip, fmtDate, useAsync } from "../ui";
 import { DossierView } from "../Dossier";
 import { ARTIFACT_LABEL } from "./Competitions";
 import { REC_LABEL } from "./Round";
@@ -55,6 +55,7 @@ export function EvaluationPage({ id }: { id: string }) {
       <p><a href={href("evaluator", "rounds", e.roundId)}>← Round</a></p>
       <h1>Evaluation</h1>
       <p className="small muted">Generated {fmtDate(e.generatedAt)}. A recommendation is never a decision: a person records that below.</p>
+      <AiNotice />
 
       <div className={`ruling ${rec?.tone ?? "unknown"}`}>
         <div className="label" style={{ color: "inherit" }}>Recommendation · not final</div>

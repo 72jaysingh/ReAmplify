@@ -5,5 +5,6 @@ import react from "@vitejs/plugin-react";
 export default defineConfig({
   plugins: [react()],
   server: { host: "127.0.0.1", port: 5173, proxy: { "/api": "http://127.0.0.1:8787" } },
-  build: { outDir: "dist", sourcemap: false },
+  // Fonts must be files served from this origin: the content security policy allows only font-src 'self'.
+  build: { outDir: "dist", sourcemap: false, assetsInlineLimit: 0 },
 });

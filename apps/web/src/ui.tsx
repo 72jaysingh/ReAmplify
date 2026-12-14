@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { COOKIE_SETTINGS_MARKER } from "./consent";
 
 export type Tone = "verified" | "unknown" | "reject" | "hypothesis" | "info";
 
@@ -6,10 +7,32 @@ export function Chip({ tone, children }: { tone: Tone; children: ReactNode }) {
   return <span className={`chip ${tone}`}>{children}</span>;
 }
 
+/** A string that contains the cookie-settings marker is shown with a link to the cookie settings page. */
+function withSettingsLink(children: ReactNode): ReactNode {
+  if (typeof children !== "string" || !children.includes(COOKIE_SETTINGS_MARKER)) return children;
+  const [before, ...rest] = children.split(COOKIE_SETTINGS_MARKER);
+  return (
+    <>
+      {before}
+      <a href="#/settings/cookies">Cookie settings</a>
+      {rest.join(COOKIE_SETTINGS_MARKER)}
+    </>
+  );
+}
+
 export function Notice({ kind = "info", children }: { kind?: "info" | "warn" | "error"; children: ReactNode }) {
   return (
     <div className={`notice ${kind === "info" ? "" : kind}`} role={kind === "error" ? "alert" : "status"}>
-      {children}
+      {withSettingsLink(children)}
+    </div>
+  );
+}
+
+/** Shown above every AI-assisted result. */
+export function AiNotice() {
+  return (
+    <div className="notice warn ai-notice" role="note">
+      <strong>AI-assisted result. It can be wrong or incomplete.</strong> Check the quoted sources yourself and decide for yourself. This is not professional advice and it is not a final decision. <a href="#/legal/ai">How results are produced and their limits</a>.
     </div>
   );
 }

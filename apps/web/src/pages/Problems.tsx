@@ -4,6 +4,8 @@ import { api, describeError } from "../api";
 import { go, href } from "../router";
 import { Chip, Empty, Field, Notice, fmtDate, useAsync } from "../ui";
 import { DossierView } from "../Dossier";
+import { loadPreferences, savePreference } from "../consentStore";
+import { Composer } from "./Composer";
 import type { Dossier } from "@reamplify/agents";
 
 const excerpt = (s: string, n = 200) => (s.length > n ? s.slice(0, n).trimEnd() + "…" : s);
@@ -11,34 +13,18 @@ const excerpt = (s: string, n = 200) => (s.length > n ? s.slice(0, n).trimEnd() 
 export function ProblemsPage() {
   const [q, setQ] = useState("");
   const [kind, setKind] = useState("");
-  const [idea, setIdea] = useState("");
-  const [err, setErr] = useState<string | null>(null);
-  const list = useAsync(() => api<ProblemRecord[]>("GET", `/api/problems?${new URLSearchParams({ ...(q ? { q } : {}), ...(kind ? { kind } : {}) })}`), [q, kind]);
-
-  async function addIdea() {
-    setErr(null);
-    try {
-      const p = await api<ProblemRecord>("POST", "/api/problems", { text: idea });
-      setIdea("");
-      go("innovator", "problems", p.id);
-    } catch (e) {
-      setErr(describeError(e));
-    }
-  }
+  const [version, setVersion] = useState(0);
+  const list = useAsync(() => api<ProblemRecord[]>("GET", `/api/problems?${new URLSearchParams({ ...(q ? { q } : {}), ...(kind ? { kind } : {}) })}`), [q, kind, version]);
 
   return (
     <div>
       <h1>Problems</h1>
-      <p className="lede">Everything you have imported or typed in. Open one to investigate it against your rubric.</p>
+      <p className="lede">Bring in problem statements from anywhere, then open one to investigate it against your rubric.</p>
 
-      <form className="card" onSubmit={(e) => { e.preventDefault(); void addIdea(); }}>
-        <h2>Add your own idea</h2>
-        <Field label="Describe the problem in a sentence or two" hint="Stored as a hypothesis. It becomes a documented problem only when sources support it.">
-          <textarea value={idea} onChange={(e) => setIdea(e.target.value)} />
-        </Field>
-        <button className="btn" type="submit" disabled={idea.trim().length < 3}>Add idea</button>
-        {err && <Notice kind="error">{err}</Notice>}
-      </form>
+      <section className="card" aria-labelledby="add-title">
+        <h2 id="add-title">Add problems</h2>
+        <Composer onDone={() => setVersion((v) => v + 1)} />
+      </section>
 
       <div className="card">
         <div className="grid2">
@@ -51,7 +37,7 @@ export function ProblemsPage() {
         </div>
         {list.error && <Notice kind="error">{list.error}</Notice>}
         {list.loading && !list.data ? <p className="busy">Loading…</p> : null}
-        {list.data && list.data.length === 0 && <Empty>Nothing here yet. <a href={href("innovator", "import")}>Import a file</a> or add an idea above.</Empty>}
+        {list.data && list.data.length === 0 && <Empty>Nothing here yet. Type, paste or choose a file above.</Empty>}
         <ul className="list">
           {list.data?.map((p) => (
             <li key={p.id}>
@@ -80,7 +66,7 @@ interface ProblemDetailData {
 export function ProblemDetailPage({ id }: { id: string }) {
   const data = useAsync(() => api<ProblemDetailData>("GET", `/api/problems/${id}`), [id]);
   const rubrics = useAsync(() => api<Rubric[]>("GET", "/api/rubrics"), []);
-  const [rubricId, setRubricId] = useState("");
+  const [rubricId, setRubricId] = useState(() => loadPreferences().rubricId ?? "");
   const [urls, setUrls] = useState("");
   const [webSearch, setWebSearch] = useState(false);
   const health = useAsync(() => api<{ webSearch: string }>("GET", "/api/health"), []);
@@ -91,6 +77,8 @@ export function ProblemDetailPage({ id }: { id: string }) {
   async function investigate() {
     setBusy(true);
     setErr(null);
+    const chosenRubric = rubricId || rubrics.data?.[0]?.id;
+    if (chosenRubric) savePreference({ rubricId: chosenRubric }); // stored only if the person allowed preferences
     try {
       const d = await api<Dossier & { id: string }>("POST", `/api/problems/${id}/investigate`, {
         ...(rubricId || rubrics.data?.[0] ? { rubricId: rubricId || rubrics.data?.[0]?.id } : {}),

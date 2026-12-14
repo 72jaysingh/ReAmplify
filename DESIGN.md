@@ -70,9 +70,9 @@ spacing:
   xxl: 48px
 ---
 
-# ReAmplify case file (provisional)
+# ReAmplify case file
 
-Status: proposed by the build agent so the interface could be built. The team has not approved it. If you have a direction (reference sites, mood, brand colours), replace the tokens above. Nothing else in the code needs to change.
+Status: direction chosen by the owner on 2026-12-13 ("go with what you recommend", after three structurally different options were shown). The colour tokens above are still the build agent's proposal and have not had a separate team sign-off. Change a token and the UI follows.
 
 ## Direction
 
@@ -91,12 +91,27 @@ Status colours are always paired with a word, never colour alone: Verified, Part
 
 ## Typography
 
-Headings use a serif stack, body uses the system UI face, identifiers (evidence ids, hashes, file paths) use a monospace face. All three are system stacks, so there is no font download and no layout shift. Self-hosted fonts are a later choice for the team.
+Fonts are self-hosted from npm packages, so no request leaves the site and the content security policy stays `font-src 'self'`. All four are SIL Open Font License 1.1.
+
+| Role | Font | Why |
+|---|---|---|
+| Headings, quotes | Newsreader (variable) | A text serif made for long reading. It suits quoted evidence and a case-file tone |
+| Body, tables | IBM Plex Sans | Plain and legible at 13 to 15 px in dense tables |
+| Identifiers | IBM Plex Mono | Same family as the body, so hashes and ids sit evenly in a line |
+| Wordmark and landing headline | Outfit (variable) | A geometric display face. It is a stand-in for Sogea (below) |
+
+**Sogea.** Sogea is a commercial display font by Pandeka Studio, sold on MyFonts and Creative Market. A download site (freefontdl.com) offers it free and calls it free for commercial use. That contradicts the foundry's own listings, so the free copy is not used. It may be used for the wordmark and the landing page headline only after a licence is bought from the foundry, and the licence receipt is recorded in `docs/FONT_LICENCES.md`. Until then the `--brand` CSS variable points at Outfit. Body, tables and forms never use it.
 
 ## Layout
 
 One column up to 1100 px, 16 px page margins on mobile. Lists collapse to stacked rows at 390 px. Touch targets are at least 44 px high.
 
 ## Components
+
+The logo mark is the bounds bar reduced to two parts: a solid part for what evidence backs and a hatched part for what is unknown. Sections sit on a 2 px ink rule instead of in boxes. The ruling is the one boxed object on a dossier. Evidence ledger entries are collapsed to one line (kind, stance, claim) and open to show the quote and provenance. A compact ruling sticks to the top of the window once the full ruling has scrolled away.
+
+## Landing page
+
+The empty route shows what the product is, how a ruling is built, the rules it cannot break, and what exists today against what is in development. The one illustration is labelled as an illustration, not a result. Nothing on it may state a number or a capability that is not in `docs/README_CLAIMS.md`.
 
 Chips carry a status word. The bounds bar shows lowest to highest possible points, with ticks for the reject and qualify thresholds. The evidence ledger lists each item with its kind, stance, role and quote, and links the quote to its source.

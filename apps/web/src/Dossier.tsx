@@ -1,14 +1,43 @@
+import { useEffect, useRef, useState } from "react";
 import type { Dossier as DossierData } from "@reamplify/agents";
-import { BoundsBar, Chip, Notice, fmtDate, shortHash } from "./ui";
+import { AiNotice, BoundsBar, Chip, Notice, fmtDate, shortHash } from "./ui";
 
 const VERDICT_STYLE: Record<string, string> = { Qualified: "verified", Rejected: "reject", "Requires further investigation": "unknown" };
 
+/** True once the element has scrolled above the top of the window, so a compact ruling can stay in view. */
+function useScrolledPast(ref: React.RefObject<HTMLElement | null>): boolean {
+  const [past, setPast] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(([entry]) => setPast(!!entry && !entry.isIntersecting && entry.boundingClientRect.bottom < 0));
+    io.observe(el);
+    return () => io.disconnect();
+  }, [ref]);
+  return past;
+}
+/** Jump to an evidence entry and open it, because the ledger entries are collapsed by default. */
+function openEvidence(id: string) {
+  const el = document.getElementById(`ev-${id}`);
+  if (el instanceof HTMLDetailsElement) el.open = true;
+  el?.scrollIntoView({ block: "center" });
+}
 export function DossierView({ dossier }: { dossier: DossierData }) {
   const r = dossier.result;
   const evById = new Map(dossier.evidence.map((e) => [e.evidence.id, e]));
+  const rulingRef = useRef<HTMLDivElement>(null);
+  const strip = useScrolledPast(rulingRef);
+  const tone = VERDICT_STYLE[r.verdict] ?? "unknown";
   return (
     <div>
-      <div className={`ruling ${VERDICT_STYLE[r.verdict] ?? "unknown"}`}>
+      {strip && (
+        <div className={`ruling-strip ${tone}`} aria-hidden="true">
+          <strong>{r.verdict}</strong>
+          <span>between {Math.round(r.lowerBound)} and {Math.round(r.upperBound)} of {r.totalWeight} points, coverage {Math.round(r.coverage * 100)}%</span>
+        </div>
+      )}
+      <AiNotice />
+      <div ref={rulingRef} className={`ruling ${tone}`}>
         <div className="label" style={{ color: "inherit" }}>Ruling · computed by the rubric engine from checked evidence</div>
         <div className="verdict">{r.verdict}</div>
         <div className="body">
@@ -52,7 +81,7 @@ export function DossierView({ dossier }: { dossier: DossierData }) {
                   )}
                   {c.evidenceIds.length > 0 && (
                     <div className="small" style={{ marginTop: 4 }}>
-                      {c.evidenceIds.map((id) => <a key={id} className="mono" href={`#ev-${id}`} onClick={(e) => { e.preventDefault(); document.getElementById(`ev-${id}`)?.scrollIntoView({ block: "center" }); }} style={{ marginRight: 8 }}>{evById.has(id) ? id.slice(0, 11) : "missing"}</a>)}
+                      {c.evidenceIds.map((id) => <a key={id} className="mono" href={`#ev-${id}`} onClick={(e) => { e.preventDefault(); openEvidence(id); }} style={{ marginRight: 8 }}>{evById.has(id) ? id.slice(0, 11) : "missing"}</a>)}
                     </div>
                   )}
                 </td>
@@ -77,26 +106,28 @@ export function DossierView({ dossier }: { dossier: DossierData }) {
           const ev = e.evidence;
           const prov = ev.provenance[0];
           return (
-            <div className="ev" key={ev.id} id={`ev-${ev.id}`}>
-              <div className="row">
-                {e.countsAsEvidence ? <Chip tone="verified">Documented</Chip> : <Chip tone="hypothesis">Hypothesis · not evidence</Chip>}
-                {ev.selfReported ? <Chip tone="unknown">Self-reported</Chip> : null}
+            <details className="ev" key={ev.id} id={`ev-${ev.id}`}>
+              <summary>
+                {e.countsAsEvidence ? <Chip tone="verified">Documented</Chip> : <Chip tone="hypothesis">Hypothesis, not evidence</Chip>}
                 <Chip tone="info">{ev.stance}</Chip>
-                <span className="small muted">{e.role === "problem-record" ? "problem record" : `${e.role} agent`}</span>
-                <span className="mono muted">{ev.id.slice(0, 11)}</span>
-              </div>
-              <p style={{ margin: "4px 0" }}>{ev.claim}</p>
-              {ev.quote ? <div className="quote">{ev.quote}</div> : null}
-              {prov ? (
+                <span className="ev-claim">{ev.claim}</span>
+              </summary>
+              <div className="ev-body">
                 <div className="small muted">
-                  Source: {prov.sourceUrl ? <a href={prov.sourceUrl} target="_blank" rel="noreferrer noopener">{prov.sourceName}</a> : prov.sourceName} · {prov.accessMethod} · terms: {prov.licenseNote} · hash <span className="mono">{shortHash(prov.contentHash)}</span>
+                  {e.role === "problem-record" ? "Problem record" : `${e.role} agent`} <span className="mono">{ev.id.slice(0, 11)}</span>
+                  {ev.selfReported ? <> <Chip tone="unknown">Self-reported</Chip></> : null}
                 </div>
-              ) : null}
-            </div>
+                {ev.quote ? <div className="quote">{ev.quote}</div> : null}
+                {prov ? (
+                  <div className="small muted">
+                    Source: {prov.sourceUrl ? <a href={prov.sourceUrl} target="_blank" rel="noreferrer noopener">{prov.sourceName}</a> : prov.sourceName} · {prov.accessMethod} · terms: {prov.licenseNote} · hash <span className="mono">{shortHash(prov.contentHash)}</span>
+                  </div>
+                ) : null}
+              </div>
+            </details>
           );
         })}
       </div>
-
       {dossier.droppedFindings.length > 0 && (
         <details className="card">
           <summary>{dossier.droppedFindings.length} finding(s) dropped because the quote could not be verified</summary>
