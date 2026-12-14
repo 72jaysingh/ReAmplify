@@ -125,7 +125,9 @@ export class KeyRotatingModel implements ModelPort {
   readonly id: string;
   private next = 0;
   private readonly rest: { until: number; strikes: number }[];
-  constructor(private readonly o: { keys: string[]; build: (key: string) => ModelPort; label: string; model: string; restMs?: number; now?: () => number }) {
+  constructor(private readonly o: { keys: string[]; build: (key: string) => ModelPort; label: string; model: string; restMs?: number; now?: () => number;
+    /** A request longer than this many characters is refused at once, so a provider with a small request limit is not asked for something it will reject. */
+    maxInputChars?: number }) {
     if (o.keys.length === 0) throw new ModelNotConfiguredError("No API keys were given.");
     this.id = `${o.label}:${o.model}`;
     this.rest = o.keys.map(() => ({ until: 0, strikes: 0 }));
@@ -136,6 +138,9 @@ export class KeyRotatingModel implements ModelPort {
     return this.rest.filter((r) => r.until <= t).length;
   }
   async generate(request: ModelRequest, signal?: AbortSignal): Promise<ModelResponse> {
+    if (this.o.maxInputChars && request.system.length + request.user.length > this.o.maxInputChars) {
+      throw new ModelCallError(`Request is longer than ${this.o.label} accepts (${this.o.maxInputChars} characters).`, this.id);
+    }
     const n = this.o.keys.length;
     const start = this.next++ % n;
     let lastError: unknown;
@@ -151,6 +156,7 @@ export class KeyRotatingModel implements ModelPort {
       } catch (e) {
         lastError = e;
         const msg = e instanceof Error ? e.message : String(e);
+        if (/HTTP 413/.test(msg)) throw e; // too large for this provider: another key will not help
         if (/HTTP 429/.test(msg)) {
           state.strikes++;
           state.until = t + Math.min((this.o.restMs ?? 60_000) * 2 ** (state.strikes - 1), 3_600_000);

@@ -60,3 +60,17 @@ describe("KeyRotatingModel", () => {
     expect(() => new KeyRotatingModel({ keys: [], build: fake({}, []), label: "groq", model: "m" })).toThrow();
   });
 });
+describe("KeyRotatingModel limits", () => {
+  it("refuses an oversized request at once without calling any key", async () => {
+    const calls: string[] = [];
+    const m = new KeyRotatingModel({ keys: ["a", "b"], build: fake({}, calls), label: "groq", model: "m", maxInputChars: 100 });
+    await expect(m.generate({ system: "s", user: "x".repeat(200) })).rejects.toThrow(/longer than groq accepts/);
+    expect(calls).toEqual([]);
+  });
+  it("does not try the other keys when the provider says the request is too large", async () => {
+    const calls: string[] = [];
+    const m = new KeyRotatingModel({ keys: ["a", "b", "c"], build: (k) => ({ id: "f", generate: async () => { calls.push(k); throw new ModelCallError("HTTP 413", "f"); } }), label: "groq", model: "m" });
+    await expect(m.generate(REQ)).rejects.toThrow(/413/);
+    expect(calls).toEqual(["a"]);
+  });
+});

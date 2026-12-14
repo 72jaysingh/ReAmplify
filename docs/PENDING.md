@@ -53,3 +53,4 @@ Blocking decisions are in `docs/PLAN.md` section 1 (D1 to D4). This file lists t
 - [ ] Ask the owners of Hacker News, Stack Exchange and GitHub, or a lawyer, whether storing excerpts is fine. The adapters record what the public docs say and nothing more.
 - [ ] Measure the shared-library match: collect pairs of problems a person judges the same or different, then pick the overlap threshold from them. The current threshold (0.45 and 4 shared words) is a guess that let one real pair through.
 - [ ] Remove `.env` copies of `COLLECT_TOKEN` when the schedule exists, or rotate it.
+- [ ] Groq: decide which model to use and compare its verdicts with Nova on the same inputs before relying on it. Keys 5 and 6 add no capacity because they share an organisation with key 4.

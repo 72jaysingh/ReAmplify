@@ -31,8 +31,9 @@ function buildModel(): ModelPort | null {
   // GROQ_API_KEYS takes several keys, comma separated, used in turn. GROQ_API_KEY takes one.
   const groqKeys = (process.env.GROQ_API_KEYS ?? process.env.GROQ_API_KEY ?? "").split(",").map((k) => k.trim()).filter(Boolean);
   if (groqKeys.length > 0) {
-    const gm = process.env.REAMPLIFY_GROQ_MODEL ?? "llama-3.3-70b-versatile";
-    models.push(new KeyRotatingModel({ keys: groqKeys, label: "groq", model: gm, build: (apiKey) => new OpenAICompatibleModel({ baseUrl: "https://api.groq.com/openai/v1", model: gm, apiKey, label: "groq" }) }));
+    // Checked 2026-12-14 against the live model list: llama-3.3-70b-versatile no longer exists. The free tier allows about 7,000 input tokens per request and 8,000 per minute per organisation.
+    const gm = process.env.REAMPLIFY_GROQ_MODEL ?? "qwen/qwen3.8-27b";
+    models.push(new KeyRotatingModel({ keys: groqKeys, label: "groq", model: gm, maxInputChars: Number(process.env.REAMPLIFY_GROQ_MAX_INPUT_CHARS ?? 20000), build: (apiKey) => new OpenAICompatibleModel({ baseUrl: "https://api.groq.com/openai/v1", model: gm, apiKey, label: "groq" }) }));
   }
   for (const id of ids) models.push(new BedrockModel(id, process.env.AWS_REGION ?? "us-east-1"));
   if (process.env.REAMPLIFY_OPENAI_BASE_URL) {
