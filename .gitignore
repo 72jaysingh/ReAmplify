@@ -26,3 +26,14 @@ data/imports/
 Thumbs.db
 .vscode/
 .idea/
+
+# Third-party agent skills (MIT), installed locally, not part of the product
+.kiro/skills/
+
+# Hosting build output
+dist-server/
+.amplify/
+# Local user data (the file store)
+data/store/
+
+/amplify.local.json

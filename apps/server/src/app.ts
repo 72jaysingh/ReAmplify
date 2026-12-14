@@ -22,6 +22,7 @@ import { BudgetedModel, sourceFromRaw, type ModelPort, type SourceDocument, type
 import { FORMATS, Corpus, fetchPublicPage, groupDuplicates, importFile, normalizeRecords, userIdeaRecord, type MappingProfile, type RawRecord } from "@reamplify/ingest";
 import { investigateProblem, type Dossier } from "@reamplify/agents";
 import { evaluateSubmission, type RepoHandle } from "./evaluate.js";
+import { csrfGuard, csrfRoutes, securityHeaders } from "./security.js";
 import type { Store } from "./store.js";
 import { CompetitionSchema, RoundSchema, SubmissionInputSchema, type Competition, type Evaluation, type Round, type Submission } from "./types.js";
 
@@ -41,6 +42,8 @@ export interface AppDeps {
   allowedHosts?: string[] | null;
   now?: () => Date;
   maxModelCallsPerRun?: number;
+  /** Require the CSRF token on every request that changes data. On by default. Tests may turn it off. */
+  csrf?: boolean;
 }
 
 class HttpError extends Error {
@@ -120,6 +123,9 @@ export function createApp(deps: AppDeps): Hono {
     }
     await next();
   });
+  app.use("*", securityHeaders());
+  csrfRoutes(app);
+  if (deps.csrf !== false) app.use("/api/*", csrfGuard());
   app.use("/api/*", bodyLimit({ maxSize: 6 * 1024 * 1024, onError: (c) => c.json({ error: "Request body too large." }, 413) }));
 
   app.onError((err, c) => {
@@ -163,6 +169,30 @@ export function createApp(deps: AppDeps): Hono {
   // ---------- meta ----------
   app.get("/api/health", (c) => c.json({ ok: true, mode: "local", authentication: "none (local mode)", modelConfigured: deps.model !== null, model: deps.model?.id ?? null, webSearch: deps.search ? (deps.searchLabel ?? "configured") : "not_configured" }));
   app.get("/api/stage-presets", (c) => c.json({ stages: STAGES, presets: STAGE_PRESETS, criteriaSuggestions: STAGE_CRITERIA_SUGGESTIONS }));
+
+  // ---------- your data: export and delete ----------
+  const COLLECTION_NAMES = Object.values(C);
+  app.get("/api/data/export", async (c) => {
+    const orgId = org(c);
+    const collections: Record<string, unknown[]> = {};
+    for (const col of COLLECTION_NAMES) collections[col] = await deps.store.list(orgId, col);
+    c.header("content-disposition", `attachment; filename="reamplify-export-${now().toISOString().slice(0, 10)}.json"`);
+    c.header("cache-control", "no-store");
+    return c.json({
+      format: "reamplify-export/1",
+      exportedAt: now().toISOString(),
+      counts: Object.fromEntries(Object.entries(collections).map(([k, v]) => [k, v.length])),
+      collections,
+    });
+  });
+  app.delete("/api/data", async (c) => {
+    const orgId = org(c);
+    await body(c, z.object({ confirm: z.literal("DELETE MY DATA") }));
+    const counts: Record<string, number> = {};
+    for (const col of COLLECTION_NAMES) counts[col] = (await deps.store.list(orgId, col)).length;
+    await deps.store.deleteAll(orgId);
+    return c.json({ deleted: counts, total: Object.values(counts).reduce((a, b) => a + b, 0) });
+  });
 
   // ---------- imports and problems ----------
   app.post("/api/imports", async (c) => {

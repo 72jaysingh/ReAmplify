@@ -5,7 +5,10 @@ import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono } from "hono";
 import { BedrockModel, DEFAULT_BEDROCK_MODEL_IDS, FallbackChain, OpenAICompatibleModel, TavilySearch, type ModelPort } from "@reamplify/agents";
 import { createApp } from "./app.js";
-import { FileStore } from "./store.js";
+import { securityHeaders } from "./security.js";
+import { PostgresStore, countUse } from "./pgstore.js";
+import { FileStore, type Store } from "./store.js";
+import type { Pool } from "pg";
 
 // Load .env from the working directory if it exists (git-ignored). Real environment variables take precedence.
 try {
@@ -15,13 +18,20 @@ try {
 }
 
 const port = Number(process.env.PORT ?? 8787);
+const host = process.env.HOST ?? "127.0.0.1";
 const dataDir = resolve(process.env.REAMPLIFY_DATA_DIR ?? "data/store");
 
 // Model chain: Bedrock models first, then an optional OpenAI-compatible server (a free or local model) if REAMPLIFY_OPENAI_BASE_URL is set.
 function buildModel(): ModelPort | null {
   if (process.env.REAMPLIFY_DISABLE_MODEL === "1") return null;
   const ids = (process.env.REAMPLIFY_BEDROCK_MODELS ?? DEFAULT_BEDROCK_MODEL_IDS.join(",")).split(",").map((s) => s.trim()).filter(Boolean);
-  const models: ModelPort[] = ids.map((id) => new BedrockModel(id, process.env.AWS_REGION ?? "us-east-1"));
+  const models: ModelPort[] = [];
+  // Groq first when a key is set (its free tier has per-day limits, so a refused or failed call falls through to the next model).
+  // One key only: Groq applies its limits to the organisation, not to the key, so extra keys from the same account add nothing.
+  if (process.env.GROQ_API_KEY) {
+    models.push(new OpenAICompatibleModel({ baseUrl: "https://api.groq.com/openai/v1", model: process.env.REAMPLIFY_GROQ_MODEL ?? "llama-3.3-70b-versatile", apiKey: process.env.GROQ_API_KEY, label: "groq" }));
+  }
+  for (const id of ids) models.push(new BedrockModel(id, process.env.AWS_REGION ?? "us-east-1"));
   if (process.env.REAMPLIFY_OPENAI_BASE_URL) {
     models.push(new OpenAICompatibleModel({ baseUrl: process.env.REAMPLIFY_OPENAI_BASE_URL, model: process.env.REAMPLIFY_OPENAI_MODEL ?? "default", ...(process.env.REAMPLIFY_OPENAI_API_KEY ? { apiKey: process.env.REAMPLIFY_OPENAI_API_KEY } : {}) }));
   }
@@ -32,18 +42,64 @@ function buildModel(): ModelPort | null {
 // Set REAMPLIFY_DISABLE_SEARCH=1 to turn it off. A request must still ask for it.
 const search = process.env.REAMPLIFY_DISABLE_SEARCH === "1" ? null : new TavilySearch(process.env.TAVILY_API_KEY ? { apiKey: process.env.TAVILY_API_KEY } : {});
 
-const api = createApp({ store: new FileStore(dataDir), model: buildModel(), search, searchLabel: search ? `tavily (${search.mode})` : "not configured" });
+// Hosted mode (HOST is set by the hosting service): data lives in the app's Postgres database and survives restarts and redeploys.
+// There is no sign-in. A browser holds a random workspace id, and every query is scoped by it. Model-backed actions have daily limits.
+const hosted = Boolean(process.env.HOST);
+let poolCache: { pool: Pool; at: number } | null = null;
+/** The database login is a short-lived token, so the pool is rebuilt before it can expire. */
+async function getPool(): Promise<Pool> {
+  if (poolCache && Date.now() - poolCache.at < 20 * 60_000) return poolCache.pool;
+  const { createDatabaseConnector } = await import("@aws-amplifygen3/db-js");
+  const pg = (await import("pg")).default;
+  const pool = new pg.Pool({ ...(await createDatabaseConnector().pgConfig()), max: 4 } as never);
+  const old = poolCache?.pool;
+  poolCache = { pool, at: Date.now() };
+  if (old) setTimeout(() => void old.end().catch(() => undefined), 60_000);
+  return pool;
+}
+const WORKSPACE = /^ws_[A-Za-z0-9]{22,48}$/;
+const workspaceOf = (c: { req: { header(n: string): string | undefined } }) => {
+  const h = c.req.header("x-reamplify-workspace");
+  return h && WORKSPACE.test(h) ? h : null;
+};
+const store: Store = hosted ? new PostgresStore(getPool) : new FileStore(dataDir);
+const api = createApp({
+  allowedHosts: hosted ? null : undefined,
+  store,
+  ...(hosted ? { resolveOrg: (c) => workspaceOf(c) ?? "anonymous" } : {}),
+  model: buildModel(), search, searchLabel: search ? `tavily (${search.mode})` : "not configured",
+});
 const root = new Hono();
+root.use("*", securityHeaders());
+if (hosted) {
+  const perWorkspace = Number(process.env.REAMPLIFY_DAILY_AI_PER_WORKSPACE ?? 5);
+  const global = Number(process.env.REAMPLIFY_DAILY_AI_GLOBAL ?? 300);
+  root.use("/api/*", async (c, next) => {
+    const method = c.req.method;
+    if (method === "GET" || method === "HEAD" || method === "OPTIONS") return next();
+    if (c.req.path === "/api/csrf" || c.req.path === "/api/csrf/clear") return next();
+    const ws = workspaceOf(c);
+    if (!ws) return c.json({ error: "Your browser has no workspace yet. Allow the necessary storage in Cookie settings, then try again.", code: "workspace_required" }, 400);
+    if (method === "POST" && /^\/api\/(problems\/[^/]+\/investigate|submissions\/[^/]+\/evaluate)$/.test(c.req.path)) {
+      const pool = await getPool();
+      const mine = await countUse(pool, "ai-workspace", ws, perWorkspace);
+      if (!mine.allowed) return c.json({ error: `This demo allows ${perWorkspace} model-backed runs per workspace per day, and you have used them. Try again tomorrow.`, code: "daily_limit" }, 429);
+      const all = await countUse(pool, "ai-global", "all", global);
+      if (!all.allowed) return c.json({ error: "The demo has reached its daily limit for model-backed runs. Try again tomorrow.", code: "daily_limit_global" }, 429);
+    }
+    return next();
+  });
+}
 root.route("/", api);
 
-// Serve the built web app when it exists (npm run build -w @reamplify/web). In development Vite serves it and proxies /api here.
-const dist = resolve("apps/web/dist");
-if (existsSync(dist)) {
-  root.use("/*", serveStatic({ root: "apps/web/dist" }));
-  root.get("*", serveStatic({ path: "apps/web/dist/index.html" }));
+// Local mode serves the built web app itself (npm run build:web). Hosted, the hosting adapter serves the static files, so this block is skipped.
+// The folder comes from a variable on purpose: the hosting adapter's dependency tracer must not treat the web bundle as server code.
+const webDir = process.env.REAMPLIFY_WEB_DIR ?? ["apps", "web", "dist"].join("/");
+if (!hosted && existsSync(resolve(webDir))) {
+  root.use("/*", serveStatic({ root: webDir }));
+  root.get("*", serveStatic({ path: `${webDir}/index.html` }));
 }
-
 // Bind to loopback only. Local mode has no sign-in.
-serve({ fetch: root.fetch, port, hostname: "127.0.0.1" }, (info) => {
-  console.log(`ReAmplify local server on http://127.0.0.1:${info.port}  data: ${dataDir}`);
+serve({ fetch: root.fetch, port, hostname: host }, (info) => {
+  console.log(`ReAmplify server on http://${host}:${info.port}  data: ${hosted ? "Postgres" : dataDir}`);
 });

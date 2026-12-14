@@ -44,7 +44,7 @@ const J = { "content-type": "application/json" };
 const BASE = "http://localhost";
 
 function client(deps: Partial<AppDeps> = {}) {
-  const app = createApp({ store: new MemoryStore(), model: honestModel(), now: () => T, resolveOrg: (c) => c.req.header("x-org") ?? "local", ...deps });
+  const app = createApp({ store: new MemoryStore(), model: honestModel(), now: () => T, resolveOrg: (c) => c.req.header("x-org") ?? "local", csrf: false, ...deps });
   const call = async (method: string, path: string, body?: unknown, headers: Record<string, string> = {}) => {
     const res = await app.request(`${BASE}${path}`, { method, headers: { ...J, ...headers }, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
     return { status: res.status, body: (await res.json().catch(() => null)) as any };
@@ -379,6 +379,133 @@ describe("FileStore", () => {
       await expect(s.get("orgA", "pro/blems", "x")).rejects.toThrow(/Unsafe/);
       expect(await s.delete("orgA", "problems", "p1")).toBe(true);
       expect(await s.delete("orgA", "problems", "p1")).toBe(false);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("necessary cookie (CSRF) and security headers", () => {
+  const make = () => createApp({ store: new MemoryStore(), model: honestModel(), now: () => T });
+  const get = (app: ReturnType<typeof make>, path: string, headers: Record<string, string> = {}) => app.request(`${BASE}${path}`, { headers });
+  const send = (app: ReturnType<typeof make>, method: string, path: string, body: unknown, headers: Record<string, string> = {}) =>
+    app.request(`${BASE}${path}`, { method, headers: { ...J, ...headers }, body: JSON.stringify(body) });
+  async function session(app: ReturnType<typeof make>) {
+    const res = await get(app, "/api/csrf");
+    const setCookie = res.headers.get("set-cookie") ?? "";
+    const pair = /reamplify_csrf=[^;]+/.exec(setCookie)?.[0] ?? "";
+    const { token } = (await res.json()) as { token: string };
+    return { res, setCookie, pair, token };
+  }
+
+  it("refuses requests that change data when the cookie is missing, with a message the UI can show", async () => {
+    const app = make();
+    const r = await send(app, "POST", "/api/problems", { text: "An idea about invoices" });
+    expect(r.status).toBe(403);
+    const b = (await r.json()) as { code: string; error: string };
+    expect(b.code).toBe("cookies_required");
+    expect(b.error).toMatch(/Cookie settings/);
+    expect((await send(app, "DELETE", "/api/problems/x", {})).status).toBe(403);
+    expect((await send(app, "DELETE", "/api/data", { confirm: "DELETE MY DATA" })).status).toBe(403);
+  });
+
+  it("sets one HttpOnly, SameSite=Strict session cookie and accepts the matching header", async () => {
+    const app = make();
+    const s = await session(app);
+    expect(s.token).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(s.setCookie).toMatch(/HttpOnly/i);
+    expect(s.setCookie).toMatch(/SameSite=Strict/i);
+    expect(s.setCookie).toMatch(/Path=\//);
+    expect(s.setCookie).not.toMatch(/Max-Age|Expires/i); // session cookie: gone when the browser closes
+    expect(s.res.headers.get("cache-control")).toBe("no-store");
+    const ok = await send(app, "POST", "/api/problems", { text: "An idea about invoices" }, { cookie: s.pair, "x-csrf-token": s.token });
+    expect(ok.status).toBe(201);
+    // asking again with the cookie returns the same token and sets no new cookie
+    const again = await get(app, "/api/csrf", { cookie: s.pair });
+    expect(((await again.json()) as { token: string }).token).toBe(s.token);
+    expect(again.headers.get("set-cookie")).toBeNull();
+  });
+
+  it("refuses a missing, mismatched or malformed token", async () => {
+    const app = make();
+    const s = await session(app);
+    const body = { text: "An idea about invoices" };
+    expect((await send(app, "POST", "/api/problems", body, { cookie: s.pair })).status).toBe(403);
+    expect((await send(app, "POST", "/api/problems", body, { cookie: s.pair, "x-csrf-token": "x".repeat(43) })).status).toBe(403);
+    expect((await send(app, "POST", "/api/problems", body, { cookie: s.pair, "x-csrf-token": "short" })).status).toBe(403);
+    expect((await send(app, "POST", "/api/problems", body, { "x-csrf-token": s.token })).status).toBe(403);
+    expect((await send(app, "POST", "/api/problems", body, { cookie: "reamplify_csrf=" + "y".repeat(43), "x-csrf-token": s.token })).status).toBe(403);
+  });
+
+  it("does not require the cookie to read, and lets the page remove the cookie", async () => {
+    const app = make();
+    expect((await get(app, "/api/problems")).status).toBe(200);
+    expect((await get(app, "/api/health")).status).toBe(200);
+    const cleared = await send(app, "POST", "/api/csrf/clear", {});
+    expect(cleared.status).toBe(200);
+    expect(cleared.headers.get("set-cookie") ?? "").toMatch(/reamplify_csrf=;|Max-Age=0|Expires=/i);
+  });
+
+  it("adds security headers to every response", async () => {
+    const r = await get(make(), "/api/health");
+    const csp = r.headers.get("content-security-policy") ?? "";
+    expect(csp).toContain("default-src 'self'");
+    expect(csp).toContain("script-src 'self'");
+    expect(csp).toContain("frame-ancestors 'none'");
+    expect(csp).toContain("object-src 'none'");
+    expect(csp).not.toMatch(/script-src[^;]*unsafe-inline/);
+    expect(r.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(r.headers.get("x-frame-options")).toBe("DENY");
+    expect(r.headers.get("referrer-policy")).toBe("no-referrer");
+    expect(r.headers.get("permissions-policy")).toMatch(/camera=\(\)/);
+    expect(r.headers.get("strict-transport-security")).toBeNull(); // plain http locally
+  });
+});
+
+describe("your data: export and delete", () => {
+  it("exports everything the organisation stored, and only that organisation's data", async () => {
+    const { call, app } = client();
+    await call("POST", "/api/imports", importBody, { "x-org": "orgA" });
+    await call("POST", "/api/problems", { text: "An idea about invoices" }, { "x-org": "orgA" });
+    const res = await app.request(`${BASE}/api/data/export`, { headers: { "x-org": "orgA" } });
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-disposition")).toMatch(/attachment; filename="reamplify-export-2026-12-10\.json"/);
+    const data = (await res.json()) as { format: string; counts: Record<string, number>; collections: { problems: unknown[]; imports: unknown[] } };
+    expect(data.format).toBe("reamplify-export/1");
+    expect(data.counts.problems).toBe(4);
+    expect(data.collections.problems).toHaveLength(4);
+    expect(data.collections.imports).toHaveLength(1);
+    const other = (await call("GET", "/api/data/export", undefined, { "x-org": "orgB" })).body;
+    expect(other.counts.problems).toBe(0);
+  });
+
+  it("deletes all of one organisation's data after an exact confirmation, and nobody else's", async () => {
+    const { call } = client();
+    await call("POST", "/api/imports", importBody, { "x-org": "orgA" });
+    await call("POST", "/api/imports", importBody, { "x-org": "orgB" });
+    expect((await call("DELETE", "/api/data", {}, { "x-org": "orgA" })).status).toBe(400);
+    expect((await call("DELETE", "/api/data", { confirm: "delete my data" }, { "x-org": "orgA" })).status).toBe(400);
+    expect((await call("GET", "/api/problems", undefined, { "x-org": "orgA" })).body).toHaveLength(3);
+    const r = await call("DELETE", "/api/data", { confirm: "DELETE MY DATA" }, { "x-org": "orgA" });
+    expect(r.status).toBe(200);
+    expect(r.body.deleted.problems).toBe(3);
+    expect(r.body.total).toBeGreaterThanOrEqual(4);
+    expect((await call("GET", "/api/problems", undefined, { "x-org": "orgA" })).body).toHaveLength(0);
+    expect((await call("GET", "/api/problems", undefined, { "x-org": "orgB" })).body).toHaveLength(3);
+  });
+
+  it("the file store removes an organisation's directory completely", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "reamplify-del-"));
+    try {
+      const s = new FileStore(dir);
+      await s.put("orgA", "problems", "p1", { a: 1 });
+      await s.put("orgA", "dossiers", "d1", { b: 2 });
+      await s.put("orgB", "problems", "p1", { c: 3 });
+      expect(await s.deleteAll("orgA")).toBe(2);
+      expect(await s.list("orgA", "problems")).toEqual([]);
+      expect(await s.get("orgB", "problems", "p1")).toEqual({ c: 3 });
+      expect(await s.deleteAll("orgA")).toBe(0);
+      await expect(s.deleteAll("..")).rejects.toThrow(/Unsafe/);
     } finally {
       await rm(dir, { recursive: true, force: true });
     }

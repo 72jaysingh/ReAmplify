@@ -11,6 +11,8 @@ export interface Store {
   get<T>(orgId: string, collection: string, id: string): Promise<T | undefined>;
   list<T>(orgId: string, collection: string): Promise<T[]>;
   delete(orgId: string, collection: string, id: string): Promise<boolean>;
+  /** Removes everything an organisation has stored. Returns how many records were removed. */
+  deleteAll(orgId: string): Promise<number>;
 }
 
 const SAFE = /^[A-Za-z0-9][A-Za-z0-9_.@-]{0,199}$/;
@@ -42,6 +44,13 @@ export class MemoryStore implements Store {
   }
   async delete(org: string, col: string, id: string) {
     return this.data.delete(this.key(org, col, id));
+  }
+  async deleteAll(org: string) {
+    assertSafeKey("org id", org);
+    const prefix = `${org}/`;
+    let n = 0;
+    for (const k of [...this.data.keys()]) if (k.startsWith(prefix)) { this.data.delete(k); n++; }
+    return n;
   }
 }
 
@@ -83,6 +92,22 @@ export class FileStore implements Store {
     const out: T[] = [];
     for (const n of names.filter((x) => x.endsWith(".json"))) out.push(JSON.parse(await readFile(join(dir, n), "utf8")) as T);
     return out;
+  }
+  async deleteAll(org: string) {
+    assertSafeKey("org id", org);
+    const dir = resolve(this.base, org);
+    if (!dir.startsWith(this.base + sep)) throw new Error("Path escapes the store directory.");
+    let count = 0;
+    let collections: string[] = [];
+    try {
+      collections = await readdir(dir);
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code === "ENOENT") return 0;
+      throw e;
+    }
+    for (const col of collections) count += (await this.list(org, col)).length;
+    await rm(dir, { recursive: true, force: true });
+    return count;
   }
   async delete(org: string, col: string, id: string) {
     try {

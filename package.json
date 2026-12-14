@@ -1,31 +1,39 @@
 {
-    "name":  "reamplify",
-    "private":  true,
-    "version":  "0.0.0",
-    "type":  "module",
-    "workspaces":  [
-                       "packages/*",
-                       "apps/*"
-                   ],
-    "scripts":  {
-                    "typecheck":  "node scripts/typecheck.mjs",
-                    "test":  "vitest run",
-                    "test:watch":  "vitest",
-                    "build:web":  "npm run build -w @reamplify/web",
-                    "start":  "npm run start -w @reamplify/server",
-                    "e2e:browser":  "node scripts/e2e-browser.mjs",
-                    "smoke:http":  "node scripts/live-http.mjs",
-                    "smoke:models":  "tsx scripts/live-smoke.ts",
-                    "check:diagrams":  "node scripts/check-readme-diagrams.mjs",
-                    "release:check":  "node scripts/check-readme-claims.mjs",
-                    "readme:status":  "node scripts/readme-status.mjs",
-                    "release:check:strict":  "node scripts/check-readme-claims.mjs --strict"
-                },
-    "devDependencies":  {
-                            "@types/node":  "26.6.12",
-                            "playwright":  "^1.66.0",
-                            "tsx":  "4.23.15",
-                            "typescript":  "7.0.2",
-                            "vitest":  "5.1.2"
-                        }
+    "name": "reamplify",
+    "private": true,
+    "version": "0.0.0",
+    "type": "module",
+    "workspaces": [
+        "packages/*",
+        "apps/*"
+    ],
+    "scripts": {
+        "typecheck": "node scripts/typecheck.mjs",
+        "test": "vitest run",
+        "test:watch": "vitest",
+        "build:server": "node scripts/build-server.mjs",
+        "build:web": "npm run build -w @reamplify/web",
+        "start": "tsx apps/server/src/main.ts",
+        "e2e:browser": "node scripts/e2e-browser.mjs",
+        "smoke:http": "node scripts/live-http.mjs",
+        "smoke:models": "tsx scripts/live-smoke.ts",
+        "check:diagrams": "node scripts/check-readme-diagrams.mjs",
+        "release:check": "node scripts/check-readme-claims.mjs",
+        "readme:status": "node scripts/readme-status.mjs",
+        "release:check:strict": "node scripts/check-readme-claims.mjs --strict"
+    },
+    "devDependencies": {
+        "@types/node": "26.6.12",
+        "esbuild": "^0.28.2",
+        "playwright": "^1.66.0",
+        "tsx": "4.23.15",
+        "typescript": "7.0.2",
+        "vitest": "5.1.2"
+    },
+    "dependencies": {
+        "@aws-amplifygen3/auth-js": "^1.0.0",
+        "@aws-amplifygen3/backend-client-js": "^1.0.0",
+        "@aws-amplifygen3/db-js": "^1.0.0",
+        "@aws-amplifygen3/postgrest-js": "^1.0.0"
+    }
 }
