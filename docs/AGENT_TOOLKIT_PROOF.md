@@ -49,6 +49,19 @@ Kiro loaded the skill into the build session right after installation (resource 
 |---|---|---|
 | 2026-12-12 | `aws amplifygen3 app list --output json` (credential check, rule 1) | Command ran and printed the CLI's telemetry notice. No apps listed yet |
 
+| 2026-12-13 | Read skill references `references/backend-sdk-auth.md` and `references/backend-auth-signin.md` to decide what the cookie policy must say about the hosted session | Finding: hosted sign-in keeps a token-mode session in browser storage for 7 days. Recorded as planned claim 65 |
+| 2026-12-13 18:07 UTC | `aws amplifygen3 app list --output json` (credential check) | Command ran. The account already holds an app named `stack` from another project. Not touched |
+
+| 2026-12-13 | `aws amplifygen3 app get --app reamplify` (name check before create, per core-app.md) | App not found, so the name was free in this account |
+| 2026-12-13 | `aws amplifygen3 create --name reamplify --yes` (owner asked for the app to be named reamplify) | App created with environments `preview` and `production`. Nothing deployed to production |
+| 2026-12-13 | `aws amplifygen3 deploy` twice to `preview` (Hono API through `@aws-amplifygen3/adapter-nodejs`, web app as static files) | Succeeded. Preview URL `https://preview-ib4r--reamplify.amplify.app`. First deploy showed the API refused hosts other than localhost, fixed in code. Per `domains.md` the production URL will be `reamplify.amplify.app` |
+
+| 2026-12-13 | `aws amplifygen3 local init --type fullstack`, then `local migration create` | Added the backend block, the client packages and `migrations/20261213193904_create_records_and_usage.sql` |
+| 2026-12-13 | `aws amplifygen3 deploy` to `preview` with the backend | Migration applied, then a build failure because the dependency tracer read the web bundle. Fixed by not naming the web folder in server code when hosted. Second deploy succeeded |
+| 2026-12-13 | `aws amplifygen3 integration connect bedrock --name reamplify_ai --env preview --env production` | Created. Before it, hosted model calls failed with an access error in the runtime log, found with `logs get --since 15m` |
+| 2026-12-13 | `aws amplifygen3 var set TAVILY_API_KEY --secret -e preview -e production` | Stored as a secret. A hosted investigation with web search then reported Tavily (keyed) |
+| 2026-12-13 | `aws amplifygen3 deploy -e production` after the owner said to deploy production | Succeeded. URL `https://reamplify.amplify.app`. A write, read-back and delete on production worked |
+
 Add a row for every later `create`, `deploy`, `local`, `db` or `var` command, with the date and the result.
 
 ## Notes

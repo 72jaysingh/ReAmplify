@@ -37,3 +37,9 @@ Blocking decisions are in `docs/PLAN.md` section 1 (D1 to D4). This file lists t
 - [x] Scope: no cut. Submit first, mark unfinished capabilities In development, roll out with the two other developers.
 - [x] Web search: Tavily key is in `.env` (git-ignored). Adapter built and tested live.
 - Not needed now: Docker (only for running the Amplify backend on this computer), the Anthropic use-case form (Nova models work).
+## Legal and privacy (added with the consent work)
+- [ ] Fill the `[TODO: ...]` placeholders in `apps/web/src/legal/config.ts`: contact email, grievance officer, address, governing law, log retention.
+- [ ] Have a lawyer review the four legal pages with `docs/LEGAL_REVIEW.md`, then set `reviewedByLawyer: true`.
+- [ ] In the Tavily account, confirm "Allow use of query data" is off. This cannot be checked from the repository.
+- [ ] Decide whether to use Bedrock's zero-retention mode for sensitive deployments. The default retains data for abuse monitoring.
+- [ ] Set CloudWatch log retention before any hosted deploy, and match the figure to the privacy policy.

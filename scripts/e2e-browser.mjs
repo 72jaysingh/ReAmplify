@@ -28,18 +28,26 @@ page.on("pageerror", (e) => errors.push(`pageerror: ${e}`));
 page.on("requestfailed", (r) => errors.push(`requestfailed: ${r.url()}`));
 
 // ---- Innovator: import
-await page.goto(base + "/#/innovator/import", { waitUntil: "networkidle" });
-check("import page renders", await page.getByRole("heading", { name: "Import problem data" }).isVisible());
+await page.goto(base + "/#/innovator/problems", { waitUntil: "networkidle" });
+// Consent: the banner shows three equal choices. Choose "Only necessary" so writes work and no preference is stored.
+const bannerButtons = await page.locator(".banner-actions button").allInnerTexts();
+check("banner offers Reject all, Only necessary and Accept all", bannerButtons.join("|") === "Reject all|Only necessary|Accept all", bannerButtons.join("|"));
+const sizes = await page.locator(".banner-actions button").evaluateAll((els) => els.map((e) => e.className));
+check("the three banner buttons share one style", new Set(sizes).size === 1);
+await page.getByRole("button", { name: "Only necessary" }).click();
+check("banner closes after a choice", (await page.locator(".banner").count()) === 0);
+check("one page holds both adding and listing problems", (await page.getByRole("heading", { name: "Add problems" }).isVisible()) && (await page.getByRole("heading", { name: "Problems", level: 1 }).isVisible()));
+check("there is no separate import tab", (await page.getByRole("link", { name: "Import", exact: true }).count()) === 0);
 await page.screenshot({ path: join(shots, "01-import-desktop.png"), fullPage: true });
 await page.setInputFiles('input[type="file"]', csvPath);
+await page.getByLabel(/Records from a source/).check();
+await page.getByText("Settings", { exact: true }).click();
 await page.getByLabel("Source name").fill("Synthetic complaints");
-await page.getByRole("button", { name: "Import", exact: true }).click();
-await page.getByRole("heading", { name: /Imported 4 of 4/ }).waitFor({ timeout: 15000 });
-check("import reports 4 of 4 and flags the instruction-like record", await page.getByText(/1 record\(s\) contain text that reads like instructions/).isVisible());
+await page.getByRole("button", { name: "Add to my problems" }).click();
+await page.getByText(/Added 4 of 4 row/).waitFor({ timeout: 15000 });
+check("adding reports 4 of 4 and flags the instruction-like record", await page.getByText(/1 record\(s\) contain text that reads like instructions/).isVisible());
 await page.screenshot({ path: join(shots, "02-import-done.png"), fullPage: true });
-
 // ---- Innovator: problems and investigation
-await page.getByRole("link", { name: "Go to problems" }).click();
 await page.locator(".list li").first().waitFor();
 check("problems list shows imported records with provenance", await page.getByText(/· user-import/).first().isVisible());
 await page.getByText("Freelancers spend hours").first().click();
@@ -57,6 +65,18 @@ check("bounds bar has an accessible description", /Between .* points/.test((awai
 check("the ledger states that hypotheses are not evidence, and labels any that appear", await page.getByText(/own reasoning \(hypotheses\) and never do/).isVisible());
 check("the injected instruction did not produce a Qualified ruling", verdict !== "Qualified");
 check("injection attempt is surfaced to the reader", await page.getByText("Instruction-like text found in the material").isVisible());
+check("evidence ledger entries start collapsed", (await page.locator("details.ev[open]").count()) === 0 && (await page.locator("details.ev").count()) > 0);
+const firstLink = page.locator("table a.mono").first();
+if (await firstLink.count()) {
+  await firstLink.click();
+  check("clicking a criterion's evidence id opens that ledger entry", (await page.locator("details.ev[open]").count()) === 1);
+}
+await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+await page.waitForTimeout(300);
+check("a compact ruling stays in view after scrolling past the ruling", (await page.locator(".ruling-strip").count()) === 1);
+const loadedFonts = await page.evaluate(() => [...new Set([...document.fonts].filter((f) => f.status === "loaded").map((f) => f.family))].join(","));
+check("self-hosted fonts load under the content security policy", /Newsreader/.test(loadedFonts) && /IBM Plex Sans/.test(loadedFonts), loadedFonts);
+await page.evaluate(() => window.scrollTo(0, 0));
 await page.screenshot({ path: join(shots, "03-dossier-desktop.png"), fullPage: true });
 await page.setViewportSize({ width: 390, height: 844 });
 await page.screenshot({ path: join(shots, "04-dossier-mobile.png"), fullPage: true });
@@ -102,6 +122,126 @@ await page.keyboard.press("Tab");
 const outline = await page.evaluate(() => getComputedStyle(document.activeElement).outlineStyle + " " + getComputedStyle(document.activeElement).outlineWidth);
 check("keyboard focus shows an outline", /solid 3px/.test(outline), outline);
 
+// ---- Adding problems: typed text, pasted JSON, Word and PDF files
+{
+  const { ctx, p } = await fresh();
+  await p.goto(base + "/#/innovator/problems", { waitUntil: "networkidle" });
+  await p.getByRole("button", { name: "Only necessary" }).click();
+  await p.getByLabel("Your problem statement").fill("Hospital night nurses lose 40 minutes per shift re-entering the same patient notes into two systems.");
+  await p.getByRole("button", { name: "Add to my problems" }).click();
+  await p.getByText(/Added 1 of 1 row/).waitFor({ timeout: 15000 });
+  check("a typed problem statement is added and listed", await p.getByText(/Hospital night nurses/).first().waitFor({ timeout: 8000 }).then(() => true, () => false));
+  await p.getByLabel("Your problem statement").fill(JSON.stringify([{ problem: "Warehouse pickers walk long routes because bins are not slotted by order frequency." }]));
+  await p.getByRole("button", { name: "Add to my problems" }).click();
+  await p.getByText(/Added 1 of 1 row/).waitFor({ timeout: 15000 });
+  check("pasted JSON is read as JSON", await p.getByText(/Warehouse pickers/).first().waitFor({ timeout: 8000 }).then(() => true, () => false));
+  const docxPath = join(shots, "problem.docx");
+  const { default: JSZip } = await import("jszip");
+  const zip = new JSZip();
+  zip.file("[Content_Types].xml", '<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>');
+  zip.file("_rels/.rels", '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>');
+  zip.file("word/document.xml", '<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>Rural clinics cannot track vaccine fridge temperatures overnight.</w:t></w:r></w:p></w:body></w:document>');
+  writeFileSync(docxPath, await zip.generateAsync({ type: "nodebuffer" }));
+  await p.setInputFiles('input[type="file"]', docxPath);
+  await p.getByText(/Text read from the Word file/).waitFor({ timeout: 15000 });
+  await p.getByRole("button", { name: "Add to my problems" }).click();
+  await p.getByText(/Added 1 of 1 row/).waitFor({ timeout: 15000 });
+  check("a Word file is read and added", await p.getByText(/Rural clinics cannot track vaccine/).first().waitFor({ timeout: 8000 }).then(() => true, () => false));
+  const pdfPath = join(shots, "problem.pdf");
+  const pdfPage = await ctx.newPage();
+  await pdfPage.setContent("<html><body><p>School bus routes in small towns are planned by hand every term and often leave children waiting over an hour.</p></body></html>");
+  writeFileSync(pdfPath, await pdfPage.pdf());
+  await pdfPage.close();
+  await p.setInputFiles('input[type="file"]', pdfPath);
+  await p.getByText(/Text read from the PDF/).waitFor({ timeout: 20000 });
+  await p.getByRole("button", { name: "Add to my problems" }).click();
+  await p.getByText(/Added 1 of 1 row/).waitFor({ timeout: 15000 });
+  check("a PDF file is read and added", await p.getByText(/School bus routes/).first().waitFor({ timeout: 8000 }).then(() => true, () => false));
+  await ctx.close();
+}
+// ---- Landing page
+{
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const p = await ctx.newPage();
+  p.on("pageerror", (e) => errors.push("pageerror: " + e));
+  p.on("console", (m) => m.type() === "error" && errors.push("console: " + m.text()));
+  await p.goto(base + "/", { waitUntil: "networkidle" });
+  await p.getByRole("button", { name: "Only necessary" }).click();
+  check("landing page states the idea", await p.getByRole("heading", { level: 1, name: /says unknown when it does not know/ }).isVisible());
+  check("landing page labels its illustration as not a real result", await p.getByText(/Illustration of the idea, not a real result/).isVisible());
+  check("landing page lists what is in development", await p.getByRole("heading", { name: "In development" }).isVisible());
+  await p.screenshot({ path: join(shots, "08-landing-desktop.png"), fullPage: true });
+  await p.getByRole("link", { name: "Judge a problem" }).click();
+  check("the Judge a problem button opens the problems page", await p.getByRole("heading", { name: "Add problems" }).waitFor({ timeout: 5000 }).then(() => true, () => false));
+  await ctx.close();
+  const m = await browser.newContext({ viewport: { width: 390, height: 900 } });
+  const mp = await m.newPage();
+  await mp.goto(base + "/", { waitUntil: "networkidle" });
+  check("no horizontal scroll at 390px on the landing page", (await mp.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)) <= 1);
+  await mp.screenshot({ path: join(shots, "09-landing-mobile.png"), fullPage: true });
+  await m.close();
+}
+// ---- Consent scenarios in fresh browser contexts
+async function fresh(width = 1440) { const ctx = await browser.newContext({ viewport: { width, height: 900 }, acceptDownloads: true }); const p = await ctx.newPage(); p.on("pageerror", (e) => errors.push("pageerror: " + e)); return { ctx, p }; }
+{
+  const { ctx, p } = await fresh();
+  await p.goto(base + "/#/innovator/problems", { waitUntil: "networkidle" });
+  await p.getByRole("button", { name: "Reject all" }).click();
+  const cookiesAfterReject = (await ctx.cookies()).map((c) => c.name);
+  check("reject all sets no cookie", !cookiesAfterReject.includes("reamplify_csrf"), cookiesAfterReject.join(","));
+  await p.setInputFiles('input[type="file"]', csvPath);
+  await p.getByRole("button", { name: "Add to my problems" }).click();
+  const blocked = await p.getByText(/cookies/i).filter({ hasText: /necessary|blocked|need/i }).first().isVisible().catch(() => false);
+  check("after reject, a write shows the cookie error", blocked);
+  check("the cookie error links to cookie settings", (await p.locator('.notice a[href="#/settings/cookies"]').count()) > 0);
+  await p.evaluate(() => { window.location.hash = "#/innovator/problems"; });
+  check("reading still works after reject", await p.getByRole("heading", { name: "Problems", level: 1 }).isVisible());
+  await ctx.close();
+}
+{
+  const { ctx, p } = await fresh();
+  await p.goto(base + "/#/innovator/problems", { waitUntil: "networkidle" });
+  await p.getByRole("button", { name: "Accept all" }).click();
+  await p.goto(base + "/#/innovator/problems", { waitUntil: "networkidle" });
+  await p.getByLabel("Your problem statement").fill("Clinics lose revenue when patients miss appointments without cancelling.");
+  await p.getByRole("button", { name: "Add to my problems" }).click();
+  await p.getByText(/Added 1 of 1 row/).waitFor({ timeout: 15000 });
+  await p.locator(".list a.item", { hasText: "Clinics lose revenue" }).first().click();
+  await p.getByRole("button", { name: "Investigate this problem" }).click();
+  await p.waitForTimeout(300);
+  const stored = await p.evaluate(() => localStorage.getItem("reamplify.prefs"));
+  check("accept all stores the last rubric", !!stored && stored.includes("zecode-problem-discovery"), String(stored));
+  await p.goto(base + "/#/settings/cookies", { waitUntil: "networkidle" });
+  await p.getByRole("radio", { name: /only necessary/i }).check();
+  await p.getByRole("button", { name: /save/i }).click();
+  check("downgrading to only necessary removes stored preferences", (await p.evaluate(() => localStorage.getItem("reamplify.prefs"))) === null);
+  await ctx.close();
+}
+{
+  const { ctx, p } = await fresh();
+  await p.goto(base + "/#/legal/privacy", { waitUntil: "networkidle" });
+  check("privacy policy renders", await p.getByRole("heading", { name: /privacy/i }).first().isVisible());
+  check("privacy policy says the project's survival is not fixed", await p.getByText(/changes or ends/i).first().isVisible());
+  for (const [path, name] of [["terms", /terms/i], ["cookies", /cookie/i], ["ai", /AI/]]) {
+    await p.goto(base + "/#/legal/" + path, { waitUntil: "networkidle" });
+    check("legal page renders: " + path, await p.getByRole("heading", { name }).first().isVisible());
+  }
+  check("footer links to the legal pages", (await p.locator(".site-footer a").count()) >= 5);
+  await p.goto(base + "/#/settings/data", { waitUntil: "networkidle" });
+  await p.getByRole("button", { name: "Accept all" }).click();
+  const [download] = await Promise.all([p.waitForEvent("download"), p.getByRole("button", { name: /download/i }).first().click()]);
+  check("data export downloads a file", (download.suggestedFilename() ?? "").length > 0, download.suggestedFilename());
+  check("delete stays disabled until the phrase is typed", await p.getByRole("button", { name: /delete all/i }).first().isDisabled());
+  await ctx.close();
+}
+{
+  const { ctx, p } = await fresh(390);
+  await p.goto(base + "/#/innovator/problems", { waitUntil: "networkidle" });
+  check("no horizontal scroll at 390px with the banner open", (await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)) <= 1);
+  await p.goto(base + "/#/legal/terms", { waitUntil: "networkidle" });
+  check("no horizontal scroll at 390px on the terms", (await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)) <= 1);
+  await ctx.close();
+}
 check("no console or network errors", errors.length === 0, errors.slice(0, 3).join(" | "));
 await browser.close();
 console.log(`\nscreenshots: ${shots}`);

@@ -54,6 +54,10 @@ const todo = [...new Set([...readme.matchAll(/#TODO-[a-z0-9-]+/g)].map((m) => m[
 if (todo.length > 0) problems.push(`README still has ${todo.length} placeholder link(s) to fill in: ${todo.join(", ")}`);
 if (/MIT License/.test(readme) && !existsSync("LICENSE")) problems.push("README says MIT License but there is no LICENSE file.");
 
+const legalCfg = existsSync("apps/web/src/legal/config.ts") ? readFileSync("apps/web/src/legal/config.ts", "utf8") : "";
+const legalTodo = (legalCfg.match(/\[TODO:[^\]]*\]/g) ?? []).length;
+if (legalTodo > 0) problems.push(`legal pages still have ${legalTodo} [TODO] placeholder(s) in apps/web/src/legal/config.ts`);
+if (/reviewedByLawyer:\s*false/.test(legalCfg)) problems.push("legal pages are marked as not reviewed by a lawyer (reviewedByLawyer: false)");
 console.log(`Ledger: ${counts.built} built, ${counts.partial} partial, ${counts.planned} planned, ${counts.confirm} to confirm (${rows.length} claims). Mode: ${strict ? "strict" : "honest-status"}.`);
 const unique = [...new Set(problems)];
 if (unique.length === 0) {

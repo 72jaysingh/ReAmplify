@@ -48,7 +48,7 @@ Last updated against the repository at the commit that added this file. Update a
 | 38 | `npm run deploy` deploys to AWS through Amplify | planned | Blocked on decision D1 (Amplify generation) |
 | 39 | `npm run aws:status` and `npm run aws:destroy` | planned | Nothing deployed yet, scripts not written |
 | 40 | All AWS resources are tagged, none retained, nothing bills while idle | planned | `infra/` does not exist |
-| 41 | Amplify hosting, authentication and PostgreSQL with row-level security | planned | Local mode only. Organisation scoping exists in the storage port |
+| 41 | Amplify hosting and a permanent PostgreSQL database, with no sign-in (each browser's work is scoped by a random workspace code) | built | Deployed to `preview` and `production`. A record written before a redeploy was read back after it. Another workspace saw none of it. The table has row-level security on and no grants, because the server reaches it with the admin role and enforces the scope in code |
 | 42 | Local server: loopback only, unknown Host and Origin rejected, no sign-in | built | server tests |
 | 43 | Model chain on Amazon Nova with a call budget and fallback | built | live runs, agents tests |
 | 44 | Anthropic Claude models as an optional fallback | partial | Supported by configuration. Not exercised: the AWS account has not submitted Anthropic's use-case form |
@@ -63,3 +63,23 @@ Last updated against the repository at the commit that added this file. Update a
 | 53 | A published validation report and a public verification page | planned | Listed only as planned work. Metrics and ground truth not yet defined |
 | 54 | Design: case-file visual system | confirm | `DESIGN.md` is provisional and not approved |
 | 55 | Web search is opt-in per investigation and the key never appears in logs or errors | built | `packages/agents` search tests, `apps/server` tests |
+| 56 | Privacy policy, terms, cookie policy and an AI-use page are in the app, linked from every footer | built | `apps/web/src/legal/`, checked by `scripts/e2e-browser.mjs` (render, footer links) |
+| 57 | The legal text has been reviewed by a lawyer and has its contact, grievance, address and governing-law details filled in | confirm | `apps/web/src/legal/config.ts` holds `[TODO: ...]` placeholders and `reviewedByLawyer: false`. Each legal page shows a visible notice until this changes. See `docs/LEGAL_REVIEW.md` |
+| 58 | The cookie choice offers Reject all, Only necessary and Accept all with equal prominence | built | `CookieBanner.tsx`, e2e checks button labels and shared style |
+| 59 | Rejecting cookies blocks actions that change data, with an error that links to cookie settings; reading still works | built | Client `CookiesRequiredError` and server 403 `cookies_required` (`apps/server/src/security.ts`), server tests and e2e |
+| 60 | Preferences (last rubric) are stored only after Accept all, and removed when the choice is downgraded | built | `consent.test.ts`, e2e |
+| 61 | A person can download all their data and delete it, with a typed confirmation | built | `GET /api/data/export`, `DELETE /api/data`, server tests, e2e (download, disabled delete button). Delete itself is covered by server tests, not by e2e |
+| 62 | Text sent to the web search provider has personal data and secrets removed where recognisable | built | `packages/agents/src/screen.ts` and tests. It recognises listed patterns only, so it cannot catch everything. Names and free-text personal details pass through |
+| 63 | Every AI result carries a notice that it can be wrong and must be checked | built | `AiNotice` in the dossier and evaluation pages, e2e does not yet assert it |
+| 64 | Security headers (content security policy, frame, referrer, content-type) on every response | built | `securityHeaders` in `apps/server/src/security.ts`, server tests, e2e reports no CSP errors |
+| 65 | The hosted version stores a random workspace code in browser local storage and says so in the cookie policy | built | `STORED_ITEMS` lists it, the policy version changed so everyone is asked again, `consent.test.ts` covers it |
+| 66 | A landing page explains the product, what exists and what is in development | built | `apps/web/src/Landing.tsx`, e2e checks the headline, the illustration label and the in-development list. Its wording must follow this ledger |
+| 67 | Evidence ledger entries are collapsed and open from a criterion's evidence id; a compact ruling stays in view while scrolling | built | `Dossier.tsx`, e2e (the open-on-click check runs only when the model scored at least one criterion) |
+| 68 | The wordmark and landing headline use the Sogea font | planned | Not used. The foundry sells it and a free copy of unclear origin exists. See `docs/FONT_LICENCES.md`. Outfit is the stand-in |
+| 69 | One Problems page takes typed text, pasted JSON, and Word, PDF, CSV, JSON, Markdown, text or HTML files, with the format detected | built | `pages/Composer.tsx`, `extract.ts`. e2e adds a typed statement, pasted JSON, a generated .docx and a generated PDF. Scanned PDFs without a text layer and old .doc files are not read |
+| 70 | The app is hosted on AWS Amplify Gen 3 (web app and Hono API through the Node.js adapter) | built | `preview` and `production` are deployed. Bedrock runs through the `reamplify_ai` integration. See `docs/AGENT_TOOLKIT_PROOF.md` |
+| 71 | A shared library of researched problems that later users can reuse | planned | Design agreed in conversation (reuse evidence, recompute the ruling, opt-out sharing by default). Nothing built |
+| 72 | Source adapters for Hacker News, Stack Exchange and GitHub issues | planned | Terms of each source must be read and recorded before its adapter is written |
+| 73 | Daily limits on model-backed actions (per workspace and overall) protect a public demo from a large bill | partial | `countUse` is unit-tested against an emulated Postgres. The 429 responses were not triggered on the hosted app yet |
+| 74 | Groq is the first model and Bedrock the fallback when `GROQ_API_KEY` is set | partial | Code written and typechecked. Never run: no Groq key has been provided. Output quality of the Groq model on our prompts is unmeasured |
+| 75 | A visitor with no account can try the app from the first screen using sample data | planned | The app works without sign-in, but the first screen has no sample data yet, and a visitor who has not chosen a cookie option cannot save anything |
