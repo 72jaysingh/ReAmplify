@@ -69,12 +69,13 @@ export function ProblemDetailPage({ id }: { id: string }) {
   const [rubricId, setRubricId] = useState(() => loadPreferences().rubricId ?? "");
   const [urls, setUrls] = useState("");
   const [webSearch, setWebSearch] = useState(false);
+  const similar = useAsync(() => api<{ match: null | { topicId: string; summary: string; researchedAt: string; similarity: number; evidenceCount: number; outcome: { verdict: string; lowerBound: number; upperBound: number }; reuseCount: number } }>("GET", `/api/problems/${id}/similar`), [id]);
   const health = useAsync(() => api<{ webSearch: string }>("GET", "/api/health"), []);
   const searchAvailable = !!health.data && health.data.webSearch !== "not_configured";
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
-  async function investigate() {
+  async function investigate(reuseTopicId?: string) {
     setBusy(true);
     setErr(null);
     const chosenRubric = rubricId || rubrics.data?.[0]?.id;
@@ -84,6 +85,7 @@ export function ProblemDetailPage({ id }: { id: string }) {
         ...(rubricId || rubrics.data?.[0] ? { rubricId: rubricId || rubrics.data?.[0]?.id } : {}),
         urls: urls.split(/\r?\n/).map((s) => s.trim()).filter(Boolean),
         webSearch: webSearch && searchAvailable,
+        ...(reuseTopicId ? { reuseTopicId } : {}),
       });
       go("innovator", "dossier", d.id);
     } catch (e) {
@@ -112,6 +114,15 @@ export function ProblemDetailPage({ id }: { id: string }) {
         </p>
       </div>
 
+      {similar.data?.match && (
+        <section className="card reuse" aria-labelledby="reuse-title">
+          <h2 id="reuse-title">Similar research already exists</h2>
+          <p>{similar.data.match.summary}</p>
+          <p className="small muted">Researched {fmtDate(similar.data.match.researchedAt)}. {similar.data.match.evidenceCount} public evidence item(s). It ended as “{similar.data.match.outcome.verdict}”. Word overlap with your problem: {Math.round(similar.data.match.similarity * 100)}%, which can match different problems that share words. Read it before you rely on it.</p>
+          <button className="btn secondary" type="button" disabled={busy} onClick={() => void investigate(similar.data?.match?.topicId)}>Use this research (fewer model calls, nothing is searched)</button>
+          <p className="small muted">Or run a fresh investigation below.</p>
+        </section>
+      )}
       <form className="card" onSubmit={(e) => { e.preventDefault(); void investigate(); }}>
         <h2>Investigate</h2>
         <p className="small muted">Four agents (research, market, technical, skeptic) read your imported sources and any pages you add, and cite what they find. The ruling is then computed by the rubric engine, not by a model. Takes roughly 10 to 30 seconds.</p>

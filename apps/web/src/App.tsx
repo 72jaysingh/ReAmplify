@@ -15,6 +15,9 @@ import { TermsPage } from "./legal/TermsPage";
 import { CookiePolicyPage } from "./legal/CookiePolicyPage";
 import { AiUsePage } from "./legal/AiUsePage";
 import { LandingPage } from "./Landing";
+import { LibraryPage } from "./pages/Library";
+import { SamplePage } from "./pages/Sample";
+import { GuidePage } from "./pages/Guide";
 import { LogoMark } from "./Logo";
 
 interface Health { modelConfigured: boolean; model: string | null; authentication: string; webSearch: string }
@@ -27,7 +30,7 @@ export function App() {
   const section = route[1] ?? "";
 
   useEffect(() => {
-    document.title = `${mode === "evaluator" ? "Evaluator" : mode === "innovator" ? "Innovator" : area === "legal" ? "Legal" : area === "settings" ? "Settings" : "Judge problems and submissions"} · ReAmplify`;
+    document.title = `${mode === "evaluator" ? "Evaluator" : mode === "innovator" ? "Innovator" : area === "legal" ? "Legal" : area === "settings" ? "Settings" : area === "library" ? "Shared library" : area === "sample" ? "Sample result" : area === "guide" ? "How to test" : "Judge problems and submissions"} · ReAmplify`;
   }, [mode, area]);
 
   let page;
@@ -35,6 +38,12 @@ export function App() {
     page = <LandingPage />;
   } else if (area === "legal") {
     page = section === "terms" ? <TermsPage /> : section === "cookies" ? <CookiePolicyPage /> : section === "ai" ? <AiUsePage /> : <PrivacyPage />;
+  } else if (area === "sample") {
+    page = <SamplePage />;
+  } else if (area === "guide") {
+    page = <GuidePage />;
+  } else if (area === "library") {
+    page = <LibraryPage />;
   } else if (area === "settings") {
     page = section === "data" ? <DataPage /> : <CookieSettingsPage />;
   } else if (mode === "innovator") {
@@ -57,6 +66,7 @@ export function App() {
           <nav className="tabs" aria-label="Mode">
             <a className="tab" href={href("innovator", "problems")} aria-current={mode === "innovator" ? "page" : undefined}>Innovator</a>
             <a className="tab" href={href("evaluator")} aria-current={mode === "evaluator" ? "page" : undefined}>Evaluator</a>
+            <a className="tab" href={href("library")} aria-current={area === "library" ? "page" : undefined}>Library</a>
           </nav>
         </div>
       </header>

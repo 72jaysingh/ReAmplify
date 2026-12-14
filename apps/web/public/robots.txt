@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /api/library/collect
+
+Sitemap: https://reamplify.amplify.app/sitemap.xml

@@ -28,7 +28,7 @@ type Body = { error?: string; code?: string; issues?: { path: string; message: s
  * Reads need nothing. Anything that changes data needs the necessary cookie:
  * the request is refused here when the user rejected cookies, and the server refuses it too if the cookie does not arrive.
  */
-export async function api<T>(method: "GET" | "POST" | "DELETE", path: string, body?: unknown): Promise<T> {
+export async function api<T>(method: "GET" | "POST" | "PUT" | "DELETE", path: string, body?: unknown): Promise<T> {
   const writes = method !== "GET";
   if (writes) requireNecessary(currentConsent());
 
@@ -57,6 +57,11 @@ export async function api<T>(method: "GET" | "POST" | "DELETE", path: string, bo
   return json as T;
 }
 
+/** The header that tells the server which saved work is this browser's. For requests made without the api() helper. */
+export function workspaceHeaders(): Record<string, string> {
+  const ws = getWorkspaceId();
+  return ws ? { "x-reamplify-workspace": ws } : {};
+}
 /** Forget the cached token, for example after consent was withdrawn. */
 export function forgetCsrfToken(): void {
   csrfToken = null;

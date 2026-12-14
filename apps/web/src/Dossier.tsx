@@ -37,6 +37,11 @@ export function DossierView({ dossier }: { dossier: DossierData }) {
         </div>
       )}
       <AiNotice />
+      {dossier.reusedFrom && (
+        <Notice kind="warn">
+          <strong>Evidence reused from the shared library.</strong> It was found on {fmtDate(dossier.reusedFrom.researchedAt)} for a similar problem: “{dossier.reusedFrom.summary}”. Nothing new was searched. The ruling was still computed now, for this problem. Check that the evidence applies.
+        </Notice>
+      )}
       <div ref={rulingRef} className={`ruling ${tone}`}>
         <div className="label" style={{ color: "inherit" }}>Ruling · computed by the rubric engine from checked evidence</div>
         <div className="verdict">{r.verdict}</div>

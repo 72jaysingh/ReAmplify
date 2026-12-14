@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { api, describeError } from "../api";
+import { api, describeError, workspaceHeaders } from "../api";
 import { href } from "../router";
 import { forgetWorkspace } from "../consentStore";
 import { Field, Notice, useAsync } from "../ui";
@@ -10,10 +10,12 @@ const PHRASE = "DELETE MY DATA";
 
 export function DataPage() {
   const preview = useAsync(async () => {
-    const res = await fetch("/api/data/export", { credentials: "same-origin" });
+    const res = await fetch("/api/data/export", { credentials: "same-origin", headers: workspaceHeaders() });
     if (!res.ok) throw new Error("Could not read your data.");
     return (await res.json()) as Exported;
   }, []);
+  const sharing = useAsync(() => api<{ enabled: boolean }>("GET", "/api/settings/sharing"), []);
+  const [sharingErr, setSharingErr] = useState<string | null>(null);
   const [phrase, setPhrase] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -24,7 +26,7 @@ export function DataPage() {
   async function download() {
     setErr(null);
     try {
-      const res = await fetch("/api/data/export", { credentials: "same-origin" });
+      const res = await fetch("/api/data/export", { credentials: "same-origin", headers: workspaceHeaders() });
       if (!res.ok) throw new Error("Could not export your data.");
       const blob = await res.blob();
       const a = document.createElement("a");
@@ -82,6 +84,17 @@ export function DataPage() {
         <button className="btn secondary" type="button" onClick={() => void download()}>Download my data (JSON)</button>
       </div>
 
+      <section className="card" aria-labelledby="share-title">
+        <h2 id="share-title">Shared library</h2>
+        <p>When you investigate a problem, the public evidence found for it (quotes from public pages and posts, with their links) can be filed in the shared library under a neutral one-sentence description, so the next person with a similar problem does not repeat the search. Your own text, your imported records, your decisions and anything that looks like personal data are never filed. This is on unless you turn it off.</p>
+        <label className="check">
+          <input type="checkbox" checked={sharing.data?.enabled ?? true} disabled={!sharing.data}
+            onChange={(e) => { setSharingErr(null); api("PUT", "/api/settings/sharing", { enabled: e.target.checked }).then(() => sharing.reload?.()).catch((x) => setSharingErr(describeError(x))); }} />
+          Add the public evidence from my research to the shared library
+        </label>
+        <p className="small muted">Turning this off stops new additions. Earlier additions are not tied to you and cannot be found or removed from here. <a href={href("library")}>See what the library holds</a>.</p>
+        {sharingErr && <Notice kind="error">{sharingErr}</Notice>}
+      </section>
       <form className="card" onSubmit={(e) => { e.preventDefault(); void erase(); }}>
         <h2>Delete everything</h2>
         <p>This removes all of the data above and cannot be undone. Download a copy first if you may need it.</p>

@@ -13,8 +13,9 @@ export function LandingPage() {
           <div className="hero-actions">
             <a className="btn" href={href("innovator", "problems")}>Judge a problem</a>
             <a className="btn secondary" href={href("evaluator")}>Evaluate a competition</a>
+            <a className="btn secondary" href={href("sample")}>See a sample result</a>
           </div>
-          <p className="small muted">Runs on your computer today. A hosted version on AWS Amplify is in development.</p>
+          <p className="small muted">No sign-in. <a href={href("guide")}>How to test it in two minutes</a>, for people and automated reviewers.</p>
         </div>
         <figure className="hero-figure">
           <svg viewBox="0 0 360 120" role="img" aria-label="A ruling drawn as a bar: a solid part backed by evidence and a hatched part that is still unknown.">

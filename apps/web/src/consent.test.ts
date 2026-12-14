@@ -61,7 +61,7 @@ describe("consent record", () => {
     expect([allowsNecessary(at("all")), allowsPreferences(at("all"))]).toEqual([true, true]);
     expect([allowsNecessary(at("necessary")), allowsPreferences(at("necessary"))]).toEqual([true, false]);
     expect([allowsNecessary(at("none")), allowsPreferences(at("none"))]).toEqual([false, false]);
-    expect([allowsNecessary(null), allowsPreferences(null)]).toEqual([false, false]);
+    expect([allowsNecessary(null), allowsPreferences(null)]).toEqual([true, false]);
   });
 });
 
@@ -83,14 +83,8 @@ describe("blocking actions that need the necessary cookie", () => {
     }
   });
 
-  it("blocks them before any choice is made, and says to choose first", () => {
-    try {
-      requireNecessary(null);
-      throw new Error("should have thrown");
-    } catch (e) {
-      expect((e as CookiesRequiredError).reason).toBe("undecided");
-      expect((e as Error).message).toMatch(/Choose your cookie settings first/);
-    }
+  it("allows them before any choice is made, because strictly necessary storage needs no consent", () => {
+    expect(() => requireNecessary(null)).not.toThrow();
   });
 });
 
@@ -164,11 +158,11 @@ describe("workspace code", () => {
     expect(ensureWorkspace(kv, consent("all"), () => new Uint8Array(32))).toBe(a);
     expect(kv.getItem(WORKSPACE_KEY)).toBe(a);
   });
-  it("creates nothing when storage was rejected or no choice was made", () => {
+  it("creates nothing when storage was rejected, and works before any choice is made", () => {
     const kv = memory();
     expect(ensureWorkspace(kv, consent("none"), rnd)).toBeNull();
-    expect(ensureWorkspace(kv, null, rnd)).toBeNull();
     expect(kv.getItem(WORKSPACE_KEY)).toBeNull();
+    expect(ensureWorkspace(kv, null, rnd)).toMatch(/^ws_/);
   });
   it("replaces a stored value that is not a valid code", () => {
     const kv = memory();

@@ -47,7 +47,8 @@ export function CookiePolicyPage() {
             <tr><td data-label="Choice">Reject all</td><td data-label="Necessary cookie">Not set, and removed</td><td data-label="Preferences">Not stored</td><td data-label="Actions that change data">Blocked, with a message that links to Cookie settings</td></tr>
           </tbody>
         </table>
-        <p>Rejecting is as easy as accepting, and the buttons look the same. Change your choice in <a href={href("settings", "cookies")}>Cookie settings</a>, linked in the footer of every page. We ask again if this list changes.</p>
+        <p>If you make no choice, the site works and uses only the strictly necessary items above, because those need no consent. The choice card floats in the corner and can be closed with Not now.</p>
+      <p>Rejecting is as easy as accepting, and the buttons look the same. Change your choice in <a href={href("settings", "cookies")}>Cookie settings</a>, linked in the footer of every page. We ask again if this list changes.</p>
         <p>Your browser also lets you block or delete cookies and storage. If it blocks the necessary cookie, the server refuses actions that change data, with a message that says why.</p>
       </Sec>
 

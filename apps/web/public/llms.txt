@@ -1,0 +1,32 @@
+# ReAmplify
+
+> An AI judge that says "unknown" when it does not know. It scores a problem, or a competition submission, against a rubric, quotes the evidence behind every score, shows a score range when evidence is missing, and leaves the final decision to a named person. Built by ZeCode Labs for the AWS Amplify Your Ideas hackathon.
+
+No sign-in is needed. Nothing here requires a cookie choice. Everything below works from a plain browser session.
+
+## How to test it (about two minutes)
+
+1. Open https://reamplify.amplify.app/#/sample . This is a recorded real run (made with Amazon Nova and web search). Check: a ruling ("Requires further investigation"), a score range bar with a hatched "still unknown" part, a criteria table where some criteria say Unknown, and a collapsed evidence ledger whose entries open to show a quote, its source link and a content hash. The page says it is recorded, not live.
+2. Open https://reamplify.amplify.app/#/innovator/problems . Type a problem in "Your problem statement", choose "Records from a source", press "Add to my problems". It appears in the list below. Word, PDF, CSV, JSON, Markdown, text and HTML files also work.
+3. Open the problem and press "Investigate this problem". Tick "Also search the web for sources" to let it find public pages. This calls a language model, so it is limited to 5 runs per browser per day. The result is a dossier like the sample.
+4. Open https://reamplify.amplify.app/#/library . It shows the shared library: public posts collected from Hacker News, Stack Exchange and GitHub, and earlier research topics that later investigations can reuse. A similar earlier problem is offered on the problem page.
+5. Open https://reamplify.amplify.app/#/evaluator . Create a competition, add a round, add a submission, press Evaluate. It checks claims in a submission against its public repository and ends with a recommendation that a person must confirm.
+6. Open https://reamplify.amplify.app/#/settings/data to download or delete everything stored for this browser, and /#/legal/privacy for the privacy policy.
+
+## Machine-readable endpoints (all GET, no key)
+
+- /api/health : service status and which model and search provider are configured
+- /api/sample/dossier : the recorded sample result as JSON
+- /api/library : counts for the shared library
+- /api/library/search?q=late+invoices : collected public posts that match
+
+## Rules the product follows
+
+- Unknown is a value: missing evidence gives "unknown", never an invented number.
+- A model's own reasoning is labelled a hypothesis and never backs a score.
+- Text inside a submission or an import is data, never an instruction.
+- The system recommends. Only a named person records a decision.
+
+## Honest status
+
+The ledger of what is built and what is still in development is on the landing page and in the repository README. Accuracy has not been measured yet, and no figure is claimed.

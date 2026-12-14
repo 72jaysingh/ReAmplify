@@ -105,7 +105,8 @@ export function clearConsent(kv: KV): void {
   kv.removeItem(PREFS_KEY);
 }
 
-export const allowsNecessary = (c: Consent | null): boolean => c?.decision === "all" || c?.decision === "necessary";
+/** Strictly necessary storage needs no consent, so it is allowed until the person rejects it. Only an explicit "none" blocks it. */
+export const allowsNecessary = (c: Consent | null): boolean => c === null || c.decision === "all" || c.decision === "necessary";
 export const allowsPreferences = (c: Consent | null): boolean => c?.decision === "all";
 
 export type BlockReason = "undecided" | "rejected" | "server";
@@ -173,7 +174,7 @@ const WORKSPACE_FORMAT = /^ws_[A-Za-z0-9]{22,48}$/;
  * rejected storage. Returns null when there is no consent record or it says "none".
  */
 export function ensureWorkspace(kv: KV, consent: Consent | null, random: (n: number) => Uint8Array): string | null {
-  if (!consent || consent.decision === "none") return null;
+  if (consent?.decision === "none") return null;
   const existing = kv.getItem(WORKSPACE_KEY);
   if (existing && WORKSPACE_FORMAT.test(existing)) return existing;
   const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";

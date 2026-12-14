@@ -3,10 +3,28 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>ReAmplify</title>
+    <title>ReAmplify: an AI judge that says unknown when it does not know</title>
+    <meta name="description" content="ReAmplify scores a problem or a competition submission against a rubric, quotes the evidence behind every score, shows a range when evidence is missing, and leaves the final decision to a person. No sign-in." />
+    <link rel="alternate" type="text/plain" href="/llms.txt" title="Guide for people and automated reviewers" />
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <!-- Shown until the app starts, and to readers that do not run scripts. The app replaces it. -->
+      <main style="max-width:44rem;margin:2rem auto;padding:0 1rem;font-family:system-ui,sans-serif;line-height:1.5">
+        <h1>ReAmplify</h1>
+        <p>An AI judge that says "unknown" when it does not know. It scores a problem, or a competition submission, against a rubric, quotes the evidence behind every score, shows a range when evidence is missing, and leaves the final decision to a named person. No sign-in is needed.</p>
+        <p>This app needs JavaScript. A plain-text guide to testing it, with every page and endpoint, is at <a href="/llms.txt">/llms.txt</a>.</p>
+        <ul>
+          <li><a href="/#/sample">Recorded sample result</a></li>
+          <li><a href="/#/innovator/problems">Add and investigate problems</a></li>
+          <li><a href="/#/evaluator">Evaluate a competition</a></li>
+          <li><a href="/#/library">Shared library</a></li>
+          <li><a href="/api/sample/dossier">Sample result as JSON</a></li>
+          <li><a href="/api/health">Service status as JSON</a></li>
+        </ul>
+      </main>
+    </div>
+    <noscript>JavaScript is turned off, so the app cannot start. The guide at /llms.txt describes what it does and how to test it.</noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

@@ -168,6 +168,15 @@ export function PrivacyPage() {
       <Sec id="contact" title="Contact and complaints">
         <p>Write to {LEGAL.contactEmail}. For complaints, write to {LEGAL.grievanceOfficer}. If we do not resolve your complaint, you may take it to the data protection authority that applies to you.</p>
       </Sec>
-    </LegalDoc>
+          <Sec id="library" title="The shared library">
+        <p>To avoid paying for the same research twice, the hosted service keeps a shared library. It holds two things, and it is meant to hold no personal information.</p>
+        <ul>
+          <li><strong>Collected public posts.</strong> A short excerpt, the title, the link and the retrieval date of public posts from Hacker News, Stack Exchange and GitHub issues. We do not keep author names or profile links. The link is the attribution. The terms we noted for each source are shown with each post.</li>
+          <li><strong>Earlier research topics.</strong> After you investigate a problem, the public evidence found for it (quotes from public pages and posts, with their links) can be filed under a neutral one-sentence description of the problem. A model writes that sentence, and it is checked again for email addresses, phone numbers, ID numbers, payment cards, keys and passwords. If the check finds any, nothing is filed. Your own text, the records you imported, your decisions and your names are never filed.</li>
+        </ul>
+        <p>Filing is on by default and you can turn it off on the <a href={href("settings", "data")}>Your data</a> page. Items already filed are not linked to you or to your workspace, so we cannot find or remove them on request. If you see something in the library that should not be there, tell us at {LEGAL.contactEmail} and we will remove it.</p>
+        <p>When someone later investigates a similar problem, the app may offer this earlier research. They choose whether to use it. Matching is by shared words, so it can pair different problems, and the app says so.</p>
+      </Sec>
+</LegalDoc>
   );
 }
