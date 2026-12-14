@@ -7,3 +7,7 @@ export * from "./normalize.js";
 export * from "./dedupe.js";
 export * from "./corpus.js";
 export * from "./publicFetch.js";
+export * from "./sources/common.js";
+export * from "./sources/hackernews.js";
+export * from "./sources/stackexchange.js";
+export * from "./sources/github.js";

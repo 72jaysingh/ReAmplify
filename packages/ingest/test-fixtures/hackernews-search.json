@@ -1,0 +1,63 @@
+{
+ "hits": [
+  {
+   "_tags": [
+    "story",
+    "author_ziodave",
+    "story_24003193"
+   ],
+   "created_at": "2020-07-30T21:43:49Z",
+   "created_at_i": 1596145429,
+   "num_comments": 0,
+   "objectID": "24003193",
+   "points": 13,
+   "story_id": 24003193,
+   "title": "I wish there was an easier way to determine even numbers",
+   "updated_at": "2024-09-20T06:40:09Z",
+   "url": "https://twitter.com/ctrlshifti/status/1288745146759000064"
+  },
+  {
+   "_tags": [
+    "story",
+    "author_RicoElectrico",
+    "story_43374632",
+    "ask_hn"
+   ],
+   "children": [
+    43375896,
+    43402444
+   ],
+   "created_at": "2025-03-15T19:26:30Z",
+   "created_at_i": 1742066790,
+   "num_comments": 2,
+   "objectID": "43374632",
+   "points": 9,
+   "story_id": 43374632,
+   "story_text": "Here&#x27;s an idea for anyone in search for a project: Some papers define a lot of ad-hoc variable symbols. It would be easier to follow them if  one could hover over a symbol used in an equation and see its definition, just like in an IDE.",
+   "title": "Tell HN: I wish there was \"IntelliSense\" for math-heavy papers",
+   "updated_at": "2025-03-18T17:52:20Z"
+  },
+  {
+   "_tags": [
+    "story",
+    "author_hoodoof",
+    "story_14485603",
+    "ask_hn"
+   ],
+   "children": [
+    14485664,
+    14487586
+   ],
+   "created_at": "2017-06-05T06:21:09Z",
+   "created_at_i": 1496643669,
+   "num_comments": 2,
+   "objectID": "14485603",
+   "points": 6,
+   "story_id": 14485603,
+   "story_text": "The IT industry needs to shame politicians who make epically stupid politically motivated decisions that impact technology or the tech industry.<p>Perhaps even with annual awards for the politician who made the worst technology oriented decision.<p>Maybe there could be &quot;luddite of the month&quot; featuring this month&#x27;s politician who has decided to make technology their target because th",
+   "title": "I wish there was a website showcasing the most technically ignorant politicians",
+   "updated_at": "2024-09-20T00:56:30Z"
+  }
+ ],
+ "nbHits": 80
+}

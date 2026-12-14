@@ -1,0 +1,60 @@
+{
+ "items": [
+  {
+   "tags": [
+    "windows",
+    "data-recovery",
+    "exif"
+   ],
+   "is_answered": true,
+   "view_count": 1085,
+   "accepted_answer_id": 45237,
+   "answer_count": 5,
+   "score": 3,
+   "last_activity_date": 1795152715,
+   "creation_date": 1502959528,
+   "last_edit_date": 1794963991,
+   "question_id": 45221,
+   "content_license": "CC BY-SA 4.0",
+   "link": "https://softwarerecs.stackexchange.com/questions/45221/rename-thousands-of-pictures-using-their-exif-date",
+   "title": "Rename thousands of pictures using their Exif date",
+   "body": "<p>I know that every picture should contain some sort of information = <a href=\"https://en.wikipedia.org/wiki/Exif\" rel=\"nofollow noreferrer\">Exif</a>, what interests me is datetime, as I have now 20 000 pictures on disk unsorted, recovered from lost partition.</p>\n<p>Example of healthy photo internal information:</p>\n<p><a href=\"https://i.sstatic.net/99t5v.png\" rel=\"nofollow noreferrer\"><img src="
+  },
+  {
+   "tags": [
+    "android",
+    "music"
+   ],
+   "is_answered": false,
+   "view_count": 49,
+   "answer_count": 0,
+   "score": 2,
+   "last_activity_date": 1434991178,
+   "creation_date": 1434991178,
+   "question_id": 20516,
+   "content_license": "CC BY-SA 3.0",
+   "link": "https://softwarerecs.stackexchange.com/questions/20516/kodi-music-centric-remote-control-app",
+   "title": "Kodi (Music centric) remote control app",
+   "body": "<p>I have OpenElec installed on my Raspberry, and happily using <a href=\"https://play.google.com/store/apps/details?id=com.syncedsynapse.kore2&amp;hl=en\" rel=\"nofollow noreferrer\">Kore</a> &amp; <a href=\"http://yatse.tv/redmine/projects/yatse\" rel=\"nofollow noreferrer\">Yatse</a> as a remote control. Although I have a super large music collection and wish there was something available which was mor"
+  },
+  {
+   "tags": [
+    "media-player"
+   ],
+   "is_answered": false,
+   "view_count": 392,
+   "answer_count": 0,
+   "score": 2,
+   "last_activity_date": 1445524074,
+   "creation_date": 1413544536,
+   "last_edit_date": 1413918014,
+   "question_id": 13254,
+   "content_license": "CC BY-SA 3.0",
+   "link": "https://softwarerecs.stackexchange.com/questions/13254/voice-to-text-software-or-format",
+   "title": "Voice To Text Software or Format",
+   "body": "<p>I use IVONA Text to speech to read a text file in English into an audio file (mp3 or ogg), then I use my mobile phone (Android OS) to play and listen to the audio file. Everything is nice just I wish there was a tool which could encode both text and audio in the converting text to audio process, and a player which could open this format and shows what is read as subtitles in my mobile phone.</p"
+  }
+ ],
+ "has_more": true,
+ "quota_remaining": 298
+}
