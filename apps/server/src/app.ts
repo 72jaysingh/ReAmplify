@@ -20,7 +20,10 @@ import {
 } from "@reamplify/core";
 import { BudgetedModel, sourceFromRaw, type ModelPort, type SourceDocument, type WebSearchPort } from "@reamplify/agents";
 import { FORMATS, Corpus, fetchPublicPage, groupDuplicates, importFile, normalizeRecords, userIdeaRecord, type MappingProfile, type RawRecord } from "@reamplify/ingest";
-import { investigateProblem, type Dossier } from "@reamplify/agents";
+import { investigateFromLibrary, investigateProblem, type Dossier } from "@reamplify/agents";
+import { LIBRARY_ORG, TOPICS, collect, contribute, corpusItemToRecord, planForTopics, toReusable, topicMatch, type CollectKeys, type CorpusIndex, type LibraryTopic } from "./library.js";
+import { timingSafeEqual } from "node:crypto";
+import sampleDossier from "./samples/sample-dossier.json";
 import { evaluateSubmission, type RepoHandle } from "./evaluate.js";
 import { csrfGuard, csrfRoutes, securityHeaders } from "./security.js";
 import type { Store } from "./store.js";
@@ -44,10 +47,15 @@ export interface AppDeps {
   maxModelCallsPerRun?: number;
   /** Require the CSRF token on every request that changes data. On by default. Tests may turn it off. */
   csrf?: boolean;
+  /** The shared library of collected public posts. When absent, the library routes answer with empty results. */
+  corpus?: CorpusIndex;
+  /** Secret that allows POST /api/library/collect. When absent, collecting over HTTP is closed. */
+  collectToken?: string;
+  collectKeys?: CollectKeys;
 }
 
 class HttpError extends Error {
-  constructor(readonly status: 400 | 404 | 409 | 422 | 429 | 503, message: string) {
+  constructor(readonly status: 400 | 403 | 404 | 409 | 422 | 429 | 503, message: string) {
     super(message);
   }
 }
@@ -79,6 +87,8 @@ const InvestigateBodySchema = z.object({
   urls: z.array(z.string().max(2000)).max(5).default([]),
   /** Search the web for extra sources. Sends the problem text to the search provider, so it is off unless asked for. */
   webSearch: z.boolean().default(false),
+  /** Reuse the public evidence of an earlier, similar investigation from the shared library instead of searching again. */
+  reuseTopicId: z.string().regex(/^top_[a-f0-9]{16}$/).optional(),
 });
 
 const HumanDecisionSchema = z.object({
@@ -89,7 +99,7 @@ const HumanDecisionSchema = z.object({
 
 const AppealSchema = z.object({ openedBy: z.string().trim().min(1).max(200), grounds: z.string().trim().min(1).max(4000) });
 
-const C = { problems: "problems", imports: "imports", rubrics: "rubrics", dossiers: "dossiers", competitions: "competitions", rounds: "rounds", submissions: "submissions", evaluations: "evaluations", decisions: "decisions" } as const;
+const C = { problems: "problems", imports: "imports", rubrics: "rubrics", dossiers: "dossiers", competitions: "competitions", rounds: "rounds", submissions: "submissions", evaluations: "evaluations", decisions: "decisions", settings: "settings" } as const;
 
 export function createApp(deps: AppDeps): Hono {
   const app = new Hono();
@@ -270,6 +280,51 @@ export function createApp(deps: AppDeps): Hono {
     return c.json({ rubric, hash: await rubricHash(rubric) }, 201);
   });
 
+  // A recorded run, so a visitor (or an automated reviewer) can see a finished result without spending a model call. It is labelled as recorded in the app.
+  app.get("/api/sample/dossier", (c) => c.json({ ...sampleDossier, recorded: true }));
+  // ---------- shared library ----------
+  async function sharingEnabled(orgId: string): Promise<boolean> {
+    const s = await deps.store.get<{ enabled: boolean }>(orgId, C.settings, "sharing");
+    return s ? s.enabled !== false : true;
+  }
+  app.get("/api/settings/sharing", async (c) => c.json({ enabled: await sharingEnabled(org(c)) }));
+  app.put("/api/settings/sharing", async (c) => {
+    const b = await body(c, z.object({ enabled: z.boolean() }));
+    await deps.store.put(org(c), C.settings, "sharing", { enabled: b.enabled });
+    return c.json({ enabled: b.enabled });
+  });
+  app.get("/api/problems/:id/similar", async (c) => {
+    const problem = await deps.store.get<ProblemRecord>(org(c), C.problems, c.req.param("id"));
+    if (!problem) throw new HttpError(404, "Problem not found.");
+    const m = topicMatch(problem.statement, await deps.store.list<LibraryTopic>(LIBRARY_ORG, TOPICS), now());
+    if (!m) return c.json({ match: null });
+    const t = m.topic;
+    return c.json({ match: { topicId: t.id, summary: t.canonical, researchedAt: t.refreshedAt, similarity: Math.round(m.score * 100) / 100, evidenceCount: t.evidence.length, outcome: t.outcome, reuseCount: t.reuseCount } });
+  });
+  app.get("/api/library", async (c) => {
+    const topics = await deps.store.list<LibraryTopic>(LIBRARY_ORG, TOPICS);
+    return c.json({
+      topics: topics.length,
+      timesReused: topics.reduce((n, t) => n + t.reuseCount, 0),
+      corpus: deps.corpus ? await deps.corpus.stats() : { total: 0, bySource: {} },
+      recentTopics: topics.sort((a, b) => b.refreshedAt.localeCompare(a.refreshedAt)).slice(0, 10).map((t) => ({ id: t.id, summary: t.canonical, researchedAt: t.refreshedAt, verdict: t.outcome.verdict, evidenceCount: t.evidence.length, reuseCount: t.reuseCount })),
+    });
+  });
+  app.get("/api/library/search", async (c) => {
+    const q = (c.req.query("q") ?? "").slice(0, 300);
+    const items = deps.corpus && q.trim().length >= 3 ? await deps.corpus.search(q, 20) : [];
+    return c.json({ items: items.map((i) => ({ id: i.id, source: i.source, url: i.url, title: i.title, excerpt: i.excerpt, tags: i.tags.slice(0, 6), signals: i.signals, postedAt: i.postedAt, retrievedAt: i.retrievedAt, termsNote: i.termsNote })) });
+  });
+  app.post("/api/library/collect", async (c) => {
+    const given = Buffer.from(c.req.header("x-collect-token") ?? "");
+    const want = Buffer.from(deps.collectToken ?? "");
+    if (!deps.collectToken || given.length !== want.length || !timingSafeEqual(given, want)) throw new HttpError(403, "Collecting is closed without the collect token.");
+    if (!deps.corpus) throw new HttpError(503, "No corpus is configured.");
+    const raw = await c.req.json().catch(() => ({}));
+    const topics = z.object({ topics: z.array(z.string().max(80)).max(20).optional() }).safeParse(raw);
+    const plan = topics.success && topics.data.topics?.length ? planForTopics(topics.data.topics) : undefined;
+    return c.json(await collect(deps.corpus, plan, deps.collectKeys ?? {}));
+  });
   // ---------- investigate (Innovator) ----------
   app.post("/api/problems/:id/investigate", async (c) => {
     const orgId = org(c);
@@ -290,10 +345,24 @@ export function createApp(deps: AppDeps): Hono {
         fetchWarnings.push(`Could not read ${url}: ${e instanceof Error ? e.message : String(e)}`);
       }
     }
-    const corpus = new Corpus((await deps.store.list<ProblemRecord>(orgId, C.problems)).filter((p) => p.kind === "documented_observation"));
-    const dossier = await guard(() =>
-      investigateProblem({ problem, corpus, extraSources: extra, rubric, model: new BudgetedModel(model, { maxCalls: deps.maxModelCallsPerRun ?? 30 }), now: now(), ...(b.webSearch && deps.search ? { search: deps.search, fetchPage: pageFetcher } : {}) }),
-    );
+    const budgeted = new BudgetedModel(model, { maxCalls: deps.maxModelCallsPerRun ?? 30 });
+    let dossier: Dossier;
+    if (b.reuseTopicId) {
+      const topic = await deps.store.get<LibraryTopic>(LIBRARY_ORG, TOPICS, b.reuseTopicId);
+      if (!topic) throw new HttpError(404, "That earlier research is no longer in the library.");
+      dossier = await guard(() => investigateFromLibrary({ problem, rubric, model: budgeted, research: toReusable(topic), now: now() }));
+      await deps.store.put(LIBRARY_ORG, TOPICS, topic.id, { ...topic, reuseCount: topic.reuseCount + 1 });
+    } else {
+      const libraryRecords = deps.corpus ? (await deps.corpus.search(problem.statement, 8)).map(corpusItemToRecord) : [];
+      const corpus = new Corpus([...(await deps.store.list<ProblemRecord>(orgId, C.problems)).filter((p) => p.kind === "documented_observation"), ...libraryRecords]);
+      dossier = await guard(() =>
+        investigateProblem({ problem, corpus, extraSources: extra, rubric, model: budgeted, now: now(), ...(b.webSearch && deps.search ? { search: deps.search, fetchPage: pageFetcher } : {}) }),
+      );
+      if (await sharingEnabled(orgId)) {
+        // File the public part of the result in the shared library under a neutral description. Never blocks or fails the investigation.
+        try { await Promise.race([contribute(deps.store, budgeted, problem.statement, dossier, now()), new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), 20_000))]); } catch { /* nothing is stored */ }
+      }
+    }
     dossier.warnings.unshift(...fetchWarnings);
     const id = `dos_${(await sha256Hex(`${problem.id}|${dossier.result.rubricHash}|${dossier.generatedAt}`)).slice(0, 16)}`;
     await deps.store.put(orgId, C.dossiers, id, { ...dossier, id });

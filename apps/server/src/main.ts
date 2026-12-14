@@ -3,10 +3,11 @@ import { resolve } from "node:path";
 import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono } from "hono";
-import { BedrockModel, DEFAULT_BEDROCK_MODEL_IDS, FallbackChain, OpenAICompatibleModel, TavilySearch, type ModelPort } from "@reamplify/agents";
+import { BedrockModel, DEFAULT_BEDROCK_MODEL_IDS, FallbackChain, KeyRotatingModel, OpenAICompatibleModel, TavilySearch, type ModelPort } from "@reamplify/agents";
 import { createApp } from "./app.js";
 import { securityHeaders } from "./security.js";
 import { PostgresStore, countUse } from "./pgstore.js";
+import { FileCorpus, PostgresCorpus } from "./library.js";
 import { FileStore, type Store } from "./store.js";
 import type { Pool } from "pg";
 
@@ -26,10 +27,12 @@ function buildModel(): ModelPort | null {
   if (process.env.REAMPLIFY_DISABLE_MODEL === "1") return null;
   const ids = (process.env.REAMPLIFY_BEDROCK_MODELS ?? DEFAULT_BEDROCK_MODEL_IDS.join(",")).split(",").map((s) => s.trim()).filter(Boolean);
   const models: ModelPort[] = [];
-  // Groq first when a key is set (its free tier has per-day limits, so a refused or failed call falls through to the next model).
-  // One key only: Groq applies its limits to the organisation, not to the key, so extra keys from the same account add nothing.
-  if (process.env.GROQ_API_KEY) {
-    models.push(new OpenAICompatibleModel({ baseUrl: "https://api.groq.com/openai/v1", model: process.env.REAMPLIFY_GROQ_MODEL ?? "llama-3.3-70b-versatile", apiKey: process.env.GROQ_API_KEY, label: "groq" }));
+  // Groq first when keys are set (its free tier has daily limits, so a refused or failed call falls through to Bedrock).
+  // GROQ_API_KEYS takes several keys, comma separated, used in turn. GROQ_API_KEY takes one.
+  const groqKeys = (process.env.GROQ_API_KEYS ?? process.env.GROQ_API_KEY ?? "").split(",").map((k) => k.trim()).filter(Boolean);
+  if (groqKeys.length > 0) {
+    const gm = process.env.REAMPLIFY_GROQ_MODEL ?? "llama-3.3-70b-versatile";
+    models.push(new KeyRotatingModel({ keys: groqKeys, label: "groq", model: gm, build: (apiKey) => new OpenAICompatibleModel({ baseUrl: "https://api.groq.com/openai/v1", model: gm, apiKey, label: "groq" }) }));
   }
   for (const id of ids) models.push(new BedrockModel(id, process.env.AWS_REGION ?? "us-east-1"));
   if (process.env.REAMPLIFY_OPENAI_BASE_URL) {
@@ -63,9 +66,13 @@ const workspaceOf = (c: { req: { header(n: string): string | undefined } }) => {
   return h && WORKSPACE.test(h) ? h : null;
 };
 const store: Store = hosted ? new PostgresStore(getPool) : new FileStore(dataDir);
+const corpus = hosted ? new PostgresCorpus(getPool) : new FileCorpus(resolve(dataDir, "library", "corpus.json"));
 const api = createApp({
   allowedHosts: hosted ? null : undefined,
   store,
+  corpus,
+  ...(process.env.COLLECT_TOKEN ? { collectToken: process.env.COLLECT_TOKEN } : {}),
+  collectKeys: { ...(process.env.STACKEXCHANGE_KEY ? { stackexchangeKey: process.env.STACKEXCHANGE_KEY } : {}), ...(process.env.GITHUB_TOKEN ? { githubToken: process.env.GITHUB_TOKEN } : {}) },
   ...(hosted ? { resolveOrg: (c) => workspaceOf(c) ?? "anonymous" } : {}),
   model: buildModel(), search, searchLabel: search ? `tavily (${search.mode})` : "not configured",
 });
@@ -77,7 +84,7 @@ if (hosted) {
   root.use("/api/*", async (c, next) => {
     const method = c.req.method;
     if (method === "GET" || method === "HEAD" || method === "OPTIONS") return next();
-    if (c.req.path === "/api/csrf" || c.req.path === "/api/csrf/clear") return next();
+    if (c.req.path === "/api/csrf" || c.req.path === "/api/csrf/clear" || c.req.path === "/api/library/collect") return next();
     const ws = workspaceOf(c);
     if (!ws) return c.json({ error: "Your browser has no workspace yet. Allow the necessary storage in Cookie settings, then try again.", code: "workspace_required" }, 400);
     if (method === "POST" && /^\/api\/(problems\/[^/]+\/investigate|submissions\/[^/]+\/evaluate)$/.test(c.req.path)) {

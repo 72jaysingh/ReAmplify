@@ -8,7 +8,8 @@ const TOKEN_SHAPE = /^[A-Za-z0-9_-]{43}$/;
 const UNSAFE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
 /** Paths that change no data and so need no token. */
-const EXEMPT = new Set(["/api/csrf/clear"]);
+// The collect route carries no cookies and checks its own secret header instead.
+const EXEMPT = new Set(["/api/csrf/clear", "/api/library/collect"]);
 
 export const COOKIES_REQUIRED_MESSAGE =
   "This action needs the necessary cookie, which was not sent. If you rejected cookies, change your choice in Cookie settings. Reading is still available.";

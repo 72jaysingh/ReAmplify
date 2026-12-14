@@ -1,0 +1,827 @@
+{
+ "problem": {
+  "id": "sample_problem",
+  "statement": "Freelancers spend hours every month chasing late invoices by email and it hurts their cash flow.",
+  "kind": "documented_observation",
+  "provenance": [
+   {
+    "sourceId": "file:sample.csv:4eafb0044a30",
+    "sourceName": "Sample problem statements (written by the ReAmplify team)",
+    "accessMethod": "user-import",
+    "retrievedAt": "2026-12-14T14:28:56.098Z",
+    "contentHash": "35c45139455ab2b4064688163264ff120ece2aa2f40825cbb667457a2a881c50",
+    "licenseNote": "Written by the team for this demo."
+   }
+  ],
+  "tags": [],
+  "createdAt": "2026-12-14T14:28:56.106Z"
+ },
+ "generatedAt": "2026-12-14T14:28:56.167Z",
+ "sources": [
+  {
+   "id": "prob_8c177ddef270a27f",
+   "name": "Sample problem statements (written by the ReAmplify team)",
+   "accessMethod": "user-import",
+   "licenseNote": "Written by the team for this demo."
+  },
+  {
+   "id": "src_94d425a2ba36f158",
+   "name": "Late Invoice Payments: The Freelancer Playbook (2026)",
+   "url": "https://www.plutio.com/freelancer-magazine/late-invoice-payments",
+   "accessMethod": "public-fetch",
+   "licenseNote": "Public web page. Terms not reviewed."
+  },
+  {
+   "id": "src_3fd8bb8dc5f79b41",
+   "name": "How Much Time Do Freelancers Spend Chasing Payments? The Real Numbers | Saldetto",
+   "url": "https://saldetto.com/blog/how-much-time-freelancers-spend-chasing-payments",
+   "accessMethod": "public-fetch",
+   "licenseNote": "Public web page. Terms not reviewed."
+  },
+  {
+   "id": "src_fbb1d3b08743776b",
+   "name": "Freelancers, Stop Doing Admin for Free: AI Workflows for Invoices, Follow-Ups and Payment Tracking",
+   "url": "https://www.techloy.com/freelancers-stop-doing-admin-for-free-ai-workflows-for-invoices-follow-ups-and-payment-tracking/",
+   "accessMethod": "public-fetch",
+   "licenseNote": "Public web page. Terms not reviewed."
+  },
+  {
+   "id": "src_e28dc9355ebfed28",
+   "name": "Late Fees for Freelancers: Protect Your Cash Flow (2026)",
+   "url": "https://www.plutio.com/features/late-fees",
+   "accessMethod": "public-fetch",
+   "licenseNote": "Public web page. Terms not reviewed."
+  }
+ ],
+ "evidence": [
+  {
+   "evidence": {
+    "id": "ev_391744d15ce962d5",
+    "claim": "This problem is stated in Sample problem statements (written by the ReAmplify team).",
+    "quote": "Freelancers spend hours every month chasing late invoices by email and it hurts their cash flow.",
+    "kind": "documented_observation",
+    "origin": "source",
+    "stance": "supports",
+    "provenance": [
+     {
+      "sourceId": "file:sample.csv:4eafb0044a30",
+      "sourceName": "Sample problem statements (written by the ReAmplify team)",
+      "accessMethod": "user-import",
+      "retrievedAt": "2026-12-14T14:28:56.098Z",
+      "contentHash": "35c45139455ab2b4064688163264ff120ece2aa2f40825cbb667457a2a881c50",
+      "licenseNote": "Written by the team for this demo."
+     }
+    ]
+   },
+   "role": "problem-record",
+   "criteria": [],
+   "countsAsEvidence": true
+  },
+  {
+   "evidence": {
+    "id": "ev_b442adedecf5d76c",
+    "claim": "Freelancers spend significant time chasing late invoices, impacting their cash flow and overall business efficiency.",
+    "quote": "Late payments affect 85% of freelancers, and 29% of all freelance invoices arrive at least one day past the due date.",
+    "kind": "documented_observation",
+    "origin": "source",
+    "stance": "supports",
+    "provenance": [
+     {
+      "sourceId": "web:www.plutio.com:ce5366f7a0aa",
+      "sourceName": "Late Invoice Payments: The Freelancer Playbook (2026)",
+      "sourceUrl": "https://www.plutio.com/freelancer-magazine/late-invoice-payments",
+      "accessMethod": "public-fetch",
+      "retrievedAt": "2026-12-14T14:28:58.926Z",
+      "contentHash": "9dc1caa54c0b90aa43d2244e3d99ff0ee223dad7bbd52703c176d39906219c95",
+      "licenseNote": "Public web page. Terms not reviewed."
+     }
+    ]
+   },
+   "role": "research",
+   "criteria": [
+    "problem-severity",
+    "problem-frequency",
+    "measurable-impact"
+   ],
+   "countsAsEvidence": true
+  },
+  {
+   "evidence": {
+    "id": "ev_fb96b345834eac29",
+    "claim": "The financial impact of late payments is substantial, affecting both personal and business finances of freelancers.",
+    "quote": "The average US small business is owed $17,500 at any given time, according to QuickBooks' 2025 data.",
+    "kind": "documented_observation",
+    "origin": "source",
+    "stance": "supports",
+    "provenance": [
+     {
+      "sourceId": "web:www.plutio.com:ce5366f7a0aa",
+      "sourceName": "Late Invoice Payments: The Freelancer Playbook (2026)",
+      "sourceUrl": "https://www.plutio.com/freelancer-magazine/late-invoice-payments",
+      "accessMethod": "public-fetch",
+      "retrievedAt": "2026-12-14T14:28:58.926Z",
+      "contentHash": "9dc1caa54c0b90aa43d2244e3d99ff0ee223dad7bbd52703c176d39906219c95",
+      "licenseNote": "Public web page. Terms not reviewed."
+     }
+    ]
+   },
+   "role": "research",
+   "criteria": [
+    "problem-severity",
+    "measurable-impact"
+   ],
+   "countsAsEvidence": true
+  },
+  {
+   "evidence": {
+    "id": "ev_a35d4dade5ab9516",
+    "claim": "Administrative friction and unclear contracts are primary causes of late payments, not client refusal.",
+    "quote": "Most late freelance payments aren't caused by clients refusing to pay. They happen because of structural problems in how invoices are sent, received, and processed.",
+    "kind": "documented_observation",
+    "origin": "source",
+    "stance": "supports",
+    "provenance": [
+     {
+      "sourceId": "web:www.plutio.com:ce5366f7a0aa",
+      "sourceName": "Late Invoice Payments: The Freelancer Playbook (2026)",
+      "sourceUrl": "https://www.plutio.com/freelancer-magazine/late-invoice-payments",
+      "accessMethod": "public-fetch",
+      "retrievedAt": "2026-12-14T14:28:58.926Z",
+      "contentHash": "9dc1caa54c0b90aa43d2244e3d99ff0ee223dad7bbd52703c176d39906219c95",
+      "licenseNote": "Public web page. Terms not reviewed."
+     }
+    ]
+   },
+   "role": "research",
+   "criteria": [
+    "problem-severity"
+   ],
+   "countsAsEvidence": true
+  },
+  {
+   "evidence": {
+    "id": "ev_5795605ac1f9e4e1",
+    "claim": "Automation of invoicing and reminder systems can reduce late payments by 35-60%.",
+    "quote": "Automated invoicing and reminder systems reduce late payments by 35-60%, according to research by Emagia, by removing the manual steps where follow-ups get forgotten.",
+    "kind": "documented_observation",
+    "origin": "source",
+    "stance": "supports",
+    "provenance": [
+     {
+      "sourceId": "web:www.plutio.com:ce5366f7a0aa",
+      "sourceName": "Late Invoice Payments: The Freelancer Playbook (2026)",
+      "sourceUrl": "https://www.plutio.com/freelancer-magazine/late-invoice-payments",
+      "accessMethod": "public-fetch",
+      "retrievedAt": "2026-12-14T14:28:58.926Z",
+      "contentHash": "9dc1caa54c0b90aa43d2244e3d99ff0ee223dad7bbd52703c176d39906219c95",
+      "licenseNote": "Public web page. Terms not reviewed."
+     }
+    ]
+   },
+   "role": "research",
+   "criteria": [
+    "software-solvability",
+    "measurable-impact"
+   ],
+   "countsAsEvidence": true
+  },
+  {
+   "evidence": {
+    "id": "ev_131ec64f8d9c2f3a",
+    "claim": "Freelancers spend between 10 to 15 hours a month on invoicing, follow-ups, and payment chasing.",
+    "quote": "The average freelancer or solo business owner spends somewhere between 10 and 15 hours a month on invoicing, follow-ups, and payment chasing.",
+    "kind": "documented_observation",
+    "origin": "source",
+    "stance": "supports",
+    "provenance": [
+     {
+      "sourceId": "web:saldetto.com:f97610cf8545",
+      "sourceName": "How Much Time Do Freelancers Spend Chasing Payments? The Real Numbers | Saldetto",
+      "sourceUrl": "https://saldetto.com/blog/how-much-time-freelancers-spend-chasing-payments",
+      "accessMethod": "public-fetch",
+      "retrievedAt": "2026-12-14T14:29:00.315Z",
+      "contentHash": "68ef19f6000d6636af886b5df452fcb289091d0afa8328f5df88a150c6b1fcaf",
+      "licenseNote": "Public web page. Terms not reviewed."
+     }
+    ]
+   },
+   "role": "research",
+   "criteria": [
+    "problem-frequency",
+    "measurable-impact"
+   ],
+   "countsAsEvidence": true
+  },
+  {
+   "evidence": {
+    "id": "ev_424ac384d781c7d9",
+    "claim": "Late payments disproportionately affect female freelancers and those working with international clients.",
+    "quote": "Bonsai's analysis found that female freelancers experience late payments at a rate of 31%, compared to 24% for male freelancers.",
+    "kind": "documented_observation",
+    "origin": "source",
+    "stance": "supports",
+    "provenance": [
+     {
+      "sourceId": "web:www.plutio.com:ce5366f7a0aa",
+      "sourceName": "Late Invoice Payments: The Freelancer Playbook (2026)",
+      "sourceUrl": "https://www.plutio.com/freelancer-magazine/late-invoice-payments",
+      "accessMethod": "public-fetch",
+      "retrievedAt": "2026-12-14T14:28:58.926Z",
+      "contentHash": "9dc1caa54c0b90aa43d2244e3d99ff0ee223dad7bbd52703c176d39906219c95",
+      "licenseNote": "Public web page. Terms not reviewed."
+     }
+    ]
+   },
+   "role": "research",
+   "criteria": [
+    "problem-severity"
+   ],
+   "countsAsEvidence": true
+  },
+  {
+   "evidence": {
+    "id": "ev_485c0577de6c3fad",
+    "claim": "Freelancers spend significant time chasing late invoices, impacting their cash flow and personal finances",
+    "quote": "Late payments affect 85% of freelancers, and 29% of all freelance invoices arrive at least one day past the due date.",
+    "kind": "documented_observation",
+    "origin": "source",
+    "stance": "supports",
+    "provenance": [
+     {
+      "sourceId": "web:www.plutio.com:ce5366f7a0aa",
+      "sourceName": "Late Invoice Payments: The Freelancer Playbook (2026)",
+      "sourceUrl": "https://www.plutio.com/freelancer-magazine/late-invoice-payments",
+      "accessMethod": "public-fetch",
+      "retrievedAt": "2026-12-14T14:28:58.926Z",
+      "contentHash": "9dc1caa54c0b90aa43d2244e3d99ff0ee223dad7bbd52703c176d39906219c95",
+      "licenseNote": "Public web page. Terms not reviewed."
+     }
+    ]
+   },
+   "role": "market",
+   "criteria": [
+    "problem-severity",
+    "problem-frequency",
+    "measurable-impact"
+   ],
+   "countsAsEvidence": true
+  },
+  {
+   "evidence": {
+    "id": "ev_3cad586c4391c3d0",
+    "claim": "The average US small business carries $17,500 in unpaid invoices at any given time",
+    "quote": "The average US small business is owed $17,500 at any given time, according to QuickBooks' 2025 data.",
+    "kind": "documented_observation",
+    "origin": "source",
+    "stance": "supports",
+    "provenance": [
+     {
+      "sourceId": "web:www.plutio.com:ce5366f7a0aa",
+      "sourceName": "Late Invoice Payments: The Freelancer Playbook (2026)",
+      "sourceUrl": "https://www.plutio.com/freelancer-magazine/late-invoice-payments",
+      "accessMethod": "public-fetch",
+      "retrievedAt": "2026-12-14T14:28:58.926Z",
+      "contentHash": "9dc1caa54c0b90aa43d2244e3d99ff0ee223dad7bbd52703c176d39906219c95",
+      "licenseNote": "Public web page. Terms not reviewed."
+     }
+    ]
+   },
+   "role": "market",
+   "criteria": [
+    "measurable-impact"
+   ],
+   "countsAsEvidence": true
+  },
+  {
+   "evidence": {
+    "id": "ev_dc7b33391eafbdc0",
+    "claim": "42% of freelancers have missed personal bills because of client payment delays",
+    "quote": "According to Clockify's data, 42% of freelancers have missed personal bills because of client payment delays.",
+    "kind": "documented_observation",
+    "origin": "source",
+    "stance": "supports",
+    "provenance": [
+     {
+      "sourceId": "web:www.plutio.com:ce5366f7a0aa",
+      "sourceName": "Late Invoice Payments: The Freelancer Playbook (2026)",
+      "sourceUrl": "https://www.plutio.com/freelancer-magazine/late-invoice-payments",
+      "accessMethod": "public-fetch",
+      "retrievedAt": "2026-12-14T14:28:58.926Z",
+      "contentHash": "9dc1caa54c0b90aa43d2244e3d99ff0ee223dad7bbd52703c176d39906219c95",
+      "licenseNote": "Public web page. Terms not reviewed."
+     }
+    ]
+   },
+   "role": "market",
+   "criteria": [
+    "measurable-impact"
+   ],
+   "countsAsEvidence": true
+  },
+  {
+   "evidence": {
+    "id": "ev_a6cc1b2177dfe028",
+    "claim": "Freelancers spend between 10-15 hours a month on invoicing, follow-ups, and payment chasing",
+    "quote": "The average freelancer or solo business owner spends somewhere between 10 and 15 hours a month on invoicing, follow-ups, and payment chasing.",
+    "kind": "documented_observation",
+    "origin": "source",
+    "stance": "supports",
+    "provenance": [
+     {
+      "sourceId": "web:saldetto.com:f97610cf8545",
+      "sourceName": "How Much Time Do Freelancers Spend Chasing Payments? The Real Numbers | Saldetto",
+      "sourceUrl": "https://saldetto.com/blog/how-much-time-freelancers-spend-chasing-payments",
+      "accessMethod": "public-fetch",
+      "retrievedAt": "2026-12-14T14:29:00.315Z",
+      "contentHash": "68ef19f6000d6636af886b5df452fcb289091d0afa8328f5df88a150c6b1fcaf",
+      "licenseNote": "Public web page. Terms not reviewed."
+     }
+    ]
+   },
+   "role": "market",
+   "criteria": [
+    "problem-frequency",
+    "measurable-impact"
+   ],
+   "countsAsEvidence": true
+  },
+  {
+   "evidence": {
+    "id": "ev_98ffdb96e55fb232",
+    "claim": "Automated payment reminders reduce overdue balances by 35-60% compared to manual follow-up",
+    "quote": "Research from Emagia found that automated payment reminders reduce overdue balances by 35-60% compared to manual follow-up.",
+    "kind": "documented_observation",
+    "origin": "source",
+    "stance": "supports",
+    "provenance": [
+     {
+      "sourceId": "web:www.plutio.com:ce5366f7a0aa",
+      "sourceName": "Late Invoice Payments: The Freelancer Playbook (2026)",
+      "sourceUrl": "https://www.plutio.com/freelancer-magazine/late-invoice-payments",
+      "accessMethod": "public-fetch",
+      "retrievedAt": "2026-12-14T14:28:58.926Z",
+      "contentHash": "9dc1caa54c0b90aa43d2244e3d99ff0ee223dad7bbd52703c176d39906219c95",
+      "licenseNote": "Public web page. Terms not reviewed."
+     }
+    ]
+   },
+   "role": "market",
+   "criteria": [
+    "software-solvability",
+    "measurable-impact"
+   ],
+   "countsAsEvidence": true
+  },
+  {
+   "evidence": {
+    "id": "ev_bfa9395faafd683f",
+    "claim": "Freelancers experience significant late payment issues that affect their cash flow",
+    "quote": "Late payments affect 85% of freelancers, and 29% of all freelance invoices arrive at least one day past the due date.",
+    "kind": "documented_observation",
+    "origin": "source",
+    "stance": "supports",
+    "provenance": [
+     {
+      "sourceId": "web:www.plutio.com:ce5366f7a0aa",
+      "sourceName": "Late Invoice Payments: The Freelancer Playbook (2026)",
+      "sourceUrl": "https://www.plutio.com/freelancer-magazine/late-invoice-payments",
+      "accessMethod": "public-fetch",
+      "retrievedAt": "2026-12-14T14:28:58.926Z",
+      "contentHash": "9dc1caa54c0b90aa43d2244e3d99ff0ee223dad7bbd52703c176d39906219c95",
+      "licenseNote": "Public web page. Terms not reviewed."
+     }
+    ]
+   },
+   "role": "skeptic",
+   "criteria": [
+    "problem-severity",
+    "problem-frequency"
+   ],
+   "countsAsEvidence": true
+  },
+  {
+   "evidence": {
+    "id": "ev_7192f9656e8208e1",
+    "claim": "Late payments cause financial damage to freelancers beyond just delayed income",
+    "quote": "The impact goes beyond business accounts. According to Clockify's data, 42% of freelancers have missed personal bills because of client payment delays.",
+    "kind": "documented_observation",
+    "origin": "source",
+    "stance": "supports",
+    "provenance": [
+     {
+      "sourceId": "web:www.plutio.com:ce5366f7a0aa",
+      "sourceName": "Late Invoice Payments: The Freelancer Playbook (2026)",
+      "sourceUrl": "https://www.plutio.com/freelancer-magazine/late-invoice-payments",
+      "accessMethod": "public-fetch",
+      "retrievedAt": "2026-12-14T14:28:58.926Z",
+      "contentHash": "9dc1caa54c0b90aa43d2244e3d99ff0ee223dad7bbd52703c176d39906219c95",
+      "licenseNote": "Public web page. Terms not reviewed."
+     }
+    ]
+   },
+   "role": "skeptic",
+   "criteria": [
+    "measurable-impact"
+   ],
+   "countsAsEvidence": true
+  },
+  {
+   "evidence": {
+    "id": "ev_6f626774fe664af8",
+    "claim": "Chasing late payments consumes significant time for freelancers",
+    "quote": "According to Clockify, 14% of small businesses spend five or more hours every week chasing overdue payments.",
+    "kind": "documented_observation",
+    "origin": "source",
+    "stance": "supports",
+    "provenance": [
+     {
+      "sourceId": "web:www.plutio.com:ce5366f7a0aa",
+      "sourceName": "Late Invoice Payments: The Freelancer Playbook (2026)",
+      "sourceUrl": "https://www.plutio.com/freelancer-magazine/late-invoice-payments",
+      "accessMethod": "public-fetch",
+      "retrievedAt": "2026-12-14T14:28:58.926Z",
+      "contentHash": "9dc1caa54c0b90aa43d2244e3d99ff0ee223dad7bbd52703c176d39906219c95",
+      "licenseNote": "Public web page. Terms not reviewed."
+     }
+    ]
+   },
+   "role": "skeptic",
+   "criteria": [
+    "measurable-impact"
+   ],
+   "countsAsEvidence": true
+  },
+  {
+   "evidence": {
+    "id": "ev_4084ff40b1a33820",
+    "claim": "Automated invoicing and reminder systems can reduce late payments by 35-60%",
+    "quote": "Automated invoicing and reminder systems reduce late payments by 35-60%, according to research by Emagia, by removing the manual steps where follow-ups get forgotten.",
+    "kind": "documented_observation",
+    "origin": "source",
+    "stance": "supports",
+    "provenance": [
+     {
+      "sourceId": "web:www.plutio.com:ce5366f7a0aa",
+      "sourceName": "Late Invoice Payments: The Freelancer Playbook (2026)",
+      "sourceUrl": "https://www.plutio.com/freelancer-magazine/late-invoice-payments",
+      "accessMethod": "public-fetch",
+      "retrievedAt": "2026-12-14T14:28:58.926Z",
+      "contentHash": "9dc1caa54c0b90aa43d2244e3d99ff0ee223dad7bbd52703c176d39906219c95",
+      "licenseNote": "Public web page. Terms not reviewed."
+     }
+    ]
+   },
+   "role": "skeptic",
+   "criteria": [
+    "software-solvability"
+   ],
+   "countsAsEvidence": true
+  },
+  {
+   "evidence": {
+    "id": "ev_b1a1c76b41e7979f",
+    "claim": "Late payments create a chain reaction affecting personal finances and business operations",
+    "quote": "Late payments don't just delay income. They create a chain reaction that affects personal finances, business operations, and long-term financial stability.",
+    "kind": "documented_observation",
+    "origin": "source",
+    "stance": "supports",
+    "provenance": [
+     {
+      "sourceId": "web:www.plutio.com:ce5366f7a0aa",
+      "sourceName": "Late Invoice Payments: The Freelancer Playbook (2026)",
+      "sourceUrl": "https://www.plutio.com/freelancer-magazine/late-invoice-payments",
+      "accessMethod": "public-fetch",
+      "retrievedAt": "2026-12-14T14:28:58.926Z",
+      "contentHash": "9dc1caa54c0b90aa43d2244e3d99ff0ee223dad7bbd52703c176d39906219c95",
+      "licenseNote": "Public web page. Terms not reviewed."
+     }
+    ]
+   },
+   "role": "skeptic",
+   "criteria": [
+    "measurable-impact"
+   ],
+   "countsAsEvidence": true
+  }
+ ],
+ "droppedFindings": [
+  {
+   "role": "research",
+   "claim": "New legislation in the US provides freelancers with legal protections against late-paying clients.",
+   "reason": "Quote does not appear in the source text."
+  },
+  {
+   "role": "technical",
+   "claim": "Freelancers spend significant time chasing late invoices, impacting their cash flow and personal finances.",
+   "reason": "Cited source '184b63dc50b0165f' was not provided."
+  },
+  {
+   "role": "technical",
+   "claim": "Late payments affect a large percentage of freelancers and can lead to financial strain.",
+   "reason": "Cited source '184b63dc50b0165f' was not provided."
+  },
+  {
+   "role": "technical",
+   "claim": "The average US small business carries $17,500 in unpaid invoices at any given time, impacting freelancers' cash flow.",
+   "reason": "Cited source '184b63dc50b0165f' was not provided."
+  },
+  {
+   "role": "technical",
+   "claim": "Automated invoicing and reminder systems can reduce late payments by 35-60% by removing manual follow-up steps.",
+   "reason": "Cited source '184b63dc50b0165f' was not provided."
+  },
+  {
+   "role": "technical",
+   "claim": "Freelancers spend between 10 to 15 hours a month on invoicing, follow-ups, and payment chasing.",
+   "reason": "Cited source '184b63dc50b0165f' was not provided."
+  },
+  {
+   "role": "technical",
+   "claim": "Late fee terms on invoices can reduce average payment time from over a month to about 12 days.",
+   "reason": "Cited source '184b63dc50b0165f' was not provided."
+  },
+  {
+   "role": "technical",
+   "claim": "Late fee invoicing is legally enforceable when terms are disclosed on the invoice or in a signed contract before work begins.",
+   "reason": "Cited source '184b63dc50b0165f' was not provided."
+  },
+  {
+   "role": "skeptic",
+   "claim": "Existing solutions like Plutio offer comprehensive tools to address late payment issues",
+   "reason": "Quote does not appear in the source text."
+  },
+  {
+   "role": "skeptic",
+   "claim": "The problem of late payments is widespread among freelancers",
+   "reason": "Quote does not appear in the source text."
+  },
+  {
+   "role": "skeptic",
+   "claim": "Freelancers spend significant time chasing payments, representing lost revenue",
+   "reason": "Quote does not appear in the source text."
+  }
+ ],
+ "gaps": [
+  {
+   "role": "research",
+   "gaps": [
+    "The sources do not provide data on the global applicability of the problem across different countries outside the US and UK.",
+    "There is no specific mention of the unmet market need for a particular solution beyond general automation tools.",
+    "The sources do not quantify the exact percentage of freelancers affected globally, focusing mainly on US and UK data."
+   ]
+  },
+  {
+   "role": "market",
+   "gaps": [
+    "The sources do not provide data on the global applicability of these findings beyond the US and UK contexts",
+    "There is no specific mention of how existing alternatives compare in handling late payments for freelancers",
+    "The sources do not quantify the exact impact on business operations beyond general statements about cash flow issues"
+   ]
+  },
+  {
+   "role": "technical",
+   "gaps": [
+    "The sources do not provide data on the geographic distribution of late payments among freelancers, which is relevant for global applicability.",
+    "There is no mention of the specific technical requirements or integration capabilities needed for implementing automated invoicing solutions.",
+    "The sources do not discuss the potential challenges or limitations of applying late fee terms in different jurisdictions, impacting external independence.",
+    "No data is provided on the adoption rates of automated invoicing tools among freelancers, which is relevant for unmet market need."
+   ]
+  },
+  {
+   "role": "skeptic",
+   "gaps": [
+    "The sources do not provide data on the geographic distribution of late payment issues across different countries or regions",
+    "There is no comparison of the effectiveness of different software solutions for addressing late payments",
+    "The sources do not address potential challenges or limitations of implementing automated payment reminder systems",
+    "No data is provided on the long-term sustainability of solutions like late fee clauses or automated reminders"
+   ]
+  }
+ ],
+ "injectionAttempts": [],
+ "assessments": [
+  {
+   "status": "scored",
+   "criterionId": "problem-severity",
+   "score": 9,
+   "evidenceIds": [
+    "ev_391744d15ce962d5",
+    "ev_b442adedecf5d76c",
+    "ev_fb96b345834eac29",
+    "ev_dc7b33391eafbdc0",
+    "ev_7192f9656e8208e1",
+    "ev_b1a1c76b41e7979f"
+   ],
+   "rationale": "The evidence shows that late invoice payments severely impact freelancers' cash flow, with 85% affected, and 42% missing personal bills due to delays. The average freelancer spends 10-15 hours monthly on invoicing and follow-ups, and the average US small business is owed $17,500 at any time. These factors indicate a high severity problem."
+  },
+  {
+   "status": "scored",
+   "criterionId": "software-solvability",
+   "score": 8,
+   "evidenceIds": [
+    "ev_5795605ac1f9e4e1",
+    "ev_98ffdb96e55fb232",
+    "ev_4084ff40b1a33820"
+   ],
+   "rationale": "The evidence indicates that automated invoicing and reminder systems can reduce late payments by 35-60%, suggesting the problem is highly solvable with software solutions. This demonstrates a clear and significant potential for software intervention."
+  },
+  {
+   "status": "scored",
+   "criterionId": "unmet-market-need",
+   "score": 7,
+   "evidenceIds": [
+    "ev_b442adedecf5d76c",
+    "ev_131ec64f8d9c2f3a",
+    "ev_a6cc1b2177dfe028",
+    "ev_bfa9395faafd683f"
+   ],
+   "rationale": "The evidence shows that a large percentage of freelancers (85%) experience late payments, and they spend significant time (10-15 hours/month) chasing invoices. This indicates a clear market need that is not fully met by current solutions."
+  },
+  {
+   "status": "scored",
+   "criterionId": "problem-frequency",
+   "score": 8,
+   "evidenceIds": [
+    "ev_b442adedecf5d76c",
+    "ev_485c0577de6c3fad",
+    "ev_bfa9395faafd683f"
+   ],
+   "rationale": "The problem affects 85% of freelancers, with 29% of invoices arriving late. This high prevalence and regular occurrence demonstrate that the problem is frequent among the target audience."
+  },
+  {
+   "status": "scored",
+   "criterionId": "measurable-impact",
+   "score": 9,
+   "evidenceIds": [
+    "ev_fb96b345834eac29",
+    "ev_3cad586c4391c3d0",
+    "ev_dc7b33391eafbdc0",
+    "ev_7192f9656e8208e1",
+    "ev_b1a1c76b41e7979f"
+   ],
+   "rationale": "The evidence provides clear measurable impacts: $17,500 average unpaid balance per small business, 42% of freelancers missing personal bills, and significant time spent (10-15 hours/month) on invoice follow-ups. These quantifiable impacts demonstrate the severity and widespread nature of the problem."
+  },
+  {
+   "status": "unknown",
+   "criterionId": "external-independence",
+   "reason": "The evidence does not provide information about the extent to which the problem is influenced by factors outside the control of freelancers or potential software solutions.",
+   "neededEvidence": "Data on factors such as client payment behaviors, industry standards, economic conditions, and existing payment systems that might influence late payments and the effectiveness of software solutions.",
+   "evidenceIds": []
+  },
+  {
+   "status": "unknown",
+   "criterionId": "global-applicability",
+   "reason": "The evidence primarily focuses on US-based data and does not provide information about the prevalence or impact of late payments in other regions or countries.",
+   "neededEvidence": "Data on the prevalence and impact of late payments among freelancers in different countries or regions outside the US to assess global applicability.",
+   "evidenceIds": []
+  }
+ ],
+ "result": {
+  "rubricId": "zecode-problem-discovery",
+  "rubricVersion": 1,
+  "rubricHash": "d90e37cd0de11ee0b6b0655c6cbb08284b140a3ff115c47b56524a7a2c12736d",
+  "verdict": "Requires further investigation",
+  "lowerBound": 69,
+  "upperBound": 84,
+  "totalWeight": 100,
+  "thresholds": {
+   "qualify": 70,
+   "reject": 40,
+   "minCoverage": 0.7
+  },
+  "coverage": 0.85,
+  "unknownWeight": 15,
+  "criteria": [
+   {
+    "criterionId": "problem-severity",
+    "name": "Problem severity",
+    "weight": 20,
+    "status": "scored",
+    "score": 9,
+    "points": 18,
+    "evidenceIds": [
+     "ev_391744d15ce962d5",
+     "ev_b442adedecf5d76c",
+     "ev_fb96b345834eac29",
+     "ev_dc7b33391eafbdc0",
+     "ev_7192f9656e8208e1",
+     "ev_b1a1c76b41e7979f"
+    ],
+    "rationale": "The evidence shows that late invoice payments severely impact freelancers' cash flow, with 85% affected, and 42% missing personal bills due to delays. The average freelancer spends 10-15 hours monthly on invoicing and follow-ups, and the average US small business is owed $17,500 at any time. These factors indicate a high severity problem.",
+    "downgraded": false
+   },
+   {
+    "criterionId": "software-solvability",
+    "name": "Software solvability",
+    "weight": 25,
+    "status": "scored",
+    "score": 8,
+    "points": 20,
+    "evidenceIds": [
+     "ev_5795605ac1f9e4e1",
+     "ev_98ffdb96e55fb232",
+     "ev_4084ff40b1a33820"
+    ],
+    "rationale": "The evidence indicates that automated invoicing and reminder systems can reduce late payments by 35-60%, suggesting the problem is highly solvable with software solutions. This demonstrates a clear and significant potential for software intervention.",
+    "downgraded": false
+   },
+   {
+    "criterionId": "unmet-market-need",
+    "name": "Unmet market need",
+    "weight": 20,
+    "status": "scored",
+    "score": 7,
+    "points": 14,
+    "evidenceIds": [
+     "ev_b442adedecf5d76c",
+     "ev_131ec64f8d9c2f3a",
+     "ev_a6cc1b2177dfe028",
+     "ev_bfa9395faafd683f"
+    ],
+    "rationale": "The evidence shows that a large percentage of freelancers (85%) experience late payments, and they spend significant time (10-15 hours/month) chasing invoices. This indicates a clear market need that is not fully met by current solutions.",
+    "downgraded": false
+   },
+   {
+    "criterionId": "problem-frequency",
+    "name": "Problem frequency",
+    "weight": 10,
+    "status": "scored",
+    "score": 8,
+    "points": 8,
+    "evidenceIds": [
+     "ev_b442adedecf5d76c",
+     "ev_485c0577de6c3fad",
+     "ev_bfa9395faafd683f"
+    ],
+    "rationale": "The problem affects 85% of freelancers, with 29% of invoices arriving late. This high prevalence and regular occurrence demonstrate that the problem is frequent among the target audience.",
+    "downgraded": false
+   },
+   {
+    "criterionId": "measurable-impact",
+    "name": "Measurable impact",
+    "weight": 10,
+    "status": "scored",
+    "score": 9,
+    "points": 9,
+    "evidenceIds": [
+     "ev_fb96b345834eac29",
+     "ev_3cad586c4391c3d0",
+     "ev_dc7b33391eafbdc0",
+     "ev_7192f9656e8208e1",
+     "ev_b1a1c76b41e7979f"
+    ],
+    "rationale": "The evidence provides clear measurable impacts: $17,500 average unpaid balance per small business, 42% of freelancers missing personal bills, and significant time spent (10-15 hours/month) on invoice follow-ups. These quantifiable impacts demonstrate the severity and widespread nature of the problem.",
+    "downgraded": false
+   },
+   {
+    "criterionId": "external-independence",
+    "name": "External independence",
+    "weight": 10,
+    "status": "unknown",
+    "evidenceIds": [],
+    "unknownReason": "The evidence does not provide information about the extent to which the problem is influenced by factors outside the control of freelancers or potential software solutions.",
+    "neededEvidence": "Data on factors such as client payment behaviors, industry standards, economic conditions, and existing payment systems that might influence late payments and the effectiveness of software solutions.",
+    "downgraded": false
+   },
+   {
+    "criterionId": "global-applicability",
+    "name": "Global applicability",
+    "weight": 5,
+    "status": "unknown",
+    "evidenceIds": [],
+    "unknownReason": "The evidence primarily focuses on US-based data and does not provide information about the prevalence or impact of late payments in other regions or countries.",
+    "neededEvidence": "Data on the prevalence and impact of late payments among freelancers in different countries or regions outside the US to assess global applicability.",
+    "downgraded": false
+   }
+  ],
+  "triggeredRules": [],
+  "reasoning": [
+   "Evidence-backed points (69) are below the qualify threshold (70), and the unknown criteria could still change the outcome (upper bound 84)."
+  ],
+  "reconsider": [
+   {
+    "type": "resolve_unknown",
+    "criterionId": "external-independence",
+    "detail": "Data on factors such as client payment behaviors, industry standards, economic conditions, and existing payment systems that might influence late payments and the effectiveness of software solutions."
+   },
+   {
+    "type": "resolve_unknown",
+    "criterionId": "global-applicability",
+    "detail": "Data on the prevalence and impact of late payments among freelancers in different countries or regions outside the US to assess global applicability."
+   }
+  ],
+  "warnings": []
+ },
+ "modelsUsed": [
+  "bedrock:us.amazon.nova-2-lite-v1:0"
+ ],
+ "warnings": [
+  "Could not read a LinkedIn post: robots.txt disallows fetching that post",
+  "11 finding(s) were dropped because their quote could not be verified in the cited source."
+ ],
+ "researchScope": {
+  "importedSources": 1,
+  "suppliedPages": 0,
+  "webSearch": "used"
+ },
+ "id": "dos_sample"
+}
