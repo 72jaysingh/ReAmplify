@@ -65,6 +65,8 @@ Kiro loaded the skill into the build session right after installation (resource 
 | 2026-12-14 | `aws amplifygen3 var set COLLECT_TOKEN --secret -e preview -e production`, then `deploy` to `preview` | Second migration (`corpus_items`) applied. A collection pass over the three sources added 240 items on preview |
 | 2026-12-14 | `aws amplifygen3 migration list --env preview` | Both migrations listed as applied |
 
+| 2026-12-14 | `integration connect bedrock --arn <inference profile> --prefix ...` three times (Nova 2 Lite, Nova Pro, Nova Lite), `integ disconnect --name reamplify_ai`, `deploy` to both environments, `integration delete --name reamplify_ai` | The app can now call only those three Nova profiles. Proof: with a test variable pointing the app at Nova Micro, a hosted investigation failed with "no session policy allows the bedrock:InvokeModel action". The variable was removed. Investigations on preview and production then worked on Nova 2 Lite. Nova Pro and Nova Lite are permitted but were not exercised |
+
 Add a row for every later `create`, `deploy`, `local`, `db` or `var` command, with the date and the result.
 
 ## Notes
