@@ -3,7 +3,7 @@ import { Lazy } from "./LazyBoundary";
 import type { Dossier } from "@reamplify/agents";
 import { api } from "./api";
 import { href } from "./router";
-import { LogoMark } from "./Logo";
+import { BrandMark } from "./Logo";
 import { BoundsBar, Chip, Notice, StatusChip, fmtDate, shortHash, useAsync } from "./ui";
 
 /** The two visual effects are separate downloads, fetched after the page is up. Until then, and if a download fails, the plain version shows. */
@@ -498,7 +498,7 @@ export function LandingPage() {
           </div>
         </div>
       </section>
-      <p className="landing-end"><LogoMark size={36} /> <span>Built by ZeCode Labs for the AWS Amplify Your Ideas hackathon.</span></p>
+      <p className="landing-end"><BrandMark size={40} /> <span>Built by ZeCode Labs for the AWS Amplify Your Ideas hackathon.</span></p>
     </div>
   );
 }

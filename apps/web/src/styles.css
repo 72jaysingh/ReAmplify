@@ -56,9 +56,7 @@ code, .mono { font-family: var(--mono); font-size: 13px; }
 .masthead.solid { background: rgba(0, 0, 0, 0.8); border-bottom-color: var(--rule); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
 @media (min-width: 720px) { .masthead { position: sticky; top: 0; } }
 .masthead-inner { max-width: 1280px; margin: 0 auto; padding: 0 var(--lg); min-height: var(--header-h); display: flex; flex-wrap: wrap; gap: var(--xs) var(--md); align-items: center; justify-content: space-between; }
-.brand { display: inline-flex; align-items: center; gap: 10px; font-family: var(--brand); font-weight: 500; font-size: 24px; letter-spacing: -0.01em; color: var(--white); text-decoration: none; min-height: 44px; }
-.brand:hover { color: var(--white); }
-.brand small { font: 400 12px var(--sans); color: #ddd7f0; margin-left: 2px; }
+.brand { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; }
 .tabs { display: flex; flex-wrap: wrap; gap: 2px; }
 .tab { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; color: var(--muted); text-decoration: none; font: 500 14px var(--sans); border-radius: var(--r-sm); transition: color .15s, background-color .15s; }
 .tab:hover { color: var(--white); background: rgba(255, 255, 255, 0.06); }
@@ -88,7 +86,6 @@ code, .mono { font-family: var(--mono); font-size: 13px; }
   .tabs { order: 3; flex: 1 0 100%; flex-wrap: nowrap; overflow-x: auto; margin: 0 calc(-1 * var(--md)); padding: 0 var(--sm); scrollbar-width: none; background: #000; }
   .tabs::-webkit-scrollbar { display: none; }
   .tab { padding: 0 10px; white-space: nowrap; flex: none; }
-  .brand small { display: none; }
   .page { padding-left: var(--md); padding-right: var(--md); }
 }
 
@@ -255,12 +252,12 @@ ol.steps li { margin: var(--md) 0; }
 .site-footer > * { max-width: 1280px; margin-left: auto; margin-right: auto; padding: 0 var(--lg); box-sizing: border-box; }
 .footer-grid { display: grid; gap: var(--xl); margin-bottom: var(--xl); }
 .footer-about p { max-width: 36ch; font-size: 14px; margin: var(--sm) 0 0; }
-.footer-about .brand { font-size: 22px; }
+
 .footer-group h2 { font: 500 14px var(--sans); color: var(--white); margin: 0 0 var(--sm); letter-spacing: 0; }
 .footer-group ul { list-style: none; margin: 0; padding: 0; }
 .site-footer a { display: inline-block; min-height: 40px; line-height: 40px; color: var(--muted); text-decoration: none; font-size: 14px; }
 .site-footer a:hover { color: var(--white); text-decoration: underline; }
-.site-footer .brand { color: var(--white); line-height: 1.2; font-size: 22px; }
+
 .footer-fine { border-top: 1px solid var(--rule); padding-top: var(--lg); font-size: 13px; }
 .footer-fine p { margin: 0; max-width: 90ch; }
 @media (min-width: 760px) { .footer-grid { grid-template-columns: 1.4fr 1fr 1fr 1fr; } }
@@ -495,7 +492,6 @@ ol.steps li { margin: var(--md) 0; }
   .tabs-shape::before { left: -26px; transform: skewX(28deg); border-bottom-left-radius: 14px; }
   .tabs-shape::after { right: -26px; transform: skewX(-28deg); border-bottom-right-radius: 14px; }
 }
-@media (max-width: 1099px) { .brand small { display: none; } }
 
 /* Between phone and desktop widths the links stay in one row, on a black pill, so they stay readable over the glow. */
 @media (min-width: 720px) and (max-width: 899px) { .tabs { background: #000; border-radius: 14px; padding: 0 14px; } }
@@ -624,3 +620,7 @@ mark { background: rgba(167, 139, 250, 0.3); color: var(--white); border-radius:
 .lib-none ul { margin: 0; padding-left: var(--lg); color: #c8cacb; }
 .lib-none li { margin-bottom: var(--sm); }
 @media (max-width: 520px) { .lib-retrieved { margin-left: 0; } }
+
+/* The logo files are images in apps/web/public/brand. */
+.brand-logo { display: block; width: auto; max-width: none; }
+.brand-mark { display: block; flex: none; }

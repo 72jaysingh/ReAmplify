@@ -18,7 +18,7 @@ import { LandingPage } from "./Landing";
 import { LibraryPage } from "./pages/Library";
 import { SamplePage } from "./pages/Sample";
 import { GuidePage } from "./pages/Guide";
-import { LogoMark } from "./Logo";
+import { BrandLockup } from "./Logo";
 
 interface Health { modelConfigured: boolean; model: string | null; authentication: string; webSearch: string }
 
@@ -89,7 +89,7 @@ export function App() {
       <a className="skip-link" href="#main">Skip to content</a>
       <header className={area || scrolled ? "masthead solid" : "masthead"}>
         <div className="masthead-inner">
-          <a className="brand" href={href()}><LogoMark size={30} />ReAmplify</a>
+          <a className="brand" href={href()}><BrandLockup height={30} /></a>
           <nav className="tabs" aria-label="Mode" ref={navRef}>
             <span className="tabs-shape" aria-hidden="true" />
             {pill && <span className={pill.glide ? "tab-pill glide" : "tab-pill"} aria-hidden="true" style={{ transform: `translateX(${pill.x}px)`, width: pill.w }} />}

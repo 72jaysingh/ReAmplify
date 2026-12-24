@@ -106,7 +106,7 @@ A cube video the owner saved from the reference site was used in the first hero.
 
 ## Rules that come from the product, not from taste
 
-1. **Unknown looks different from zero.** An unscored criterion is drawn with diagonal amber hatching. A score of 0 is a solid empty bar. The two must never look alike. The hatch is the identity motif: it appears in the logo, the score bar, the "unknown" cell and under the word "unknown" in the landing headline.
+1. **Unknown looks different from zero.** An unscored criterion is drawn with diagonal amber hatching. A score of 0 is a solid empty bar. The two must never look alike. The hatch is the identity motif: it appears in the score bar, the "unknown" cell and under the word "unknown" in the landing headline.
 2. **No single-number score.** Results show an interval (lowest possible to highest possible) with the qualify and reject thresholds marked on it.
 3. **Hypotheses look different from evidence.** The hypothesis chip has a dashed border and a grey tone.
 
@@ -159,7 +159,7 @@ Bars fill once when their values change (0.5 s). Links and buttons change colour
 
 ## Components
 
-The logo mark is the bounds bar reduced to two parts: a solid part for what evidence backs and a hatched part for what is unknown. Panels have a 1 px border and a 24 px radius. Buttons use a 16 px radius, not a pill. The ruling is the one panel that takes its colour from the verdict. Evidence ledger entries are collapsed to one line (kind, stance, claim) and open to show the quote and provenance. A compact ruling sticks below the header once the full ruling has scrolled away. The footer has an about column and three link groups (use it, legal, your data), each pointing to a page that exists.
+The logo is the owner's own artwork (see Logo below). Panels have a 1 px border and a 24 px radius. Buttons use a 16 px radius, not a pill. The ruling is the one panel that takes its colour from the verdict. Evidence ledger entries are collapsed to one line (kind, stance, claim) and open to show the quote and provenance. A compact ruling sticks below the header once the full ruling has scrolled away. The footer has an about column and three link groups (use it, legal, your data), each pointing to a page that exists.
 
 ## Section titles
 
@@ -191,3 +191,13 @@ Two libraries from libraries.dev (details and the checks that were made are in `
 - **Distortion wave** on the recorded-ruling panel. The panel starts on the problem statement the sample was recorded for, and a button sends a violet wave up through it that leaves the recorded ruling behind. A second button returns to the problem. The view that is not showing is inert and hidden from assistive technology.
 
 Both are separate downloads that load after the page is up. Until they arrive, and if a download fails, the plain button and the plain ruling show. Without WebGL 2 the plain version shows too, and under reduced motion the wave crossfades and the ring stops moving. They are deliberately not used on the Innovator form or the result page: the wave pictures the page while it runs, which is wrong for a form someone is typing into.
+
+## Logo (2026-12-24)
+
+The logo is the owner's own artwork, supplied as SVG. It was not drawn or altered by the agent beyond the changes below.
+
+- **Originals.** `assets/brand/reamplify-logo-with-name.svg` (stacked, name below the mark) and `assets/brand/reamplify-logo-mark.svg` (mark only), copied unmodified. Checked before use: no scripts, no external references.
+- **Name colour.** The name in the original is `#3b1a6b`, which cannot be read on the black page. Site and dark-README copies change only the name fill to `#f3eeff`. The mark paths are untouched.
+- **Header and footer use a horizontal lockup** (`apps/web/public/brand/logo-lockup-dark.svg`): the owner's circle paths and the owner's nine name glyph paths, placed side by side. Reason: the stacked version at header height would make the name about 4 px tall and unreadable. The stacked versions are used in the README.
+- **Where each file is used.** Lockup: header (30 px high) and footer (34 px). Mark alone: closing line on the landing page (40 px), favicon (`favicon.svg`, 32 px PNG) and `apple-touch-icon.png`. Files are loaded as images, so the same logo can appear twice on a page without clashing SVG ids.
+- **Accessible name.** The header link's name comes from the lockup image's alt text, "ReAmplify". The mark is decorative where it sits next to text and has `aria-hidden`.

@@ -1,6 +1,6 @@
 import { href } from "./router";
 import { LEGAL } from "./legal/config";
-import { LogoMark } from "./Logo";
+import { BrandLockup } from "./Logo";
 
 /** Every link goes to a page that exists. Groups follow what the visitor wants to do, not a template. */
 export function Footer() {
@@ -8,7 +8,7 @@ export function Footer() {
     <footer className="site-footer">
       <div className="footer-grid">
         <div className="footer-about">
-          <a className="brand" href={href()}><LogoMark size={30} />ReAmplify</a>
+          <a className="brand" href={href()}><BrandLockup height={34} /></a>
           <p>An AI judge that says unknown when it does not know. It recommends, and a named person decides.</p>
         </div>
         <nav className="footer-group" aria-labelledby="f-use">
