@@ -228,3 +228,15 @@ Analysis of the first version, and what changed. Reading this as: the page a per
 - **Unknown criteria said "Needs:" in grey.** They now carry an "Evidence needed" line in the unknown colour.
 - **Section index.** It marks the section being read.
 - Behaviour, texts used by the e2e script and the sticky compact ruling are unchanged. The same view is used by the Sample page and inside an evaluation.
+
+## Small-screen audit (2026-12-24)
+
+Every route (landing, problems, a problem, dossier, competitions, a competition, a round, an evaluation, library, guide, sample, the four legal pages, cookie settings, data, an unknown address) was loaded in Edge at 320x640, 390x844, 844x390, 568x320 and 768x1024 with touch emulation under 768 px. The page was measured for sideways scroll, any element past the right edge, controls under 44 px, form fields under 16 px (iOS zooms them), text under 12 px, and the open cookie card. Pages with data were run on mocked API responses that include a 135-character unbroken word, a long competition name and a long file path.
+
+- **Found fine:** no page scrolls sideways at any width, nothing sits past the right edge, no form field is under 16 px, no text is under 12 px, no console errors.
+- **Fixed, controls under 44 px:** small buttons (40 px), footer links (40 px), the contents links on legal pages (32 px), the file picker (40 px), the "Open the whole ledger" link (25 px), the evidence citation numbers (28 px) and the two checkbox columns of the new-round criteria table (20 px). Applied for widths under 900 px and for coarse pointers.
+- **Fixed, layout:** the two "What are these?" cards squeezed their text into a narrow column on a phone, so the chip now drops under the text. The criteria table used a whole card per row, so a row is now two lines (use and name, then weight and independent evidence).
+- **Fixed, cookie card:** it covered 80% of a 320x640 screen with "Accept all" cut off. Under 520 px the three buttons share one row and the text is a little smaller. It now covers 55% at 320x640 and 36% at 390x844. In a 568x320 landscape phone it is still 80% of the height. It scrolls and can be dismissed with "Not now".
+- **Fixed, unknown address:** `#/nope/nothing` showed the Competitions page under no tab. It now shows "That page does not exist" with links to the real pages, and the tab title says so.
+- **Left as is:** links inside running text (the source links in the evidence ledger) stay inline, because enlarging them would break the sentence. The tab row on a phone scrolls sideways and the last tab is partly cut at 320 px, which shows there is more. The recorded-ruling card on the landing page has empty space until the wave is shown, by design.
+- **Not tested:** real devices, iOS Safari, Android Chrome (only Edge with touch emulation), and the pages that need a working model (`npm run e2e:browser`).

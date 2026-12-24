@@ -221,10 +221,10 @@ export function CompetitionPage({ id }: { id: string }) {
               <tbody>
                 {criteria.map((c, i) => (
                   <tr key={c.name}>
-                    <td data-label="Use"><input type="checkbox" aria-label={`Use ${c.name}`} checked={c.on} onChange={(e) => setCriteria((l) => l.map((x, j) => (j === i ? { ...x, on: e.target.checked } : x)))} /></td>
+                    <td data-label="Use"><label className="tapbox"><input type="checkbox" aria-label={`Use ${c.name}`} checked={c.on} onChange={(e) => setCriteria((l) => l.map((x, j) => (j === i ? { ...x, on: e.target.checked } : x)))} /></label></td>
                     <td data-label="Criterion">{c.name}</td>
                     <td data-label="Weight"><input type="number" min={0.5} step={0.5} aria-label={`Weight of ${c.name}`} value={c.weight} onChange={(e) => setCriteria((l) => l.map((x, j) => (j === i ? { ...x, weight: Number(e.target.value) } : x)))} style={{ maxWidth: 100 }} /></td>
-                    <td data-label="Independent evidence"><input type="checkbox" aria-label={`${c.name} needs independent evidence`} checked={c.independent} onChange={(e) => setCriteria((l) => l.map((x, j) => (j === i ? { ...x, independent: e.target.checked } : x)))} /></td>
+                    <td data-label="Independent evidence"><label className="tapbox"><input type="checkbox" aria-label={`${c.name} needs independent evidence`} checked={c.independent} onChange={(e) => setCriteria((l) => l.map((x, j) => (j === i ? { ...x, independent: e.target.checked } : x)))} /></label></td>
                   </tr>
                 ))}
               </tbody>

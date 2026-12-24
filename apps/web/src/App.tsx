@@ -18,6 +18,7 @@ import { LandingPage } from "./Landing";
 import { LibraryPage } from "./pages/Library";
 import { SamplePage } from "./pages/Sample";
 import { GuidePage } from "./pages/Guide";
+import { NotFoundPage } from "./pages/NotFound";
 import { BrandLockup } from "./Logo";
 
 interface Health { modelConfigured: boolean; model: string | null; authentication: string; webSearch: string }
@@ -46,6 +47,7 @@ export function App() {
   const area = route[0];
   const mode = area === "evaluator" ? "evaluator" : area === "innovator" ? "innovator" : null;
   const section = route[1] ?? "";
+  const knownArea = !area || mode !== null || ["legal", "settings", "library", "sample", "guide"].includes(area);
   const { nav: navRef, pill } = useTabPill(`${mode ?? ""}|${area ?? ""}`);
   // On the landing page the header is see-through over the hero and gets its background once the page has moved.
   const [scrolled, setScrolled] = useState(false);
@@ -57,8 +59,8 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    document.title = `${mode === "evaluator" ? "Evaluator" : mode === "innovator" ? "Innovator" : area === "legal" ? "Legal" : area === "settings" ? "Settings" : area === "library" ? "Shared library" : area === "sample" ? "Sample result" : area === "guide" ? "How to test" : "Judge problems and submissions"} · ReAmplify`;
-  }, [mode, area]);
+    document.title = `${!knownArea ? "Page not found" : mode === "evaluator" ? "Evaluator" : mode === "innovator" ? "Innovator" : area === "legal" ? "Legal" : area === "settings" ? "Settings" : area === "library" ? "Shared library" : area === "sample" ? "Sample result" : area === "guide" ? "How to test" : "Judge problems and submissions"} · ReAmplify`;
+  }, [mode, area, knownArea]);
 
   let page;
   if (!area) {
@@ -78,10 +80,11 @@ export function App() {
     else if (section === "problems") page = <ProblemsPage />;
     else if (section === "dossier" && route[2]) page = <DossierPage id={route[2]} />;
     else page = <ProblemsPage />;
-  } else if (section === "competitions" && route[2]) page = <CompetitionPage id={route[2]} />;
-  else if (section === "rounds" && route[2]) page = <RoundPage id={route[2]} />;
-  else if (section === "evaluations" && route[2]) page = <EvaluationPage id={route[2]} />;
-  else page = <CompetitionsPage />;
+  } else if (mode === "evaluator" && section === "competitions" && route[2]) page = <CompetitionPage id={route[2]} />;
+  else if (mode === "evaluator" && section === "rounds" && route[2]) page = <RoundPage id={route[2]} />;
+  else if (mode === "evaluator" && section === "evaluations" && route[2]) page = <EvaluationPage id={route[2]} />;
+  else if (mode === "evaluator") page = <CompetitionsPage />;
+  else page = <NotFoundPage />;
 
   return (
     <>

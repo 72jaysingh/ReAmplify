@@ -817,3 +817,46 @@ mark { background: rgba(167, 139, 250, 0.3); color: var(--white); border-radius:
 .cite:hover { border-color: var(--accent); background: var(--accent-tint); }
 .ev-num { flex: none; min-width: 34px; color: var(--muted); }
 .ruling-head .label { margin-bottom: var(--xs); }
+
+
+/* ---------------- Small screens and touch (audit 2026-12-24) ----------------
+   Found by measuring every page at 320 to 1024 px: no page scrolls sideways, but several controls were under 44 px, the kind cards squeezed their text into a narrow column,
+   the cookie card filled 80% of a 320 px screen, the criteria table used a whole card per checkbox row, and an unknown address showed the Competitions page. */
+.tapbox { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; margin: 0; cursor: pointer; }
+.tapbox input { margin: 0; }
+.nf-links { margin-top: var(--lg); }
+.decision > h3 { margin-top: var(--lg); }
+.decision form .btn { margin-top: var(--sm); }
+
+@media (max-width: 899px), (pointer: coarse) {
+  .btn.small { min-height: 44px; }
+  .site-footer a { min-height: 44px; line-height: 44px; }
+  .toc a { min-height: 44px; display: inline-flex; align-items: center; }
+  .ledger-legend a { display: inline-flex; align-items: center; min-height: 44px; }
+  .cite { min-height: 44px; min-width: 44px; }
+  input[type="file"] { min-height: 44px; }
+  input[type="file"]::file-selector-button { min-height: 44px; }
+}
+@media (max-width: 600px) {
+  .pick { flex-wrap: wrap; }
+  .pick-body { flex: 1 1 calc(100% - 34px); }
+  .pick .chip { margin-left: 30px; }
+}
+@media (max-width: 719px) {
+  .pick-table tbody tr { display: grid; grid-template-columns: 44px minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "use crit crit" ". wt ind"; column-gap: var(--sm); align-items: center; padding: var(--xs) var(--sm); }
+  .pick-table td { padding: var(--xs) 0; }
+  .pick-table td[data-label="Use"] { grid-area: use; }
+  .pick-table td[data-label="Criterion"] { grid-area: crit; font-weight: 500; color: var(--white); }
+  .pick-table td[data-label="Weight"] { grid-area: wt; }
+  .pick-table td[data-label="Independent evidence"] { grid-area: ind; }
+  .pick-table td[data-label="Use"]::before, .pick-table td[data-label="Criterion"]::before { display: none; }
+  .pick-table td[data-label]::before { font-size: 13px; }
+}
+/* The cookie card on a small phone: three equal buttons in one row instead of a stack, so most of the page stays visible. */
+@media (max-width: 520px) {
+  .banner { padding: var(--md); }
+  .banner h2 { font-size: 18px; }
+  .banner p { font-size: 13px; line-height: 1.45; }
+  .banner-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--xs); margin-top: var(--sm); }
+  .banner-actions .btn { flex: none; min-width: 0; padding: 0 4px; font-size: 13px; line-height: 1.2; text-align: center; }
+}
