@@ -1,66 +1,63 @@
 ---
 version: alpha
-name: ReAmplify case file
-description: Provisional visual system. Proposed by the build agent, NOT approved by the team. Change the tokens below and the UI follows, because apps/web/src/styles.css reads them as CSS variables.
+name: ReAmplify dark editorial
+description: Visual system. The neutrals, radii, button recipe and type scale were measured from computed styles on resend.com/home (2026-12-20). The violet accent, the status colours, the fonts and every word are ReAmplify's own. Change the tokens below and the UI follows, because apps/web/src/styles.css reads them as CSS variables.
+dial: ENERGY 3 / RHYTHM 3 / MOTION 2
 colors:
-  paper: "#F6F2EA"
-  surface: "#FFFDF8"
-  ink: "#1E1B16"
-  muted: "#5E574B"
-  rule: "#D9D1C1"
-  field-border: "#8F8570"
-  accent: "#1F3A5F"
-  accent-tint: "#DCE6F2"
-  on-accent: "#FFFFFF"
-  verified: "#245A33"
-  verified-tint: "#E3EFE5"
-  unknown: "#6B4400"
-  unknown-tint: "#F6E7C1"
-  reject: "#8E2424"
-  reject-tint: "#F7DEDB"
-  hypothesis: "#454545"
-  hypothesis-tint: "#E9E6DF"
-  focus: "#B4540A"
+  paper: "#000000"
+  surface: "#080909"
+  surface-2: "#121415"
+  ink: "#F0F0F0"
+  white: "#FFFFFF"
+  muted: "#A1A4A5"
+  rule: "rgba(217, 237, 254, 0.145)"
+  rule-strong: "rgba(214, 235, 253, 0.19)"
+  field-border: "#6C6C6C"
+  accent: "#A78BFA"
+  accent-hover: "#BBA5FC"
+  accent-tint: "#1C1235"
+  on-accent: "#000000"
+  verified: "#3DDC97"
+  verified-tint: "#041E12"
+  unknown: "#FFC446"
+  unknown-tint: "#1F1808"
+  reject: "#FF7A8C"
+  reject-tint: "#2D040B"
+  hypothesis: "#C4C7C8"
+  hypothesis-tint: "#171717"
+  focus: "#FFC446"
 typography:
   display:
-    fontFamily: "'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif"
-    fontSize: 40px
-    fontWeight: 600
+    fontFamily: "'Newsreader Variable', 'Iowan Old Style', Georgia, serif"
+    fontSize: "clamp(44px, min(7vw, 11.5vh), 96px)"
+    fontWeight: 300
     lineHeight: 1.1
-  h1:
-    fontFamily: "'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif"
-    fontSize: 28px
-    fontWeight: 600
-    lineHeight: 1.2
-  h2:
-    fontFamily: "'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif"
+    letterSpacing: -0.03em
+  section-title:
+    fontFamily: "'Newsreader Variable', 'Iowan Old Style', Georgia, serif"
+    fontSize: "clamp(34px, 4.6vw, 56px)"
+    fontWeight: 300
+    lineHeight: 1.08
+    letterSpacing: -0.03em
+  h3:
+    fontFamily: "'Newsreader Variable', 'Iowan Old Style', Georgia, serif"
     fontSize: 20px
-    fontWeight: 600
-    lineHeight: 1.3
+    fontWeight: 400
   body:
-    fontFamily: "'Segoe UI Variable Text', 'Segoe UI', system-ui, -apple-system, sans-serif"
-    fontSize: 15px
+    fontFamily: "'IBM Plex Sans', 'Segoe UI', system-ui, sans-serif"
+    fontSize: 16px
     fontWeight: 400
     lineHeight: 1.55
-  small:
-    fontFamily: "'Segoe UI Variable Text', 'Segoe UI', system-ui, -apple-system, sans-serif"
-    fontSize: 13px
-    fontWeight: 400
-    lineHeight: 1.45
-  label:
-    fontFamily: "'Segoe UI Variable Text', 'Segoe UI', system-ui, -apple-system, sans-serif"
-    fontSize: 12px
-    fontWeight: 600
-    lineHeight: 1.3
-    letterSpacing: 0.06em
-  mono:
-    fontFamily: "'Cascadia Mono', Consolas, ui-monospace, monospace"
-    fontSize: 13px
-    fontWeight: 400
+  lede:
+    fontSize: 18px
     lineHeight: 1.5
+  mono:
+    fontFamily: "'IBM Plex Mono', 'Cascadia Mono', Consolas, monospace"
+    fontSize: 13px
 rounded:
-  sm: 3px
-  md: 6px
+  sm: 8px
+  md: 16px
+  lg: 24px
 spacing:
   xs: 4px
   sm: 8px
@@ -69,49 +66,118 @@ spacing:
   xl: 32px
   xxl: 48px
 ---
+# ReAmplify dark editorial
 
-# ReAmplify case file
+Status: direction changed on 2026-12-20 at the owner's request, from the warm-paper "case file" look to a black editorial look measured from resend.com/home. Dial: ENERGY 3 / RHYTHM 3 / MOTION 2.
 
-Status: direction chosen by the owner on 2026-12-13 ("go with what you recommend", after three structurally different options were shown). The colour tokens above are still the build agent's proposal and have not had a separate team sign-off. Change a token and the UI follows.
+## What is taken from the reference, with the measured values
 
-## Direction
+| Part | Reference value | Used here |
+|---|---|---|
+| Page ground | `#000000` | `--paper` |
+| Body text | `#F0F0F0` | `--ink` |
+| Secondary text | `#A1A4A5` | `--muted` |
+| Borders | `rgba(214,235,253,0.19)` and `rgba(217,237,254,0.145)` | `--rule-strong`, `--rule` |
+| Heading fill | gradient, to bottom right, white at 30% to white at 50% opacity | `--fade-text` |
+| Buttons | `linear-gradient(104deg, rgba(253,253,253,.05) 5%, rgba(240,240,228,.1))`, 2px faint border, 16px radius, white 600 text, 48px high (40px in the header) | `.btn`, `--glass` |
+| Panels | 1px border, 24px radius | `--r-lg` |
+| Header | 58px high, hairline below | `--header-h` |
+| Section rhythm | 96px of padding above and below each section | `clamp(56px, 8vw, 96px)` |
+| Display size | 96px on 96px lines, -0.01em; section titles 56px | `clamp(...)` up to 96px and 56px |
 
-The product's output is a ruling backed by evidence, so the interface reads like a case file: warm paper, ink-dark text, a serif for headings, and a monospace face for identifiers. Statuses look like ink stamps, not app badges.
+The reference's tertiary grey `#6C6C6C` is 4.0:1 on black, so it fails AA for text. It is used for field borders only (3.8:1). Secondary text uses `#A1A4A5` (8.4:1).
 
-Two rules come from the product's principles, not from taste:
+## The `sample/` folder
 
-1. **Unknown looks different from zero.** An unscored criterion is drawn with diagonal hatching in the `unknown` colour. A score of 0 is a solid empty bar. The two must never look alike.
+`sample/` holds saved copies of two third-party sites (resend.com and neundex.com) for study. It is git-ignored and must stay that way: it is not our code and some of it (fonts, a 3D scene, avatars, customer logos) is licensed to others. Nothing in it is imported by the app. What was read from it and rewritten in our own CSS and TSX:
+
+- Motion timings from the reference's keyframes: text slides up 16px over 1 s, and a three-dot loader. All stop under `prefers-reduced-motion`.
+- The glass button's hover (solid white, dark text, a three-layer soft white glow) and its lighter fill in the sticky header. The grain on the button is our own SVG noise filter, not the reference's texture file.
+- A hairline of light on the top edge of two panels, with a faint cone under it.
+- `text-wrap: balance` on headings, a black `theme-color` and a dark `color-scheme` so the page never flashes white.
+- A "Copy agent prompt" action. The reference copies a prompt for its own product. Ours copies a prompt that sends a reviewer to our `/llms.txt` and demo endpoint.
+- From neundex: nothing was used. It is a portfolio on GSAP, Lenis and Swup, and its content has no bearing on this product.
+
+Left out on purpose: the Spline 3D cube (`cube.splinecode`, needs their runtime and licence), Domaine, ABC Favorit and Inter, the customer logos and avatars, and the testimonial.
+
+Not taken: the reference's copy, logo, logo bar, testimonial, code samples and fonts. Its headline face (Domaine) and heading face (ABC Favorit) are commercial fonts. Every word on the site is ReAmplify's own.
+
+A cube video the owner saved from the reference site was used in the first hero. Its licence was never established, so it has been removed from `apps/web/public` and nothing references it. The saved copies stay in the git-ignored `sample/` folder.
+
+## Rules that come from the product, not from taste
+
+1. **Unknown looks different from zero.** An unscored criterion is drawn with diagonal amber hatching. A score of 0 is a solid empty bar. The two must never look alike. The hatch is the identity motif: it appears in the logo, the score bar, the "unknown" cell and under the word "unknown" in the landing headline.
 2. **No single-number score.** Results show an interval (lowest possible to highest possible) with the qualify and reject thresholds marked on it.
+3. **Hypotheses look different from evidence.** The hypothesis chip has a dashed border and a grey tone.
+
+## Why each major choice
+
+- Black ground: copied from the reference as asked. It also lets the hatched unknown parts stand out. A light theme is not shipped. If one is added later, both themes must pass the same checks.
+- Violet accent: the one brand hue. It marks links, focus-adjacent states, the active tab and the solid part of the score bar. The amber, green, red and grey exist only inside status marks and the score bar, so they never read as decoration.
+- Thin serif at display size: it gives the hero its weight without a second typeface. Body text stays in a plain sans for tables and forms.
+- Glow: the solid part of the score bar and the violet sky at the top of the hero are the only glows.
+- Backdrop blur: the sticky header only.
 
 ## Colour
 
-Text pairs measured against their backgrounds (WCAG relative luminance): ink on paper 15.4, muted on paper 6.4, accent on surface 11.3, on-accent on accent 11.5, verified on its tint 6.9, unknown on its tint 7.0, reject on its tint 6.8, hypothesis on its tint 7.7. All pass AA (4.5). The focus ring is 4.5 against paper (3.0 needed for non-text). `rule` is decorative only. Form fields use `field-border`.
+Measured as WCAG contrast ratios on 2026-12-20: ink on black 18.4, muted on black 8.4, muted on a panel 7.9, accent on black 7.7, accent on a panel 7.3, verified, unknown, reject, hypothesis and accent on their own tints 9.9, 11.1, 7.4, 10.5 and 6.5, field border on black 3.8, focus ring on black 13.2. All text pairs pass AA (4.5) and all non-text pairs pass 3.0. `rule` and `rule-strong` are decoration only.
 
-Status colours are always paired with a word, never colour alone: Verified, Partly verified, Unverified, Unknown, Hypothesis, Self-reported.
+Status colours are always paired with a word, never colour alone: Verified, Partly verified, Unverified, Unknown, Hypothesis, Self-reported, Not applicable.
 
 ## Typography
 
-Fonts are self-hosted from npm packages, so no request leaves the site and the content security policy stays `font-src 'self'`. All four are SIL Open Font License 1.1.
+Fonts are self-hosted from npm packages, so no request leaves the site and the content security policy stays `font-src 'self'`. All are SIL Open Font License 1.1.
 
 | Role | Font | Why |
 |---|---|---|
-| Headings, quotes | Newsreader (variable) | A text serif made for long reading. It suits quoted evidence and a case-file tone |
-| Body, tables | IBM Plex Sans | Plain and legible at 13 to 15 px in dense tables |
-| Identifiers | IBM Plex Mono | Same family as the body, so hashes and ids sit evenly in a line |
-| Wordmark and landing headline | Outfit (variable) | A geometric display face. It is a stand-in for Sogea (below) |
+| Display, headings, wordmark, quoted evidence | Newsreader (variable, optical size axis) | At large sizes the optical axis gives thin strokes and high contrast. At 17 to 20 px it stays readable for quotes |
+| Body, tables, forms | IBM Plex Sans | Plain and legible at 14 to 16 px in dense tables |
+| Identifiers, code | IBM Plex Mono | Same family as the body, so hashes and ids sit evenly in a line |
 
-**Sogea.** Sogea is a commercial display font by Pandeka Studio, sold on MyFonts and Creative Market. A download site (freefontdl.com) offers it free and calls it free for commercial use. That contradicts the foundry's own listings, so the free copy is not used. It may be used for the wordmark and the landing page headline only after a licence is bought from the foundry, and the licence receipt is recorded in `docs/FONT_LICENCES.md`. Until then the `--brand` CSS variable points at Outfit. Body, tables and forms never use it.
+## Hero and navigation (2026-12-24)
 
+Reworked to follow a reference the owner supplied: a centred headline under a violet sky, and a dark tab that hangs from the top edge with the links inside it.
+
+- **Sky.** A violet glow from the top edge, vertical light beams that fade out downward, and 72 stars placed by a seeded generator so the sky is identical on every visit. About a fifth of the stars twinkle, and none do under reduced motion. The reason for the stars: sparse points of light in the dark, evidence in the unknown. They are decoration and hidden from assistive technology.
+- **Headline.** Centred, white fading to lilac, with `unknown` in amber and the hatched underline (the identity motif stays). Two lines on desktop, three on a phone.
+- **Under the buttons.** The reference has a row of partner logos. This product has no partners, so a row of logos would be a made-up claim. In its place: the words a result is written in (Verified, Partly verified, Unknown, Hypothesis, Not applicable), with the line "Results are written in words, never colour alone".
+- **Left out on purpose.** The small pill above the headline, because the headline already says what it would say.
+- **Navigation tab (900 px and wider).** The links sit in a black tab that hangs from the top edge. Its sides slant out where it meets the edge (two skewed blocks), and its outline is a chain of one-pixel drop shadows so it follows the whole shape. The logo is on the left and the call-to-action on the right. The sliding glass pill from before moves inside the tab.
+- **Narrower screens.** Between 720 and 899 px the links sit in a black pill in one row. On a phone, the brand and Sample button share the first row and the links get a black band below it. Both exist so the grey links stay readable over the glow.
+- **The cube is gone.** The hero no longer uses the cube video, so the file (whose licence was never established) is no longer shipped.
+
+Measured text contrast on the real pixels behind each element, with the text hidden so the background could be read, at 1440, 1024, 768, 390 and 360 px wide: 45 of 45 pass (4.5 for body text, 3 for the large headline).
+
+One mistake worth remembering: a `body` background paints over elements with a negative `z-index`, which hid the whole sky. The page colour is on `html` for that reason.
 ## Layout
 
-One column up to 1100 px, 16 px page margins on mobile. Lists collapse to stacked rows at 390 px. Touch targets are at least 44 px high.
+Inner pages are one column up to 1148 px. The landing page is 1280 px wide, and its sections differ in composition on purpose. On phones the header shows the brand and the Sample button on one row and the four tabs on a scrolling row below. Touch targets are at least 44 px high. Checked at 1920, 1440, 1366, 1280, 1024, 768, 390 and 360 px wide: no horizontal overflow, and on every one the headline and both buttons sit inside the first screen.
+
+## Motion
+
+Bars fill once when their values change (0.5 s). Links and buttons change colour in 0.15 s. The sliding pill in the navigation, the ridge, the wave and a few twinkling stars are the only continuous motion, and all of it stops or jumps under `prefers-reduced-motion`.
 
 ## Components
 
-The logo mark is the bounds bar reduced to two parts: a solid part for what evidence backs and a hatched part for what is unknown. Sections sit on a 2 px ink rule instead of in boxes. The ruling is the one boxed object on a dossier. Evidence ledger entries are collapsed to one line (kind, stance, claim) and open to show the quote and provenance. A compact ruling sticks to the top of the window once the full ruling has scrolled away.
+The logo mark is the bounds bar reduced to two parts: a solid part for what evidence backs and a hatched part for what is unknown. Panels have a 1 px border and a 24 px radius. Buttons use a 16 px radius, not a pill. The ruling is the one panel that takes its colour from the verdict. Evidence ledger entries are collapsed to one line (kind, stance, claim) and open to show the quote and provenance. A compact ruling sticks below the header once the full ruling has scrolled away. The footer has an about column and three link groups (use it, legal, your data), each pointing to a page that exists.
+
+## Section titles
+
+Every section title on the landing page is one line, in one size (22px on phones up to 46px), one weight (600) and one face, with a fading hairline under it. The size is set so the longest title still fits one line from 320 px up to 1920 px wide. The line is a pseudo-element, because `text-decoration` cannot be seen on text that has a gradient fill.
+
+The real `curl` and Node.js call, the copy button and the "Hand it to an AI reviewer" prompt live on the guide page (`apps/web/src/ProgramAccess.tsx`), not on the landing page, because the audience for them is reviewers, not the people the product is for.
 
 ## Landing page
 
-The empty route shows what the product is, how a ruling is built, the rules it cannot break, and what exists today against what is in development. The one illustration is labelled as an illustration, not a result. Nothing on it may state a number or a capability that is not in `docs/README_CLAIMS.md`.
+In order: the centred headline under the violet sky, with the words a result is written in; a slider that adds and removes evidence, with a mountain range that is the score range (the solid ridge reaches the lowest possible score, the hatched ridge the highest, and they meet when every criterion has evidence); how a ruling is built, in five stages with figures read from the recorded sample; a real recorded ruling; three real evidence entries with quote, source, retrieval time and hash; the two modes, in panels of equal height, each with a drawing (the criteria of the sample drawn by weight, and one example round with the product's status words); one line that sends automated reviewers to the guide; the rules the judge cannot break; what exists today against what is in development; and a closing call to action.
 
-Chips carry a status word. The bounds bar shows lowest to highest possible points, with ticks for the reject and qualify thresholds. The evidence ledger lists each item with its kind, stance, role and quote, and links the quote to its source.
+All figures below the slider come from `/api/sample/dossier`. Each of those sections has a loading state and an error state with a retry. The slider demo is labelled as an illustration, and its scores and thresholds are stated to be made up. Nothing on the page may state a number or a capability that is not in `docs/README_CLAIMS.md`. There is no logo bar, no testimonial, no statistic and no FAQ, because none would be real.
+
+## Metal and wave effects
+
+Two libraries from libraries.dev (details and the checks that were made are in `docs/THIRD_PARTY.md`):
+
+- **Liquid metal ring** on the two main call-to-action buttons only ("Judge a problem" in the hero and "Add a problem to judge" in the closing panel). Silver, because the site's one hue is violet and a rainbow preset would add colours. Pinned to the dark theme. The ring is an overlay with pointer events off, so the link underneath keeps working.
+- **Distortion wave** on the recorded-ruling panel. The panel starts on the problem statement the sample was recorded for, and a button sends a violet wave up through it that leaves the recorded ruling behind. A second button returns to the problem. The view that is not showing is inert and hidden from assistive technology.
+
+Both are separate downloads that load after the page is up. Until they arrive, and if a download fails, the plain button and the plain ruling show. Without WebGL 2 the plain version shows too, and under reduced motion the wave crossfades and the ring stops moving. They are deliberately not used on the Innovator form or the result page: the wave pictures the page while it runs, which is wrong for a form someone is typing into.

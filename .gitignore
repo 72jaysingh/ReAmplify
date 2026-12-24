@@ -20,6 +20,8 @@ amplify_outputs.json
 
 # User-provided source data (private, may carry third-party terms)
 data/imports/
+# Third-party reference code saved for study (not ours, never committed)
+/sample/
 
 # OS and editor
 .DS_Store

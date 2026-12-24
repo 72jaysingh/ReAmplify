@@ -61,7 +61,7 @@ Last updated against the repository at the commit that added this file. Update a
 | 51 | Team: Utkarsh Singh, Jay Singh, Akash Tiwari, each with GitHub, LinkedIn and Portfolio links | partial | Names confirmed by the owner. The nine links are `#TODO-` placeholders until the owner supplies them |
 | 52 | MIT License | confirm | `LICENSE` file added with holder "ZeCode Labs". Confirm the choice and the holder name |
 | 53 | A published validation report and a public verification page | planned | Listed only as planned work. Metrics and ground truth not yet defined |
-| 54 | Design: case-file visual system | confirm | `DESIGN.md` is provisional and not approved |
+| 54 | Design: dark editorial visual system (violet on black, thin serif display type) | confirm | `DESIGN.md` is provisional and not approved by the team. It replaced the warm-paper case-file look on 2026-12-24 |
 | 55 | Web search is opt-in per investigation and the key never appears in logs or errors | built | `packages/agents` search tests, `apps/server` tests |
 | 56 | Privacy policy, terms, cookie policy and an AI-use page are in the app, linked from every footer | built | `apps/web/src/legal/`, checked by `scripts/e2e-browser.mjs` (render, footer links) |
 | 57 | The legal text has been reviewed by a lawyer and has its contact, grievance, address and governing-law details filled in | confirm | `apps/web/src/legal/config.ts` holds `[TODO: ...]` placeholders and `reviewedByLawyer: false`. Each legal page shows a visible notice until this changes. See `docs/LEGAL_REVIEW.md` |
