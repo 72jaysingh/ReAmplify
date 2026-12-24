@@ -215,3 +215,16 @@ Reading this as: two working surfaces (intake and review) for people judging pro
 - **A round.** Requirements as chips, submissions as rows (team, artifacts, recommendation, decision state, actions).
 - **An evaluation.** The system's recommendation and the person's decision are two separate panels side by side. Reason: the product recommends and a named person decides, and the layout says so.
 - **Checked.** Mocked-API run in Edge: 40 interaction checks pass (add, filter, kind cards, busy state, ledger filter, evidence link, section index, round form, decision), no horizontal overflow at 1440 and 390 px, no console errors, visible focus on the drop zone and segmented controls. `npm run e2e:browser` was not run (it needs working Bedrock credentials).
+
+## Result page: the dossier (2026-12-24)
+
+Analysis of the first version, and what changed. Reading this as: the page a person reads after an investigation, to decide whether to trust it, dark editorial language, ENERGY 2 / RHYTHM 3 / MOTION 1.
+
+- **The ruling was not the first thing.** An amber AI notice sat above an amber ruling and an amber limits box, so three things competed in one colour. The AI notice is now neutral (it keeps its place above the result and its wording). Amber is left for the ruling when it is "unknown" and for real limits.
+- **The page title was the word "Dossier".** The title is now the problem that was judged, with a "Dossier" tag, the date and the rubric version above it, and a link to investigate again with another rubric (the page had no way forward).
+- **The ruling gave a verdict but not what it rested on.** It now states the range in one line ("Between 69 and 84 of 100 points. Qualify at 70."), keeps the bounds bar, and adds a strip with one block per criterion, as wide as its weight. A solid fill is the score out of 10 and a hatched block is unknown. The caption names the unknown criteria and their weight, computed from the data. Reason: the one thing a reader needs is how much of the ruling is still open, and that is the identity motif (unknown is not zero) at page scale.
+- **What would change the ruling was at the bottom.** It was the most useful content and sat under 17 evidence items. It now follows the ruling and limits.
+- **Evidence ids were six hash fragments per criterion.** Evidence items are numbered once in ledger order (#1 to #n). Criteria cite those numbers, the ledger shows them, and the full id stays in the entry and as a tooltip. The citation links still open and scroll to their entry.
+- **Unknown criteria said "Needs:" in grey.** They now carry an "Evidence needed" line in the unknown colour.
+- **Section index.** It marks the section being read.
+- Behaviour, texts used by the e2e script and the sticky compact ruling are unchanged. The same view is used by the Sample page and inside an evaluation.

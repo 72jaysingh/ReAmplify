@@ -52,13 +52,14 @@ export function Empty({ children }: { children: ReactNode }) {
 }
 
 /** Top of a working page: optional way back, the one h1, one sentence of context. */
-export function PageHead({ title, lede, back, tags }: { title: ReactNode; lede?: ReactNode; back?: { href: string; label: string }; tags?: ReactNode }) {
+export function PageHead({ title, lede, back, tags, actions }: { title: ReactNode; lede?: ReactNode; back?: { href: string; label: string }; tags?: ReactNode; actions?: ReactNode }) {
   return (
     <header className="pg-head">
       {back ? <a className="pg-back" href={back.href}>{back.label}</a> : null}
       {tags ? <div className="row pg-tags">{tags}</div> : null}
       <h1>{title}</h1>
       {lede ? <p className="lede">{lede}</p> : null}
+      {actions ? <div className="row pg-actions">{actions}</div> : null}
     </header>
   );
 }

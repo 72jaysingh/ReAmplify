@@ -207,7 +207,15 @@ export function DossierPage({ id }: { id: string }) {
   if (!d.data) return <Loading>Loading the dossier</Loading>;
   return (
     <div className="wk">
-      <PageHead back={{ href: href("innovator", "problems", d.data.problem.id), label: "Back to the problem" }} title="Dossier" lede={<span style={{ overflowWrap: "anywhere" }}>{excerpt(d.data.problem.statement, 240)}</span>} />
+      <PageHead
+        back={{ href: href("innovator", "problems", d.data.problem.id), label: "Back to the problem" }}
+        tags={<>
+          <Chip tone="info">Dossier</Chip>
+          <span className="small muted">{fmtDate(d.data.generatedAt)} · rubric {d.data.result.rubricId} v{d.data.result.rubricVersion}</span>
+        </>}
+        title={<span className="dos-title">{excerpt(d.data.problem.statement, 180)}</span>}
+        actions={<a className="btn secondary small" href={href("innovator", "problems", d.data.problem.id)}>Investigate again with another rubric</a>}
+      />
       <DossierView dossier={d.data} rail />
     </div>
   );

@@ -787,3 +787,33 @@ mark { background: rgba(167, 139, 250, 0.3); color: var(--white); border-radius:
 .ledger-filter { flex-direction: row; }
 .ledger-filter button { width: auto; }
 .pick-table th:first-child, .pick-table td:first-child { min-width: 0; width: 64px; }
+
+/* ---------------- Result page (dossier) ----------------
+   Reading order: the ruling and what it rests on, what would change it, criteria one by one, then the evidence. Only the ruling and real warnings are coloured.
+   The AI notice is quiet (neutral border) so it does not compete with the ruling for the same amber. */
+.notice.warn.ai-notice { border-color: var(--rule-strong); background: var(--surface); color: var(--ink); }
+.notice.warn.ai-notice strong { color: var(--white); }
+.pg-actions { margin-top: var(--md); }
+.dos-title { font-size: clamp(26px, 3.2vw, 38px); line-height: 1.2; overflow-wrap: anywhere; }
+.pg-head .row.pg-tags .muted { margin: 0; }
+.dos-rail button[aria-current="true"] { color: var(--white); background: rgba(255, 255, 255, 0.08); }
+.range-line { margin: 0 0 var(--md); color: var(--ink); font-size: 17px; }
+.range-line b { color: var(--white); font-weight: 600; }
+.ruling-comp { grid-column: 1 / -1; margin: 0; padding-top: var(--lg); border-top: 1px solid var(--rule-strong); }
+.comp-strip { display: flex; gap: 3px; height: 64px; margin-bottom: var(--md); }
+.comp-seg { position: relative; flex: 1 1 0; min-width: 6px; overflow: hidden; background: #000; border: 1px solid var(--field-border); border-radius: 6px; }
+.comp-seg i { position: absolute; left: 0; right: 0; bottom: 0; background: linear-gradient(0deg, #7c5cf0, var(--accent)); }
+.comp-seg.unknown { border: 1px dashed var(--unknown); background: repeating-linear-gradient(135deg, var(--unknown-tint) 0 5px, #b8922f 5px 7px); }
+.ruling-comp figcaption { color: var(--ink); max-width: 80ch; }
+.ruling-comp figcaption strong { color: var(--white); }
+.change-list { list-style: none; margin: 0; padding: 0; }
+.change-list li { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sm); padding: var(--sm) 0; border-top: 1px solid var(--rule); }
+.change-list li:first-child { border-top: 0; }
+.change-list li > span { flex: 1 1 320px; min-width: 0; }
+.needs { margin-top: var(--xs); font-size: 14px; color: var(--unknown); }
+.needs strong { margin-right: 6px; }
+.cites { display: flex; flex-wrap: wrap; align-items: center; gap: var(--xs) var(--sm); margin-top: var(--sm); }
+.cite { display: inline-flex; align-items: center; justify-content: center; min-width: 40px; min-height: 28px; padding: 0 8px; border: 1px solid var(--rule-strong); border-radius: 6px; text-decoration: none; word-break: normal; }
+.cite:hover { border-color: var(--accent); background: var(--accent-tint); }
+.ev-num { flex: none; min-width: 34px; color: var(--muted); }
+.ruling-head .label { margin-bottom: var(--xs); }
