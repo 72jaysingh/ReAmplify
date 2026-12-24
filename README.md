@@ -2,7 +2,7 @@
 
 ### ReAmplify
 
-**Innovation Intelligence and Evaluation Platform** *(working name)*
+**Innovation Intelligence and Evaluation Platform**
 
 **Decide it. Verify it. Show the evidence.**
 

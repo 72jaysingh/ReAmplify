@@ -16,7 +16,7 @@ Blocking decisions are in `docs/PLAN.md` section 1 (D1 to D4). This file lists t
 
 ## Product
 - [ ] Design direction for `DESIGN.md`: reference sites, mood, colours, or "propose three options".
-- [ ] Final product name (D4).
+- [x] Final product name (D4): ReAmplify, fixed on 2026-12-24.
 - [ ] Judging criteria for the hackathon, if published. They decide how much weight Phase 9 deserves.
 - [ ] One hackathon organiser or accelerator reviewer willing to describe their evaluation process. Evaluator-side pain has no firsthand evidence yet.
 

@@ -1,8 +1,8 @@
 {
   "project": {
-    "working_name": "ReAmplify",
+    "product_name": "ReAmplify",
     "repository_name": "ReAmplify",
-    "final_product_name": null,
+    "final_product_name": "ReAmplify",
     "concept_name": "Innovation Intelligence and Evaluation Platform",
     "team": "ZeCode Labs",
     "competition": "AWS Amplify Hackathon",

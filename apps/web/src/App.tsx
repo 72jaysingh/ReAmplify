@@ -89,7 +89,7 @@ export function App() {
       <a className="skip-link" href="#main">Skip to content</a>
       <header className={area || scrolled ? "masthead solid" : "masthead"}>
         <div className="masthead-inner">
-          <a className="brand" href={href()}><LogoMark size={30} />ReAmplify<small>working name</small></a>
+          <a className="brand" href={href()}><LogoMark size={30} />ReAmplify</a>
           <nav className="tabs" aria-label="Mode" ref={navRef}>
             <span className="tabs-shape" aria-hidden="true" />
             {pill && <span className={pill.glide ? "tab-pill glide" : "tab-pill"} aria-hidden="true" style={{ transform: `translateX(${pill.x}px)`, width: pill.w }} />}

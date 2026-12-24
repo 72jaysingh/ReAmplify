@@ -138,7 +138,7 @@ Fonts are self-hosted from npm packages, so no request leaves the site and the c
 
 Reworked to follow a reference the owner supplied: a centred headline under a violet sky, and a dark tab that hangs from the top edge with the links inside it.
 
-- **Sky.** A violet glow from the top edge, vertical light beams that fade out downward, and 72 stars placed by a seeded generator so the sky is identical on every visit. About a fifth of the stars twinkle, and none do under reduced motion. The reason for the stars: sparse points of light in the dark, evidence in the unknown. They are decoration and hidden from assistive technology.
+- **Sky.** Built in layers: a violet glow from the top edge that breathes; 15 light beams, each with its own height, brightness and breathing time; a blurred copy of the same beams behind them (the bloom); a slow sweep of light; a spotlight that follows the pointer, with the beams and stars shifting a little against it; film grain; and 72 stars placed by a seeded generator, so the sky is identical on every visit. Only opacity and transform change, so the browser can run it on the graphics card (measured at a steady 60 frames a second in a software-rendered browser). It stops while the hero is off screen. Under reduced motion and on touch screens, the beams stay still, the grain and sweep are off and there is no spotlight. The reason for the stars: sparse points of light in the dark, evidence in the unknown. They are decoration and hidden from assistive technology.
 - **Headline.** Centred, white fading to lilac, with `unknown` in amber and the hatched underline (the identity motif stays). Two lines on desktop, three on a phone.
 - **Under the buttons.** The reference has a row of partner logos. This product has no partners, so a row of logos would be a made-up claim. In its place: the words a result is written in (Verified, Partly verified, Unknown, Hypothesis, Not applicable), with the line "Results are written in words, never colour alone".
 - **Left out on purpose.** The small pill above the headline, because the headline already says what it would say.
@@ -155,7 +155,7 @@ Inner pages are one column up to 1148 px. The landing page is 1280 px wide, and 
 
 ## Motion
 
-Bars fill once when their values change (0.5 s). Links and buttons change colour in 0.15 s. The sliding pill in the navigation, the ridge, the wave and a few twinkling stars are the only continuous motion, and all of it stops or jumps under `prefers-reduced-motion`.
+Bars fill once when their values change (0.5 s). Links and buttons change colour in 0.15 s. The sky, the sliding pill in the navigation, the glow in the demo and the wave are the only continuous motion, and all of it stops or jumps under prefers-reduced-motion.
 
 ## Components
 
@@ -165,11 +165,11 @@ The logo mark is the bounds bar reduced to two parts: a solid part for what evid
 
 Every section title on the landing page is one line, in one size (22px on phones up to 46px), one weight (600) and one face, with a fading hairline under it. The size is set so the longest title still fits one line from 320 px up to 1920 px wide. The line is a pseudo-element, because `text-decoration` cannot be seen on text that has a gradient fill.
 
-The real `curl` and Node.js call, the copy button and the "Hand it to an AI reviewer" prompt live on the guide page (`apps/web/src/ProgramAccess.tsx`), not on the landing page, because the audience for them is reviewers, not the people the product is for.
+The program call (curl and Node.js examples, a copy button and an agent prompt) was removed from the guide page and from the landing page on 2026-12-24 at the owner's request. The endpoints themselves (POST /api/demo/investigate and /evaluate) and the plain-text guide at /llms.txt still exist and are still documented there.
 
 ## Landing page
 
-In order: the centred headline under the violet sky, with the words a result is written in; a slider that adds and removes evidence, with a mountain range that is the score range (the solid ridge reaches the lowest possible score, the hatched ridge the highest, and they meet when every criterion has evidence); how a ruling is built, in five stages with figures read from the recorded sample; a real recorded ruling; three real evidence entries with quote, source, retrieval time and hash; the two modes, in panels of equal height, each with a drawing (the criteria of the sample drawn by weight, and one example round with the product's status words); one line that sends automated reviewers to the guide; the rules the judge cannot break; what exists today against what is in development; and a closing call to action.
+In order: the centred headline under the violet sky, with the words a result is written in; a slider that adds and removes evidence, with a smooth glow that is the score range (violet light up to the lowest possible score, an amber haze up to the highest, thin lines at both, and the haze fades away when every criterion has evidence); how a ruling is built, in five stages with figures read from the recorded sample; a real recorded ruling; three real evidence entries with quote, source, retrieval time and hash; the two modes, in panels of equal height, each with a drawing (the criteria of the sample drawn by weight, and one example round with the product's status words); the rules the judge cannot break; what exists today against what is in development; and a closing call to action.
 
 All figures below the slider come from `/api/sample/dossier`. Each of those sections has a loading state and an error state with a retry. The slider demo is labelled as an illustration, and its scores and thresholds are stated to be made up. Nothing on the page may state a number or a capability that is not in `docs/README_CLAIMS.md`. There is no logo bar, no testimonial, no statistic and no FAQ, because none would be real.
 

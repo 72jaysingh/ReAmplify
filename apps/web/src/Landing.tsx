@@ -38,20 +38,81 @@ const STARS = (() => {
   });
 })();
 
-/** The sky behind the hero: a violet glow from the top edge, vertical light beams and a sparse field of stars. Decoration only. */
+/** Fifteen light beams, each with its own height, brightness and breathing time, placed by the same kind of seeded generator as the stars. */
+const BEAMS = (() => {
+  let s = 777013;
+  const rnd = () => {
+    s = (s + 0x6d2b79f5) | 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  return Array.from({ length: 15 }, (_, i) => {
+    const centre = 1 - Math.abs(i - 7) / 7;
+    return { h: 0.55 + rnd() * 0.45 * (0.6 + centre * 0.4), a: 0.45 + rnd() * 0.55 * (0.5 + centre * 0.5), t: 6 + rnd() * 5, d: -rnd() * 9 };
+  });
+})();
+
+/** Moves the sky with the pointer: the beams and stars shift a little against it, and a soft spotlight follows it, eased so it glides instead of jumping.
+ *  The values go straight to CSS variables and only drive transforms, so React does not re-render and the browser does not repaint. Nothing is attached under reduced motion or on a touch screen.
+ *  The sky also stops animating while the hero is off screen. */
+function useHeroSky(ref: React.RefObject<HTMLElement | null>) {
+  useEffect(() => {
+    const el = ref.current;
+    const sky = el?.querySelector<HTMLElement>(".hero-sky");
+    if (!el || !sky) return;
+    const io = new IntersectionObserver(([e]) => el.classList.toggle("is-offscreen", !!e && !e.isIntersecting));
+    io.observe(el);
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches || !window.matchMedia("(hover: hover)").matches;
+    let off = () => undefined as void;
+    if (!calm) {
+      let tx = 0.5, ty = 0.25, cx = 0.5, cy = 0.25, raf = 0;
+      const apply = () => {
+        cx += (tx - cx) * 0.12;
+        cy += (ty - cy) * 0.12;
+        const r = sky.getBoundingClientRect();
+        el.style.setProperty("--sx", `${(cx * r.width).toFixed(1)}px`);
+        el.style.setProperty("--sy", `${(cy * r.height).toFixed(1)}px`);
+        el.style.setProperty("--px", ((cx - 0.5) * 2).toFixed(3));
+        el.style.setProperty("--py", ((cy - 0.5) * 2).toFixed(3));
+        raf = Math.abs(tx - cx) + Math.abs(ty - cy) > 0.002 ? requestAnimationFrame(apply) : 0;
+      };
+      const kick = () => { if (!raf) raf = requestAnimationFrame(apply); };
+      const move = (ev: PointerEvent) => { const r = sky.getBoundingClientRect(); tx = (ev.clientX - r.left) / r.width; ty = (ev.clientY - r.top) / r.height; kick(); };
+      const leave = () => { tx = 0.5; ty = 0.25; kick(); };
+      el.addEventListener("pointermove", move);
+      el.addEventListener("pointerleave", leave);
+      off = () => { el.removeEventListener("pointermove", move); el.removeEventListener("pointerleave", leave); cancelAnimationFrame(raf); };
+    }
+    return () => { io.disconnect(); off(); };
+  }, [ref]);
+}
+/** The sky behind the hero: a violet glow from the top edge, light beams that breathe, a bloom of the same beams blurred behind them, a slow sweep of light,
+ *  film grain, a spotlight that follows the pointer, and a sparse field of stars. Decoration only. */
 function HeroSky() {
+  const row = (cls: string) => (
+    <div className={cls}>
+      {BEAMS.map((b, i) => (
+        <span key={i} className="beam" style={{ "--h": b.h, "--a": b.a, "--t": `${b.t}s`, "--d": `${b.d}s` } as CSSProperties} />
+      ))}
+    </div>
+  );
   return (
     <div className="hero-sky" aria-hidden="true">
-      <div className="sky-beams" />
+      <div className="sky-halo" />
+      {row("beams bloom")}
+      {row("beams")}
+      <div className="sky-sweep" />
+      <div className="sky-spot" />
       <div className="stars">
         {STARS.map((st, i) => (
-          <span key={i} className={st.twinkle ? "star tw" : "star"} style={{ left: `${st.x}%`, top: `${st.y}%`, width: st.size, height: st.size, opacity: st.o, animationDelay: `${st.delay}s` }} />
+          <span key={i} className={st.twinkle ? "star tw" : "star"} style={{ left: `${st.x}%`, top: `${st.y}%`, width: st.size, height: st.size, "--o": st.o, animationDelay: `${st.delay}s` } as CSSProperties} />
         ))}
       </div>
+      <div className="sky-grain" />
     </div>
   );
 }
-
 /** Under the call to action: the words every result is written in. These are the product's own, and colour is never the only signal. */
 function ResultWords() {
   return (
@@ -106,32 +167,24 @@ function useTween(target: number, ms = 550): number {
   return value;
 }
 
-/** A mountain range, because the score is a range. The solid ridge reaches the lowest possible score, the hatched ridge behind it reaches the highest.
- *  Each unchecked criterion keeps the hatched ridge above the solid one. When every criterion has evidence the two ridges meet. */
-const RIDGE: [number, number][] = [[0, 0.3], [34, 0.52], [58, 0.38], [96, 0.8], [128, 0.46], [166, 0.66], [200, 0.4], [238, 0.92], [276, 0.55], [312, 0.72], [348, 0.44], [372, 0.6], [400, 0.34]];
-const ridgePath = (scale: number) => `M0 160 ${RIDGE.map(([x, h]) => `L${x} ${(160 - h * scale * 150).toFixed(1)}`).join(" ")} L400 160 Z`;
-function RangeRidge({ lower, upper, lowerPts, upperPts, total }: { lower: number; upper: number; lowerPts: number; upperPts: number; total: number }) {
+/** The score range as light, with no shapes to read: a violet glow for what evidence backs, an amber haze for what is still unknown, and two thin smooth lines
+ *  at the lowest and the highest possible score. The haze fades as evidence arrives, and the two lines meet when every criterion has evidence. */
+function RangeGlow({ lo, hi, loPts, hiPts, total }: { lo: number; hi: number; loPts: number; hiPts: number; total: number }) {
   return (
-    <figure className="ridge-wrap">
-      <svg className="ridge" viewBox="0 0 400 160" preserveAspectRatio="none" role="img" aria-label={`The score range drawn as mountains. The solid ridge reaches ${fmt(lowerPts)} of ${total} points, the hatched ridge reaches ${fmt(upperPts)}.`}>
-        <defs>
-          <linearGradient id="ridge-solid" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#c4b2ff" />
-            <stop offset="1" stopColor="#4b2fb0" stopOpacity="0.85" />
-          </linearGradient>
-          <pattern id="ridge-hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-            <rect width="7" height="7" fill="#1f1808" />
-            <rect width="2" height="7" fill="#b8922f" />
-          </pattern>
-        </defs>
-        <path d={ridgePath(upper)} fill="url(#ridge-hatch)" stroke="#ffc446" strokeWidth="1" strokeDasharray="4 3" vectorEffect="non-scaling-stroke" />
-        <path d={ridgePath(lower)} fill="url(#ridge-solid)" stroke="rgba(255,255,255,0.6)" strokeWidth="1" vectorEffect="non-scaling-stroke" />
-      </svg>
-      <figcaption>Solid: the lowest possible score. Hatched: the highest it could still reach.</figcaption>
+    <figure className="glow-wrap">
+      <div className="glow" role="img" aria-label={`The score range drawn as light. The lower line sits at ${fmt(loPts)} of ${total} points and the upper line at ${fmt(hiPts)}. The amber haze between them is what is still unknown.`} style={{ "--lo": lo, "--hi": hi } as CSSProperties}>
+        <span className="glow-bloom" />
+        <span className="glow-haze" />
+        <span className="glow-core" />
+        <span className="glow-sheen" />
+        <span className="glow-line hi" />
+        <span className="glow-line lo" />
+        <span className="glow-grain" />
+      </div>
+      <figcaption>Violet: what evidence backs. Amber haze: what is still unknown. The thin lines are the lowest and the highest possible score.</figcaption>
     </figure>
   );
 }
-
 function UnknownDemo() {
   const [checked, setChecked] = useState(3);
   const total = DEMO_CRITERIA.reduce((s, c) => s + c.weight, 0);
@@ -166,7 +219,7 @@ function UnknownDemo() {
           <p className="demo-statement"><b>{checked} of {DEMO_CRITERIA.length}</b> criteria are backed by <em>evidence.</em></p>
           <p className="demo-sub">{sub}</p>
         </div>
-        <RangeRidge lower={shownLower} upper={shownUpper} lowerPts={lower} upperPts={upper} total={total} />
+        <RangeGlow lo={shownLower} hi={shownUpper} loPts={lower} hiPts={upper} total={total} />
       </div>
       <div className="demo-panel">
         <table>
@@ -365,10 +418,12 @@ function LedgerPreview({ d }: { d: Dossier }) {
 }
 
 export function LandingPage() {
+  const heroRef = useRef<HTMLElement>(null);
+  useHeroSky(heroRef);
   const sample = useAsync(() => api<Dossier>("GET", "/api/sample/dossier"), []);
   return (
     <div className="landing">
-      <section className="hero" aria-labelledby="hero-title">
+      <section className="hero" aria-labelledby="hero-title" ref={heroRef}>
         <HeroSky />
         <div className="hero-copy">
           <h1 id="hero-title" className="hero-title">A judge that says <em>unknown</em> when it does not know.</h1>
@@ -441,10 +496,7 @@ export function LandingPage() {
         </div>
       </section>
 
-      <div className="guide-line">
-        <p>Reviewing this with a program or an AI agent? The guide has the real call, every endpoint and a prompt you can copy.</p>
-        <a className="btn secondary" href={href("guide")}>Guide for programs and agents</a>
-      </div>
+
 
       <section aria-labelledby="rules-title">
         <div className="section-head">

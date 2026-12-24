@@ -40,7 +40,7 @@ export function Footer() {
       </div>
       <div className="footer-fine">
         <p>
-          {LEGAL.product} (working name) by {LEGAL.team}. Open source under the MIT licence. Not affiliated with or endorsed by Amazon Web Services.
+          {LEGAL.product} by {LEGAL.team}. Open source under the MIT licence. Not affiliated with or endorsed by Amazon Web Services.
         </p>
       </div>
     </footer>

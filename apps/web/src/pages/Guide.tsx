@@ -1,5 +1,4 @@
 import { href } from "../router";
-import { ProgramAccess } from "../ProgramAccess";
 /** The same steps as /llms.txt, for a person. Every step names what to look for, so a reviewer knows what a pass looks like. */
 export function GuidePage() {
   return (
@@ -14,10 +13,6 @@ export function GuidePage() {
         <li><strong>Try Evaluator mode in one step.</strong> On <a href={href("evaluator")}>Evaluator</a>, press “Run the sample evaluation”. A competition, round, rubric and submission are preconfigured, and the real pipeline reads the submission and a public repository (it never runs it) and checks four claims, one false on purpose. Look for: the repository marked as read, each claim as partially verified or unverified with the files read, and a recommendation that is not final until a person records a decision.</li>
         <li><strong>Check the safeguards.</strong> <a href={href("settings", "data")}>Your data</a> downloads or deletes everything stored for this browser. <a href={href("settings", "cookies")}>Cookie settings</a> changes the choice. Rejecting everything blocks actions that save data and shows an error with a link back to the settings.</li>
       </ol>
-      <h2>From a program, with no browser</h2>
-      <p><code>POST /api/demo/investigate</code> with <code>{"{"}"problem": "..."{"}"}</code> (20 to 600 characters) investigates a fresh problem. <code>POST /api/demo/evaluate</code> with <code>{"{}"}</code> evaluates the preconfigured sample submission, or send your own <code>repository</code> and <code>claims</code>. Both run the real pipeline, need no cookie or account, and store nothing. A <code>GET</code> on either address describes the call.</p>
-      <p>A run takes 10 to 60 seconds. Within about 20 seconds the answer is the result. After that it is HTTP 202 with a <code>statusUrl</code>: poll it every 10 seconds until <code>status</code> is <code>done</code> or <code>failed</code>. Errors are JSON with <code>error</code>, <code>code</code> and <code>retryable</code>. The first request after a long quiet spell can be cut off with an empty 504; send it once more. Limits: 5 runs per address per day for each kind, and 2 at a time.</p>
-      <ProgramAccess />
       <h2>What a pass looks like</h2>
       <ul>
         <li>No score appears for a criterion that has no evidence. It says Unknown, and says what evidence is missing.</li>
