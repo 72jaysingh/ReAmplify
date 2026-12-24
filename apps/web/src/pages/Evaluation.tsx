@@ -3,7 +3,7 @@ import type { DecisionRecord } from "@reamplify/core";
 import type { Evaluation } from "@reamplify/server";
 import { api, describeError } from "../api";
 import { href } from "../router";
-import { AiNotice, Chip, Field, Level, Notice, StatusChip, fmtDate, useAsync } from "../ui";
+import { AiNotice, Chip, Field, LoadError, Level, Loading, Notice, PageHead, StatusChip, fmtDate, useAsync } from "../ui";
 import { DossierView } from "../Dossier";
 import { ARTIFACT_LABEL } from "./Competitions";
 import { REC_LABEL } from "./Round";
@@ -26,8 +26,8 @@ export function EvaluationPage({ id }: { id: string }) {
   const [appealer, setAppealer] = useState("");
   const [err, setErr] = useState<string | null>(null);
 
-  if (q.error) return <Notice kind="error">{q.error}</Notice>;
-  if (!q.data) return <p className="busy">Loading…</p>;
+  if (q.error) return <LoadError message={q.error} onRetry={q.reload} />;
+  if (!q.data) return <Loading>Loading the evaluation</Loading>;
   const { evaluation: e, decision: d } = q.data;
   const rec = REC_LABEL[e.recommendation.recommendation];
 
@@ -52,56 +52,56 @@ export function EvaluationPage({ id }: { id: string }) {
   }
 
   return (
-    <div>
-      <p><a href={href("evaluator", "rounds", e.roundId)}>← Round</a></p>
-      <h1>Evaluation</h1>
-      <p className="small muted">Generated {fmtDate(e.generatedAt)}. A recommendation is never a decision: a person records that below.</p>
+    <div className="wk">
+      <PageHead back={{ href: href("evaluator", "rounds", e.roundId), label: "Round" }} title="Evaluation" lede={<>Generated {fmtDate(e.generatedAt)}. A recommendation is never a decision: a person records that.</>} />
       <AiNotice />
 
-      <div className={`ruling ${rec?.tone ?? "unknown"}`}>
-        <div className="label" style={{ color: "inherit" }}>Recommendation · not final</div>
-        <div className="verdict">{rec?.text ?? e.recommendation.recommendation}</div>
-        <div className="body">
-          {e.recommendation.reasons.length > 0 && <ul>{[...new Set(e.recommendation.reasons)].map((r, i) => <li key={i}>{r}</li>)}</ul>}
-          {e.recommendation.reviewFlags.length > 0 && (<><strong>For the reviewer</strong><ul>{[...new Set(e.recommendation.reviewFlags)].map((r, i) => <li key={i}>{r}</li>)}</ul></>)}
-        </div>
+      <div className="eval-top">
+        <section className={`ruling ${rec?.tone ?? "unknown"}`} aria-label="Recommendation from the system">
+          <div className="label" style={{ color: "inherit" }}>Recommendation · not final</div>
+          <div className="verdict">{rec?.text ?? e.recommendation.recommendation}</div>
+          <div className="body">
+            {e.recommendation.reasons.length > 0 && <ul>{[...new Set(e.recommendation.reasons)].map((r, i) => <li key={i}>{r}</li>)}</ul>}
+            {e.recommendation.reviewFlags.length > 0 && (<><strong>For the reviewer</strong><ul>{[...new Set(e.recommendation.reviewFlags)].map((r, i) => <li key={i}>{r}</li>)}</ul></>)}
+          </div>
+        </section>
+
+        <section className="wk-panel decision" aria-labelledby="decision-title">
+          <h2 id="decision-title">Decision</h2>
+          <p className="small muted">Made by a named person, recorded apart from the recommendation.</p>
+          {d?.humanDecision ? (
+            <div>
+              <p><Chip tone="info">Decided: {d.humanDecision.decision}</Chip> by <strong>{d.humanDecision.decidedBy}</strong> on {fmtDate(d.humanDecision.decidedAt)}. {d.overridden ? <Chip tone="unknown">Differs from the recommendation</Chip> : null}</p>
+              <p className="pre">{d.humanDecision.reason}</p>
+              <p className="small muted">Recorded against rubric <span className="mono">{d.rubricHash.slice(0, 10)}</span> version {d.rubricVersion}.</p>
+            </div>
+          ) : (
+            <form onSubmit={(ev) => { ev.preventDefault(); void decide(); }}>
+              <p>No decision recorded. Nothing is final until a named person records one.</p>
+              <div className="grid2">
+                <Field label="Your name"><input type="text" value={by} onChange={(x) => setBy(x.target.value)} /></Field>
+                <Field label="Decision"><select value={decision} onChange={(x) => setDecision(x.target.value as typeof decision)}><option value="advance">Advance</option><option value="hold">Hold</option><option value="decline">Decline</option></select></Field>
+              </div>
+              <Field label="Reason (required)"><textarea value={reason} onChange={(x) => setReason(x.target.value)} /></Field>
+              <button className="btn" type="submit" disabled={!by.trim() || !reason.trim()}>Record decision</button>
+            </form>
+          )}
+          {err && <Notice kind="error">{err}</Notice>}
+          {d && d.appeals.length > 0 && (<><h3>Appeals</h3><ul>{d.appeals.map((a) => <li key={a.id}><strong>{a.openedBy}</strong> ({fmtDate(a.openedAt)}): {a.grounds}</li>)}</ul></>)}
+          {d?.humanDecision && (
+            <details>
+              <summary>Open an appeal</summary>
+              <form onSubmit={(ev) => { ev.preventDefault(); void appeal(); }}>
+                <Field label="Who is appealing"><input type="text" value={appealer} onChange={(x) => setAppealer(x.target.value)} /></Field>
+                <Field label="Grounds"><textarea value={grounds} onChange={(x) => setGrounds(x.target.value)} /></Field>
+                <button className="btn secondary" type="submit" disabled={!appealer.trim() || !grounds.trim()}>Open appeal</button>
+              </form>
+            </details>
+          )}
+        </section>
       </div>
 
       {e.warnings.length > 0 && <Notice kind="warn"><strong>Limits of this run</strong><ul>{[...new Set(e.warnings)].map((w, i) => <li key={i}>{w}</li>)}</ul></Notice>}
-
-      <div className="card">
-        <h2>Decision</h2>
-        {d?.humanDecision ? (
-          <div>
-            <p><Chip tone="info">Decided: {d.humanDecision.decision}</Chip> by <strong>{d.humanDecision.decidedBy}</strong> on {fmtDate(d.humanDecision.decidedAt)}. {d.overridden ? <Chip tone="unknown">Differs from the recommendation</Chip> : null}</p>
-            <p className="pre">{d.humanDecision.reason}</p>
-            <p className="small muted">Recorded against rubric <span className="mono">{d.rubricHash.slice(0, 10)}</span> version {d.rubricVersion}.</p>
-          </div>
-        ) : (
-          <form onSubmit={(ev) => { ev.preventDefault(); void decide(); }}>
-            <p>No decision recorded. Nothing is final until a named person records one.</p>
-            <div className="grid2">
-              <Field label="Your name"><input type="text" value={by} onChange={(x) => setBy(x.target.value)} /></Field>
-              <Field label="Decision"><select value={decision} onChange={(x) => setDecision(x.target.value as typeof decision)}><option value="advance">Advance</option><option value="hold">Hold</option><option value="decline">Decline</option></select></Field>
-            </div>
-            <Field label="Reason (required)"><textarea value={reason} onChange={(x) => setReason(x.target.value)} /></Field>
-            <button className="btn" type="submit" disabled={!by.trim() || !reason.trim()}>Record decision</button>
-          </form>
-        )}
-        {err && <Notice kind="error">{err}</Notice>}
-        {d && d.appeals.length > 0 && (<><h3>Appeals</h3><ul>{d.appeals.map((a) => <li key={a.id}><strong>{a.openedBy}</strong> ({fmtDate(a.openedAt)}): {a.grounds}</li>)}</ul></>)}
-        {d?.humanDecision && (
-          <details>
-            <summary>Open an appeal</summary>
-            <form onSubmit={(ev) => { ev.preventDefault(); void appeal(); }}>
-              <Field label="Who is appealing"><input type="text" value={appealer} onChange={(x) => setAppealer(x.target.value)} /></Field>
-              <Field label="Grounds"><textarea value={grounds} onChange={(x) => setGrounds(x.target.value)} /></Field>
-              <button className="btn secondary" type="submit" disabled={!appealer.trim() || !grounds.trim()}>Open appeal</button>
-            </form>
-          </details>
-        )}
-      </div>
-
       <div className="card">
         <h2>Artifacts</h2>
         <table>
@@ -162,7 +162,7 @@ export function EvaluationPage({ id }: { id: string }) {
         </div>
       )}
 
-      {e.dossier ? <><h2>Quality of the problem and solution</h2><DossierView dossier={e.dossier} /></> : null}
+      {e.dossier ? <><h2>Quality of the problem and solution</h2><DossierView dossier={e.dossier} embedded /></> : null}
     </div>
   );
 }

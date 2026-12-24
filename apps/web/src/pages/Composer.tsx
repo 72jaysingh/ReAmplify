@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useState, type DragEvent } from "react";
 import { api, describeError } from "../api";
-import { Field, Notice } from "../ui";
+import { Chip, Field, Notice } from "../ui";
 import { extractFromFile, guessPastedFormat, type Format } from "../extract";
 interface Report {
   fileName: string; format: Format; totalRows: number; imported: number;
@@ -8,8 +8,9 @@ interface Report {
 }
 interface ImportResponse { report: Report; stored: number; flaggedRecords?: number; duplicateGroups: number }
 /**
- * One place to bring problem statements in: type or paste, or choose a Word, PDF, CSV, JSON, Markdown, text or HTML file.
+ * One place to bring problem statements in: type or paste, or choose (or drop) a Word, PDF, CSV, JSON, Markdown, text or HTML file.
  * The format is detected, so the usual case needs no settings. Source, kind and terms sit under "Settings".
+ * The kind choice is two cards because it is the one choice that changes what a record may be used for.
  */
 export function Composer({ onDone }: { onDone: () => void }) {
   const [text, setText] = useState("");
@@ -25,6 +26,7 @@ export function Composer({ onDone }: { onDone: () => void }) {
   const [fields, setFields] = useState<string[]>([]);
   const [titleField, setTitleField] = useState("");
   const [urlField, setUrlField] = useState("");
+  const [dragging, setDragging] = useState(false);
   async function onFile(f: File | undefined) {
     if (!f) return;
     setResult(null);
@@ -39,6 +41,11 @@ export function Composer({ onDone }: { onDone: () => void }) {
     } catch (e) {
       setError(describeError(e));
     }
+  }
+  function onDrop(e: DragEvent<HTMLLabelElement>) {
+    e.preventDefault();
+    setDragging(false);
+    void onFile(e.dataTransfer.files[0]);
   }
   async function submit(withProfile: boolean) {
     setBusy(true);
@@ -68,18 +75,34 @@ export function Composer({ onDone }: { onDone: () => void }) {
   return (
     <div className="composer">
       <form onSubmit={(e) => { e.preventDefault(); void submit(false); }}>
-        <Field label="Your problem statement" hint="Type or paste one problem or many. Separate several with a line of three dashes. A JSON export pasted here is read as JSON.">
-          <textarea value={text} onChange={(e) => { setText(e.target.value); if (fileName) setFileName(""); }} rows={7} />
-        </Field>
-        <Field label="Or choose a file" hint="Word (.docx), PDF, CSV, JSON, Markdown, text or saved HTML, up to 10 MB. The file is read in your browser and only its text is sent.">
-          <input type="file" accept=".docx,.pdf,.csv,.json,.ndjson,.jsonl,.md,.markdown,.txt,.html,.htm" onChange={(e) => void onFile(e.target.files?.[0])} />
-        </Field>
-        {note && <p className="small muted">{note}</p>}
-        <fieldset className="kind">
-          <legend>What are these?</legend>
-          <label className="check"><input type="radio" name="kind" checked={kind === "hypothesis"} onChange={() => setKind("hypothesis")} />My own idea or assumption. Kept as a hypothesis, never as evidence.</label>
-          <label className="check"><input type="radio" name="kind" checked={kind === "documented_observation"} onChange={() => setKind("documented_observation")} />Records from a source: complaints, posted problem statements, interview notes.</label>
-        </fieldset>
+        <div className="cmp-grid">
+          <div className="cmp-write">
+            <Field label="Your problem statement" hint="Type or paste one problem or many. Separate several with a line of three dashes. A JSON export pasted here is read as JSON.">
+              <textarea value={text} onChange={(e) => { setText(e.target.value); if (fileName) setFileName(""); }} rows={9} />
+            </Field>
+          </div>
+          <div className="cmp-side">
+            <label className={dragging ? "drop over" : "drop"} onDragOver={(e) => { e.preventDefault(); setDragging(true); }} onDragLeave={() => setDragging(false)} onDrop={onDrop}>
+              <span className="drop-title">Or choose a file</span>
+              <input type="file" accept=".docx,.pdf,.csv,.json,.ndjson,.jsonl,.md,.markdown,.txt,.html,.htm" onChange={(e) => void onFile(e.target.files?.[0])} />
+              <small>Word (.docx), PDF, CSV, JSON, Markdown, text or saved HTML, up to 10 MB. You can also drop a file here. The file is read in your browser and only its text is sent.</small>
+            </label>
+            {note && <p className="small muted">{note}</p>}
+            <fieldset className="kind">
+              <legend>What are these?</legend>
+              <label className={kind === "hypothesis" ? "pick on" : "pick"}>
+                <input type="radio" name="kind" checked={kind === "hypothesis"} onChange={() => setKind("hypothesis")} />
+                <span className="pick-body"><strong>My own idea or assumption.</strong> Kept as a hypothesis, never as evidence.</span>
+                <Chip tone="hypothesis">Never evidence</Chip>
+              </label>
+              <label className={kind === "documented_observation" ? "pick on" : "pick"}>
+                <input type="radio" name="kind" checked={kind === "documented_observation"} onChange={() => setKind("documented_observation")} />
+                <span className="pick-body"><strong>Records from a source:</strong> complaints, posted problem statements, interview notes.</span>
+                <Chip tone="verified">Can back a score</Chip>
+              </label>
+            </fieldset>
+          </div>
+        </div>
         <details className="settings">
           <summary>Settings</summary>
           <div className="grid2">
@@ -96,7 +119,10 @@ export function Composer({ onDone }: { onDone: () => void }) {
             <textarea value={licenseNote} onChange={(e) => setLicenseNote(e.target.value)} style={{ minHeight: 64 }} />
           </Field>
         </details>
-        <button className="btn" type="submit" disabled={!canSubmit}>{busy ? "Adding…" : "Add to my problems"}</button>
+        <div className="cmp-actions">
+          <button className="btn" type="submit" disabled={!canSubmit}>{busy ? "Adding…" : "Add to my problems"}</button>
+          {fileName ? <span className="small muted">Ready to add: <span className="mono">{fileName}</span></span> : null}
+        </div>
       </form>
       {error && <Notice kind="error">{error}</Notice>}
       {result?.report.needsMapping && (

@@ -51,6 +51,53 @@ export function Empty({ children }: { children: ReactNode }) {
   return <div className="empty">{children}</div>;
 }
 
+/** Top of a working page: optional way back, the one h1, one sentence of context. */
+export function PageHead({ title, lede, back, tags }: { title: ReactNode; lede?: ReactNode; back?: { href: string; label: string }; tags?: ReactNode }) {
+  return (
+    <header className="pg-head">
+      {back ? <a className="pg-back" href={back.href}>{back.label}</a> : null}
+      {tags ? <div className="row pg-tags">{tags}</div> : null}
+      <h1>{title}</h1>
+      {lede ? <p className="lede">{lede}</p> : null}
+    </header>
+  );
+}
+
+/** Shown while data loads. Three dots plus words, announced politely to screen readers. */
+export function Loading({ children = "Loading" }: { children?: ReactNode }) {
+  return (
+    <p className="wk-loading" role="status">
+      <span className="dots" aria-hidden="true"><i /><i /><i /></span>
+      {children}
+    </p>
+  );
+}
+
+/** A failed load: the message and a way to try again. */
+export function LoadError({ message, onRetry }: { message: string; onRetry?: () => void }) {
+  return (
+    <div className="notice error" role="alert">
+      <div>{message}</div>
+      {onRetry ? <button type="button" className="btn secondary small" onClick={onRetry}>Try again</button> : null}
+    </div>
+  );
+}
+
+/** Three or more mutually exclusive choices in one row. Real radio inputs, so arrow keys and screen readers work. */
+export function Segmented<T extends string>({ name, label, value, options, onChange }: { name: string; label: string; value: T; options: { value: T; label: string }[]; onChange: (v: T) => void }) {
+  return (
+    <fieldset className="choice">
+      <legend className="sr-only">{label}</legend>
+      {options.map((o) => (
+        <label key={o.value} className={value === o.value ? "on" : ""}>
+          <input type="radio" name={name} value={o.value} checked={value === o.value} onChange={() => onChange(o.value)} />
+          <span>{o.label}</span>
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+
 export function Level({ level, max = 4 }: { level: number; max?: number }) {
   return (
     <span className="level" role="img" aria-label={`Level ${level} of ${max}`}>
