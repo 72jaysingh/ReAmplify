@@ -55,6 +55,8 @@ export interface AppDeps {
   collectKeys?: CollectKeys;
   /** Reported by /api/health so a visitor is not told a hosted service is a local one. */
   mode?: "local" | "hosted";
+  /** Counts one demo run against its limits. Returns a refusal to send, or null to go ahead. Called only for a new run, never for a repeat. */
+  limitDemo?: (c: Context, kind: "investigate" | "evaluate") => Promise<{ error: string; code: string } | null>;
   /** How long a demo request waits for its result before answering 202 with a job to poll. */
   jobWaitMs?: number;
 }
@@ -180,13 +182,33 @@ export function createApp(deps: AppDeps): Hono {
   };
   const JOB_LOST_MS = 4 * 60_000;
   type Job = { id: string; kind: "investigate" | "evaluate"; status: "running" | "done" | "failed"; startedAt: string; finishedAt?: string; result?: unknown; error?: { code: string; error: string } };
-  async function runAsJob(c: Context, kind: Job["kind"], work: () => Promise<unknown>) {
+  /** Answers for an existing job: the result when done, 202 while running. Used when the same request is sent again. */
+  function jobReply(c: Context, job: Job) {
+    const statusUrl = `${publicOrigin(c)}/api/demo/jobs/${job.id}`;
+    if (job.status === "done") return c.json({ jobId: job.id, status: "done", statusUrl, repeated: true, ...(job.result as object) });
+    c.header("retry-after", "10");
+    return c.json({ jobId: job.id, status: "running", statusUrl, retryAfterSeconds: 10, repeated: true, message: `The same request is already running. GET ${statusUrl} every 10 seconds until status is done or failed.` }, 202);
+  }
+  async function runAsJob(c: Context, kind: Job["kind"], work: () => Promise<unknown>, input: unknown = null) {
+    // The same request sent again within 10 minutes (a client retrying after a timeout) gets the job already started, not a second run.
+    const caller = (c.req.header("x-forwarded-for") ?? "local").split(",")[0]?.trim() ?? "local";
+    const key = `key_${(await sha256Hex(`${kind}|${caller}|${JSON.stringify(input)}`)).slice(0, 24)}`;
+    const prior = await deps.store.get<{ jobId: string; at: number }>(JOBS_ORG, "demo-keys", key);
+    if (prior && Date.now() - prior.at < 10 * 60_000) {
+      const existing = await deps.store.get<Job>(JOBS_ORG, "demo", prior.jobId);
+      const lost = existing?.status === "running" && Date.now() - new Date(existing.startedAt).getTime() > JOB_LOST_MS;
+      if (existing && existing.status !== "failed" && !lost) return jobReply(c, existing);
+    }
+    const refused = deps.limitDemo ? await deps.limitDemo(c, kind) : null;
+    if (refused) return c.json({ ...refused, retryable: false }, 429);
     const id = `job_${(await sha256Hex(`${kind}|${Date.now()}|${Math.random()}`)).slice(0, 20)}`;
     const job: Job = { id, kind, status: "running", startedAt: new Date().toISOString() };
     await deps.store.put(JOBS_ORG, "demo", id, job);
+    await deps.store.put(JOBS_ORG, "demo-keys", key, { jobId: id, at: Date.now() });
+    console.log(JSON.stringify({ event: "demo_job_started", kind, jobId: id }));
     const statusUrl = `${publicOrigin(c)}/api/demo/jobs/${id}`;
     const finished = work().then(
-      async (result) => { const done: Job = { ...job, status: "done", finishedAt: new Date().toISOString(), result }; await deps.store.put(JOBS_ORG, "demo", id, done).catch(() => undefined); return done; },
+      async (result) => { const done: Job = { ...job, status: "done", finishedAt: new Date().toISOString(), result }; await deps.store.put(JOBS_ORG, "demo", id, done).catch(() => undefined); console.log(JSON.stringify({ event: "demo_job_done", kind, jobId: id, ms: Date.now() - new Date(job.startedAt).getTime() })); return done; },
       async (e: unknown) => {
         const http = e instanceof HttpError ? { code: e.status === 429 ? "busy" : "rejected", error: e.message } : null;
         const failed: Job = { ...job, status: "failed", finishedAt: new Date().toISOString(), error: http ?? { code: "run_failed", error: `The run failed: ${e instanceof Error ? e.message.slice(0, 200) : String(e)}. Nothing was stored. Retry in a minute.` } };
@@ -361,7 +383,7 @@ export function createApp(deps: AppDeps): Hono {
         investigateProblem({ problem, corpus: new Corpus(libraryRecords), rubric: ZECODE_PROBLEM_DISCOVERY_RUBRIC, model: new BudgetedModel(model, { maxCalls: deps.maxModelCallsPerRun ?? 30 }), now: now(), ...(deps.search ? { search: deps.search, fetchPage: pageFetcher } : {}) }),
       );
       return { demo: true, stored: false, ...dossier };
-    });
+    }, b);
   });
   // ---------- demo evaluation: the real pipeline on a preconfigured competition ----------
   const DemoEvaluateSchema = z.object({
@@ -394,7 +416,7 @@ export function createApp(deps: AppDeps): Hono {
     return runAsJob(c, "evaluate", async () => {
     const r = await runSample("demo", b, related);
     return { demo: true, stored: false, round: { name: r.round.roundName, requiredArtifacts: r.round.requiredArtifacts, rubric: r.round.rubric.criteria }, submission: { team: r.sub.team, claims: r.sub.claims, repository: r.sub.artifacts.find((a) => a.type === "github_repository")?.url }, evaluation: r.evaluation, decision: r.decision };
-    });
+    }, b);
   });
   // The same run inside the visitor's own workspace, so the normal evaluation page and decision form work on it.
   app.post("/api/sample/evaluation", async (c) => {

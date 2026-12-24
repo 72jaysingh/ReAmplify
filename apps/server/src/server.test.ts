@@ -588,3 +588,43 @@ describe("demo evaluation and jobs", () => {
     expect(got.body.decision).toBeTruthy();
   });
 });
+describe("demo retries", () => {
+  it("sending the same request again while it runs returns the same job instead of starting a second run", async () => {
+    let calls = 0;
+    const inner = honestModel();
+    const slow = { id: "slow", generate: async (req: Parameters<typeof inner.generate>[0]) => { calls++; await new Promise((r) => setTimeout(r, 40)); return inner.generate(req); } };
+    const page = async (url: string) => ({ sourceId: `web:${new URL(url).host}:abc123abc123`, sourceName: "Stub", sourceUrl: url, accessMethod: "public-fetch" as const, retrievedAt: T.toISOString(), contentHash: "a".repeat(64), fileHash: "b".repeat(64), rowIndex: 0, licenseNote: "x", flags: [] as string[], fields: { title: "Stub", text: "Night nurses re-enter the same patient notes into two systems on every shift." } });
+    const { call } = client({ model: slow as never, jobWaitMs: 10, search: { search: async () => [{ title: "S", url: "https://stub.example/p", snippet: "s" }] }, fetchPage: page });
+    const body = { problem: "Hospital night nurses lose forty minutes each shift re-entering the same notes." };
+    const a = await call("POST", "/api/demo/investigate", body);
+    const b = await call("POST", "/api/demo/investigate", body);
+    expect(a.status).toBe(202);
+    expect(b.body.jobId).toBe(a.body.jobId);
+    expect(b.body.repeated).toBe(true);
+    for (let i = 0; i < 100; i++) { if ((await call("GET", `/api/demo/jobs/${a.body.jobId}`)).body.status === "done") break; await new Promise((r) => setTimeout(r, 30)); }
+    const callsAfterFirst = calls;
+    const c = await call("POST", "/api/demo/investigate", body);
+    expect(c.status).toBe(200);
+    expect(c.body.jobId).toBe(a.body.jobId);
+    expect(calls).toBe(callsAfterFirst);
+    const other = await call("POST", "/api/demo/investigate", { problem: "Warehouse pickers walk long routes because bins are not slotted by how often they are ordered." });
+    expect(other.body.jobId).not.toBe(a.body.jobId);
+  });
+});
+describe("demo limits", () => {
+  it("counts a run once, not its repeats, refuses with 429 at the limit, and does not count a request that fails validation", async () => {
+    let counted = 0;
+    const limitDemo = async () => (++counted > 2 ? { error: "limit", code: "daily_limit_ip" } : null);
+    const { call } = client({ limitDemo, repoProvider: async () => ({ dir: repoRoot, cleanup: async () => undefined }) });
+    expect((await call("POST", "/api/demo/evaluate", { repository: "https://gitlab.com/a/b" })).status).toBe(400);
+    expect(counted).toBe(0);
+    const a = await call("POST", "/api/demo/evaluate", {});
+    expect(a.status).toBe(200);
+    expect((await call("POST", "/api/demo/evaluate", {})).body.repeated).toBe(true);
+    expect(counted).toBe(1);
+    expect((await call("POST", "/api/demo/evaluate", { claims: ["Exports chaseLateInvoices."] })).status).toBe(200);
+    const refused = await call("POST", "/api/demo/evaluate", { claims: ["Has a README file."] });
+    expect(refused.status).toBe(429);
+    expect(refused.body.code).toBe("daily_limit_ip");
+  });
+});

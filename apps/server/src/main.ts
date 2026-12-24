@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+﻿import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
@@ -85,6 +85,17 @@ const corpus = hosted ? new PostgresCorpus(getPool) : new FileCorpus(resolve(dat
 const api = createApp({
   allowedHosts: hosted ? null : undefined,
   mode: hosted ? "hosted" : "local",
+  ...(hosted ? { limitDemo: async (c: { req: { header(n: string): string | undefined } }, kind: "investigate" | "evaluate") => {
+    // A program with no browser: no workspace, no cookie. Limited by address and by a separate daily total, so it cannot drain the budget.
+    const ip = (c.req.header("x-forwarded-for") ?? "").split(",")[0]?.trim().slice(0, 64) || "unknown";
+    const pool = await getPool();
+    const mine = await countUse(pool, `demo-ip-${kind}`, ip, Number(process.env.REAMPLIFY_DAILY_DEMO_PER_IP ?? 5));
+    if (!mine.allowed) return { error: "This address has used its daily runs of this demo endpoint. Try again tomorrow, or use the app in a browser.", code: "daily_limit_ip" };
+    const all = await countUse(pool, `demo-global-${kind}`, "all", Number(process.env.REAMPLIFY_DAILY_DEMO_GLOBAL ?? 100));
+    if (!all.allowed) return { error: "This demo endpoint has reached its daily total. Try again tomorrow.", code: "daily_limit_global" };
+    return null;
+  } } : {}),
+  ...(process.env.REAMPLIFY_JOB_WAIT_MS ? { jobWaitMs: Number(process.env.REAMPLIFY_JOB_WAIT_MS) } : {}),
   store,
   corpus,
   ...(process.env.COLLECT_TOKEN ? { collectToken: process.env.COLLECT_TOKEN } : {}),
@@ -93,6 +104,7 @@ const api = createApp({
   model: buildModel(), search, searchLabel: search ? `tavily (${search.mode})` : "not configured",
 });
 const root = new Hono();
+// TEMPORARY, preview only: measures where the hosting service cuts off a slow response. Removed after the measurement.
 root.use("*", securityHeaders());
 if (hosted) {
   const perWorkspace = Number(process.env.REAMPLIFY_DAILY_AI_PER_WORKSPACE ?? 5);
@@ -100,17 +112,8 @@ if (hosted) {
   root.use("/api/*", async (c, next) => {
     const method = c.req.method;
     if (method === "GET" || method === "HEAD" || method === "OPTIONS") return next();
-    if (c.req.path === "/api/demo/investigate" || c.req.path === "/api/demo/evaluate") {
-      // A program with no browser: no workspace, no cookie. Limited by address and by a separate daily total, so it cannot drain the budget.
-      const ip = (c.req.header("x-forwarded-for") ?? "").split(",")[0]?.trim().slice(0, 64) || "unknown";
-      const pool = await getPool();
-      const kind = c.req.path.endsWith("evaluate") ? "evaluate" : "investigate";
-      const mine = await countUse(pool, `demo-ip-${kind}`, ip, Number(process.env.REAMPLIFY_DAILY_DEMO_PER_IP ?? 5));
-      if (!mine.allowed) return c.json({ error: "This address has used its daily runs of the demo endpoint. Try again tomorrow, or use the app in a browser.", code: "daily_limit_ip" }, 429);
-      const all = await countUse(pool, `demo-global-${kind}`, "all", Number(process.env.REAMPLIFY_DAILY_DEMO_GLOBAL ?? 100));
-      if (!all.allowed) return c.json({ error: "The demo endpoint has reached its daily total. Try again tomorrow.", code: "daily_limit_global" }, 429);
-      return next();
-    }
+    // Demo runs are counted inside the app, after a repeated request has been matched to its job, so a retry does not use up a run.
+    if (c.req.path === "/api/demo/investigate" || c.req.path === "/api/demo/evaluate") return next();
     if (c.req.path === "/api/csrf" || c.req.path === "/api/csrf/clear" || c.req.path === "/api/library/collect") return next();
     const ws = workspaceOf(c);
     if (!ws) return c.json({ error: "Your browser has no workspace yet. Allow the necessary storage in Cookie settings, then try again.", code: "workspace_required" }, 400);

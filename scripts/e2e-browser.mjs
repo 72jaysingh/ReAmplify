@@ -69,7 +69,7 @@ check("evidence ledger entries start collapsed", (await page.locator("details.ev
 const firstLink = page.locator("table a.mono").first();
 if (await firstLink.count()) {
   await firstLink.click();
-  check("clicking a criterion's evidence id opens that ledger entry", (await page.locator("details.ev[open]").count()) === 1);
+  check("clicking a criterion's evidence id opens that ledger entry", await page.waitForFunction(() => document.querySelectorAll("details.ev[open]").length === 1, null, { timeout: 3000 }).then(() => true, () => false));
 }
 await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
 await page.waitForTimeout(300);
@@ -188,7 +188,7 @@ check("keyboard focus shows an outline", /solid 3px/.test(outline), outline);
   const sampleHtml = await (await p.request.get(base + "/sample")).text();
   check("/sample holds the recorded result as plain HTML, before any script runs", /<table/.test(sampleHtml) && /Requires further investigation/.test(sampleHtml) && /Unknown/.test(sampleHtml));
   const guideHtml = await (await p.request.get(base + "/guide")).text();
-  check("/guide is a real page that documents the demo endpoint", /api\/demo\/investigate/.test(guideHtml));
+  check("/guide is a real page of plain HTML (the program call is documented in /llms.txt and by GET /api/demo/*)", /How to test ReAmplify/.test(guideHtml) && /llms\.txt/.test(guideHtml));
   await p.goto(base + "/sample", { waitUntil: "networkidle" });
   check("opening /sample in a browser shows the interactive sample page", await p.getByText(/This is a recording, not a live run/).waitFor({ timeout: 10000 }).then(() => true, () => false));
   const demoInfo = await (await p.request.get(base + "/api/demo/investigate")).json();
@@ -254,7 +254,7 @@ check("keyboard focus shows an outline", /solid 3px/.test(outline), outline);
   await p.goto(base + "/", { waitUntil: "networkidle" });
   await p.getByRole("button", { name: "Only necessary" }).click();
   check("landing page states the idea", await p.getByRole("heading", { level: 1, name: /says unknown when it does not know/ }).isVisible());
-  check("landing page labels its illustration as not a real result", await p.getByText(/Illustration of the idea, not a real result/).isVisible());
+  check("landing page labels its illustration as not a real result", await p.getByText(/Illustration, not a result/).isVisible());
   check("landing page lists what is in development", await p.getByRole("heading", { name: "In development" }).isVisible());
   await p.screenshot({ path: join(shots, "08-landing-desktop.png"), fullPage: true });
   await p.getByRole("link", { name: "Judge a problem" }).click();
