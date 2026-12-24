@@ -1,8 +1,11 @@
 <div align="center">
 
-### ReAmplify
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/brand/reamplify-logo-with-name-on-dark.svg">
+  <img src="assets/brand/reamplify-logo-with-name.svg" alt="ReAmplify" width="240">
+</picture>
 
-**Innovation Intelligence and Evaluation Platform** *(working name)*
+**Innovation Intelligence and Evaluation Platform**
 
 **Decide it. Verify it. Show the evidence.**
 

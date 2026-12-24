@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Working name: ReAmplify. Source of truth for scope: `docs/PROJECT_CONTEXT.json`. Build plan: `docs/PLAN.md`. Open items: `docs/PENDING.md`.
+Product name: ReAmplify (final). Source of truth for scope: `docs/PROJECT_CONTEXT.json`. Build plan: `docs/PLAN.md`. Open items: `docs/PENDING.md`.
 
 ## Read first
 1. `docs/PROJECT_CONTEXT.json`, especially `non_negotiable_product_principles` and `scope_and_open_risks`.
@@ -35,7 +35,8 @@ Do not commit until the user has accepted the work. `.kiro/steering/` is git-ign
 
 ## README is the target
 
-README.md is written as the finished product and drives the build. Its format follows the owner's README standard (global steering eadme-standard).
+README.md is written as the finished product and drives the build. Its format follows the owner's README standard (global steering 
+eadme-standard).
 - Every claim in it must become true. `docs/README_CLAIMS.md` records the status of each claim. Update the row in the same commit that changes the code.
 - Change the README when a decision changes. Do not leave a claim that the code will not meet.
 - Never add invented numbers, benchmarks or screenshots of screens that do not exist.

@@ -19,7 +19,7 @@
 
 Known limits found while building: web search is not configured, so technical and market criteria usually stay unknown. Duplicate detection is word overlap only. The 0.8 duplicate threshold and the example rubric thresholds are unvalidated placeholders. Static reading reaches technology level 2 and claim status "partly verified" at most.
 
-Working name only. Source of truth for product scope: `docs/PROJECT_CONTEXT.json`.
+Product name: ReAmplify (final). Source of truth for product scope: `docs/PROJECT_CONTEXT.json`.
 Status: **draft for approval**. Nothing below is built yet. Items marked `UNVERIFIED` have not been checked against a source this session and must be checked before use.
 
 ## 1. Decisions that block the build
@@ -29,7 +29,7 @@ Status: **draft for approval**. Nothing below is built yet. Items marked `UNVERI
 | D1 | Amplify generation | **Resolved: Gen 3.** The rules say "the new AWS Amplify". See `docs/SUBMISSION_CHECKLIST.md` | Done |
 | D2 | Deadline and judging | **Resolved:** due Jan 15, 2027 11:59 p.m. PT. Judging Jan 16 to Feb 12, finalist revisions in the week of Feb 1. The app must stay live throughout | Done |
 | D3 | MVP boundary | **Resolved: no cut.** Two more developers join. Submit first, label unfinished capabilities In development, roll out after | Done |
-| D4 | Final product name. | Resource tags, package names, domain. | You (can stay `reamplify` until then) |
+| D4 | Final product name. | **Resolved: ReAmplify.** The name is fixed (2026-12-24), so resource tags and package names stay `reamplify`. | Done |
 
 Non-blocking decisions are in `docs/PENDING.md`.
 
@@ -137,7 +137,7 @@ Attack on this proposal: it demotes "multimodal demonstration verification", whi
 
 Requirements from your standing preference: everything destroyable with one confirmed command.
 
-- Every resource tagged `Project=reamplify` (renamed with D4). Destroy targets the tag, so the other projects in the same account stay untouched. Your account holds other projects (several CLI profiles exist), and your active role has administrator access, so scoping by tag is mandatory, not optional.
+- Every resource tagged `Project=reamplify`. Destroy targets the tag, so the other projects in the same account stay untouched. Your account holds other projects (several CLI profiles exist), and your active role has administrator access, so scoping by tag is mandatory, not optional.
 - No `RemovalPolicy.RETAIN`, enforced by a test over the synthesised template.
 - No always-on billable resources: no NAT gateway, no RDS or Aurora instance, no EC2, no OpenSearch.
 - Verification workers (Phase 8) run as on-demand tasks only.

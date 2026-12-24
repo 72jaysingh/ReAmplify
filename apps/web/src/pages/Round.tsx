@@ -3,7 +3,7 @@ import { ARTIFACT_TYPES, type ArtifactType } from "@reamplify/core";
 import type { Round } from "@reamplify/server";
 import { api, describeError } from "../api";
 import { go, href } from "../router";
-import { Chip, Empty, Field, Notice, useAsync } from "../ui";
+import { Chip, Empty, Field, LoadError, Loading, Notice, PageHead, useAsync } from "../ui";
 import { ARTIFACT_LABEL } from "./Competitions";
 
 interface SubRow { id: string; team: string; createdAt: string; artifactTypes: string[]; evaluationId: string | null; recommendation: string | null; humanDecision: string | null; final: boolean }
@@ -53,49 +53,62 @@ export function RoundPage({ id }: { id: string }) {
     }
   }
 
-  if (round.error) return <Notice kind="error">{round.error}</Notice>;
-  if (!round.data) return <p className="busy">Loading…</p>;
+  if (round.error) return <LoadError message={round.error} onRetry={round.reload} />;
+  if (!round.data) return <Loading>Loading the round</Loading>;
   const r = round.data;
 
   return (
-    <div>
-      <p><a href={href("evaluator", "competitions", r.competitionId)}>← Competition</a></p>
-      <h1>{r.roundName}</h1>
-      <p className="lede">Stage: {r.stage}. Rubric <span className="mono">{r.rubric.id}</span> v{r.rubric.version}. Requires: {r.requiredArtifacts.map((a) => ARTIFACT_LABEL[a]).join(", ") || "nothing"}. Also read if present: {r.permittedArtifacts.map((a) => ARTIFACT_LABEL[a]).join(", ") || "nothing"}.</p>
+    <div className="wk">
+      <PageHead
+        back={{ href: href("evaluator", "competitions", r.competitionId), label: "Competition" }}
+        title={r.roundName}
+        lede={<>Stage: {r.stage}. Rubric <span className="mono">{r.rubric.id}</span> v{r.rubric.version}.</>}
+      />
+      <dl className="rnd-rules">
+        <div>
+          <dt>Requires</dt>
+          <dd>{r.requiredArtifacts.length ? r.requiredArtifacts.map((a) => <Chip key={a} tone="info">{ARTIFACT_LABEL[a]}</Chip>) : <span className="muted">nothing</span>}</dd>
+        </div>
+        <div>
+          <dt>Also read if present</dt>
+          <dd>{r.permittedArtifacts.length ? r.permittedArtifacts.map((a) => <Chip key={a} tone="hypothesis">{ARTIFACT_LABEL[a]}</Chip>) : <span className="muted">nothing</span>}</dd>
+        </div>
+      </dl>
 
-      <div className="card">
-        <h2>Submissions</h2>
+      <section className="wk-sec" aria-labelledby="subs-title">
+        <div className="wk-sec-head"><h2 id="subs-title">Submissions</h2></div>
         {err && <Notice kind="error">{err}</Notice>}
+        {subs.error && <LoadError message={subs.error} onRetry={subs.reload} />}
+        {subs.loading && !subs.data && <Loading>Loading submissions</Loading>}
         {subs.data?.length === 0 && <Empty>No submissions yet. Add one below.</Empty>}
         {subs.data && subs.data.length > 0 && (
-          <table>
-            <thead><tr><th>Team</th><th>Artifacts</th><th>Recommendation</th><th>Decision</th><th></th></tr></thead>
-            <tbody>
-              {subs.data.map((s) => (
-                <tr key={s.id}>
-                  <td data-label="Team"><strong>{s.team}</strong></td>
-                  <td data-label="Artifacts" className="small">{s.artifactTypes.map((a) => ARTIFACT_LABEL[a] ?? a).join(", ")}</td>
-                  <td data-label="Recommendation">{s.recommendation ? <Chip tone={REC_LABEL[s.recommendation]?.tone ?? "unknown"}>{REC_LABEL[s.recommendation]?.text ?? s.recommendation}</Chip> : <span className="muted small">Not evaluated</span>}</td>
-                  <td data-label="Decision">{s.final ? <Chip tone="info">Decided: {s.humanDecision}</Chip> : s.evaluationId ? <span className="small muted">Awaiting a person</span> : null}</td>
-                  <td>
-                    <div className="row">
-                      {s.evaluationId ? <a className="btn secondary small" href={href("evaluator", "evaluations", s.evaluationId)}>Open</a> : null}
-                      <button className="btn small" disabled={busyId !== null} onClick={() => void evaluate(s.id)}>{busyId === s.id ? "Evaluating…" : s.evaluationId ? "Re-evaluate" : "Evaluate"}</button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <ul className="subs">
+            {subs.data.map((s) => (
+              <li key={s.id} className="sub">
+                <div className="sub-main">
+                  <div className="sub-team">{s.team}</div>
+                  <div className="small muted">{s.artifactTypes.map((a) => ARTIFACT_LABEL[a] ?? a).join(", ")}</div>
+                </div>
+                <div className="sub-state">
+                  {s.recommendation ? <Chip tone={REC_LABEL[s.recommendation]?.tone ?? "unknown"}>{REC_LABEL[s.recommendation]?.text ?? s.recommendation}</Chip> : <span className="muted small">Not evaluated</span>}
+                  {s.final ? <Chip tone="info">Decided: {s.humanDecision}</Chip> : s.evaluationId ? <span className="small muted">Awaiting a person</span> : null}
+                </div>
+                <div className="row sub-act">
+                  {s.evaluationId ? <a className="btn secondary small" href={href("evaluator", "evaluations", s.evaluationId)}>Open</a> : null}
+                  <button className="btn small" disabled={busyId !== null} onClick={() => void evaluate(s.id)}>{busyId === s.id ? "Evaluating…" : s.evaluationId ? "Re-evaluate" : "Evaluate"}</button>
+                </div>
+              </li>
+            ))}
+          </ul>
         )}
         {busyId && <p className="busy small" role="status">Reading the allowed artifacts and checking the repository. This can take up to a minute.</p>}
-      </div>
+      </section>
 
-      <form className="card" onSubmit={(e) => { e.preventDefault(); void add(); }}>
+      <form className="wk-panel" onSubmit={(e) => { e.preventDefault(); void add(); }}>
         <h2>Add a submission</h2>
         <Field label="Team"><input type="text" value={team} onChange={(e) => setTeam(e.target.value)} /></Field>
         {rows.map((row, i) => (
-          <div key={i} className="card" style={{ background: "var(--paper)" }}>
+          <div key={i} className="art-card">
             <Field label="Artifact type">
               <select value={row.type} onChange={(e) => setRows((l) => l.map((x, j) => (j === i ? { ...x, type: e.target.value as ArtifactType } : x)))}>
                 {ARTIFACT_TYPES.map((t) => <option key={t} value={t}>{ARTIFACT_LABEL[t]}{allowed.has(t) ? "" : " (not used in this round)"}</option>)}
@@ -110,6 +123,7 @@ export function RoundPage({ id }: { id: string }) {
                 <textarea value={row.value} onChange={(e) => setRows((l) => l.map((x, j) => (j === i ? { ...x, value: e.target.value } : x)))} />
               </Field>
             )}
+            {!allowed.has(row.type) && <p className="small unknown-note">This round does not use this artifact type, so it will be stored and not read.</p>}
             {rows.length > 1 && <button type="button" className="linkbtn" onClick={() => setRows((l) => l.filter((_, j) => j !== i))}>Remove this artifact</button>}
           </div>
         ))}

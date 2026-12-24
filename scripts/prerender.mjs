@@ -42,7 +42,6 @@ const pages = {
 <li>Look at the <a href="/library">shared library</a>: collected public posts and earlier research that later investigations can reuse.</li>
 <li>Try <a href="/evaluator">Evaluator mode</a>: create a competition, a round and a submission, then evaluate. It ends in a recommendation a person must confirm.</li>
 </ol>
-${DEMO}
 ${open("guide")}` },
   "innovator/problems": { title: "Problems", desc: "Add problem statements by typing, pasting or uploading a file, then investigate them against a rubric.", body: `<h1>Problems (Innovator mode)</h1>
 <p>Bring in problem statements by typing or pasting text, or by choosing a Word, PDF, CSV, JSON, Markdown, text or HTML file up to 10 MB. Each one can then be investigated: four agents read the sources, a rubric engine computes the ruling, and every score points to quoted evidence. A criterion without evidence stays Unknown.</p>
