@@ -26,7 +26,7 @@ import { timingSafeEqual } from "node:crypto";
 import sampleDossier from "./samples/sample-dossier.json";
 import { SAMPLE_CLAIMS, SAMPLE_PROBLEM, SAMPLE_REPOSITORY, SAMPLE_SOLUTION, sampleCompetition, sampleRound, sampleSubmission } from "./sample-evaluation.js";
 import { evaluateSubmission, type RepoHandle } from "./evaluate.js";
-import { csrfGuard, csrfRoutes, securityHeaders } from "./security.js";
+import { csrfGuard, securityHeaders } from "./security.js";
 import type { Store } from "./store.js";
 import { CompetitionSchema, RoundSchema, SubmissionInputSchema, type Competition, type Evaluation, type Round, type Submission } from "./types.js";
 
@@ -46,7 +46,7 @@ export interface AppDeps {
   allowedHosts?: string[] | null;
   now?: () => Date;
   maxModelCallsPerRun?: number;
-  /** Require the CSRF token on every request that changes data. On by default. Tests may turn it off. */
+  /** Require the workspace header on every request that changes data (the cross-site request guard). On by default. Tests may turn it off. */
   csrf?: boolean;
   /** The shared library of collected public posts. When absent, the library routes answer with empty results. */
   corpus?: CorpusIndex;
@@ -141,7 +141,6 @@ export function createApp(deps: AppDeps): Hono {
     await next();
   });
   app.use("*", securityHeaders());
-  csrfRoutes(app);
   if (deps.csrf !== false) app.use("/api/*", csrfGuard());
   app.use("/api/*", bodyLimit({ maxSize: 6 * 1024 * 1024, onError: (c) => c.json({ error: "Request body too large." }, 413) }));
 

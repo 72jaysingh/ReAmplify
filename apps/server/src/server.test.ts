@@ -385,65 +385,47 @@ describe("FileStore", () => {
   });
 });
 
-describe("necessary cookie (CSRF) and security headers", () => {
+describe("cross-site request guard (no cookie) and security headers", () => {
   const make = () => createApp({ store: new MemoryStore(), model: honestModel(), now: () => T });
   const get = (app: ReturnType<typeof make>, path: string, headers: Record<string, string> = {}) => app.request(`${BASE}${path}`, { headers });
   const send = (app: ReturnType<typeof make>, method: string, path: string, body: unknown, headers: Record<string, string> = {}) =>
     app.request(`${BASE}${path}`, { method, headers: { ...J, ...headers }, body: JSON.stringify(body) });
-  async function session(app: ReturnType<typeof make>) {
-    const res = await get(app, "/api/csrf");
-    const setCookie = res.headers.get("set-cookie") ?? "";
-    const pair = /reamplify_csrf=[^;]+/.exec(setCookie)?.[0] ?? "";
-    const { token } = (await res.json()) as { token: string };
-    return { res, setCookie, pair, token };
-  }
+  const WS = "ws_" + "A1b2C3d4E5".repeat(3);
 
-  it("refuses requests that change data when the cookie is missing, with a message the UI can show", async () => {
+  it("refuses requests that change data when the workspace header is missing, with a message the UI can show", async () => {
     const app = make();
     const r = await send(app, "POST", "/api/problems", { text: "An idea about invoices" });
     expect(r.status).toBe(403);
     const b = (await r.json()) as { code: string; error: string };
-    expect(b.code).toBe("cookies_required");
-    expect(b.error).toMatch(/Cookie settings/);
+    expect(b.code).toBe("workspace_required");
+    expect(b.error).toMatch(/local storage/);
+    expect(b.error).not.toMatch(/cookie/i);
     expect((await send(app, "DELETE", "/api/problems/x", {})).status).toBe(403);
     expect((await send(app, "DELETE", "/api/data", { confirm: "DELETE MY DATA" })).status).toBe(403);
   });
 
-  it("sets one HttpOnly, SameSite=Strict session cookie and accepts the matching header", async () => {
+  it("accepts a well-formed workspace header and refuses a malformed one", async () => {
     const app = make();
-    const s = await session(app);
-    expect(s.token).toMatch(/^[A-Za-z0-9_-]{43}$/);
-    expect(s.setCookie).toMatch(/HttpOnly/i);
-    expect(s.setCookie).toMatch(/SameSite=Strict/i);
-    expect(s.setCookie).toMatch(/Path=\//);
-    expect(s.setCookie).not.toMatch(/Max-Age|Expires/i); // session cookie: gone when the browser closes
-    expect(s.res.headers.get("cache-control")).toBe("no-store");
-    const ok = await send(app, "POST", "/api/problems", { text: "An idea about invoices" }, { cookie: s.pair, "x-csrf-token": s.token });
-    expect(ok.status).toBe(201);
-    // asking again with the cookie returns the same token and sets no new cookie
-    const again = await get(app, "/api/csrf", { cookie: s.pair });
-    expect(((await again.json()) as { token: string }).token).toBe(s.token);
-    expect(again.headers.get("set-cookie")).toBeNull();
-  });
-
-  it("refuses a missing, mismatched or malformed token", async () => {
-    const app = make();
-    const s = await session(app);
     const body = { text: "An idea about invoices" };
-    expect((await send(app, "POST", "/api/problems", body, { cookie: s.pair })).status).toBe(403);
-    expect((await send(app, "POST", "/api/problems", body, { cookie: s.pair, "x-csrf-token": "x".repeat(43) })).status).toBe(403);
-    expect((await send(app, "POST", "/api/problems", body, { cookie: s.pair, "x-csrf-token": "short" })).status).toBe(403);
-    expect((await send(app, "POST", "/api/problems", body, { "x-csrf-token": s.token })).status).toBe(403);
-    expect((await send(app, "POST", "/api/problems", body, { cookie: "reamplify_csrf=" + "y".repeat(43), "x-csrf-token": s.token })).status).toBe(403);
+    expect((await send(app, "POST", "/api/problems", body, { "x-reamplify-workspace": WS })).status).toBe(201);
+    expect((await send(app, "POST", "/api/problems", body, { "x-reamplify-workspace": "short" })).status).toBe(403);
+    expect((await send(app, "POST", "/api/problems", body, { "x-reamplify-workspace": "ws_" + "!".repeat(30) })).status).toBe(403);
   });
 
-  it("does not require the cookie to read, and lets the page remove the cookie", async () => {
+  it("sets no cookie at all, and has no token or cookie-clearing route left", async () => {
+    const app = make();
+    const ok = await send(app, "POST", "/api/problems", { text: "An idea about invoices" }, { "x-reamplify-workspace": WS });
+    expect(ok.headers.get("set-cookie")).toBeNull();
+    const h = await get(app, "/api/health");
+    expect(h.headers.get("set-cookie")).toBeNull();
+    expect((await get(app, "/api/csrf")).status).toBe(404);
+    expect((await send(app, "POST", "/api/csrf/clear", {})).status).toBe(403);
+  });
+
+  it("does not need the header to read", async () => {
     const app = make();
     expect((await get(app, "/api/problems")).status).toBe(200);
     expect((await get(app, "/api/health")).status).toBe(200);
-    const cleared = await send(app, "POST", "/api/csrf/clear", {});
-    expect(cleared.status).toBe(200);
-    expect(cleared.headers.get("set-cookie") ?? "").toMatch(/reamplify_csrf=;|Max-Age=0|Expires=/i);
   });
 
   it("adds security headers to every response", async () => {

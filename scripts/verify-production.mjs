@@ -84,8 +84,8 @@ console.log("== normal browser");
   p.on("pageerror", (e) => errors.push(String(e)));
   p.on("console", (m) => m.type() === "error" && errors.push(m.text()));
   const step = async (name, fn) => { const t = Date.now(); let ok = false, note = ""; try { note = (await fn()) ?? ""; ok = true; } catch (e) { note = String(e).slice(0, 200); } const r = { name, status: ok ? "PASS" : "FAIL", ms: ms(t), note }; log(r, note); results.browser.push(r); return ok; };
-  await step("landing loads, cookie card floats", async () => { await p.goto(BASE + "/", { waitUntil: "networkidle" }); const pos = await p.locator(".banner").evaluate((el) => getComputedStyle(el).position); if (pos !== "fixed") throw new Error("banner is " + pos); return "position=fixed"; });
-  await step("innovator: add a fresh problem without any cookie choice", async () => {
+  await step("landing loads, no cookie card is shown", async () => { await p.goto(BASE + "/", { waitUntil: "networkidle" }); const n = await p.locator(".banner").count(); if (n !== 0) throw new Error("a cookie banner is shown"); return "no banner"; });
+  await step("innovator: add a fresh problem with nothing to accept first", async () => {
     await p.goto(BASE + "/#/innovator/problems", { waitUntil: "networkidle" });
     await p.getByLabel("Your problem statement").fill("Community libraries spend volunteer hours every month chasing overdue books with phone calls because their software sends no reminders.");
     await p.getByLabel(/Records from a source/).check();

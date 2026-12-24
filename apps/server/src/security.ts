@@ -1,61 +1,26 @@
-import { randomBytes, timingSafeEqual } from "node:crypto";
-import type { Context, MiddlewareHandler } from "hono";
-import { deleteCookie, getCookie, setCookie } from "hono/cookie";
+import type { MiddlewareHandler } from "hono";
 
-export const CSRF_COOKIE = "reamplify_csrf";
-export const CSRF_HEADER = "x-csrf-token";
-const TOKEN_SHAPE = /^[A-Za-z0-9_-]{43}$/;
+export const WORKSPACE_HEADER = "x-reamplify-workspace";
+const WORKSPACE_SHAPE = /^ws_[A-Za-z0-9]{22,48}$/;
 const UNSAFE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
-/** Paths that change no data and so need no token. */
-// The collect route carries no cookies and checks its own secret header instead.
-const EXEMPT = new Set(["/api/csrf/clear", "/api/library/collect", "/api/demo/investigate", "/api/demo/evaluate"]);
+/** Paths that change no stored data of a visitor, or carry their own secret, and so need no workspace header. */
+const EXEMPT = new Set(["/api/library/collect", "/api/demo/investigate", "/api/demo/evaluate"]);
 
-export const COOKIES_REQUIRED_MESSAGE =
-  "This action needs the necessary cookie, which was not sent. If you rejected cookies, change your choice in Cookie settings. Reading is still available.";
-
-function isHttps(c: Context): boolean {
-  return c.req.url.startsWith("https://") || c.req.header("x-forwarded-proto") === "https";
-}
-
-function sameToken(a: string, b: string): boolean {
-  const x = Buffer.from(a);
-  const y = Buffer.from(b);
-  return x.length === y.length && timingSafeEqual(x, y);
-}
+export const WORKSPACE_REQUIRED_MESSAGE =
+  "This action needs the workspace code that the page keeps in your browser's local storage, and it was not sent. Reload the page and try again. Reading is still available.";
 
 /**
- * Cross-site request forgery protection with a double-submit token.
- * The server sets one HttpOnly, SameSite=Strict cookie (a strictly necessary cookie) and hands the same value to the page
- * in a JSON body that only a same-origin script can read. Every request that changes data must send the value back in a header.
- * Without the cookie, the request is refused: this is what makes "reject cookies" a real block and not just a hidden button.
+ * Cross-site request forgery protection with no cookie.
+ * Every request that changes data must carry the workspace code in a custom header. A page on another website cannot add a
+ * custom header to a request to this site without a CORS preflight, and this server answers none, so the browser blocks it.
+ * The code is also a random secret that another website cannot read, so it cannot be guessed or replayed from elsewhere.
  */
-export function csrfRoutes(app: { get: Function; post: Function }): void {
-  app.get("/api/csrf", (c: Context) => {
-    let token = getCookie(c, CSRF_COOKIE);
-    if (!token || !TOKEN_SHAPE.test(token)) {
-      token = randomBytes(32).toString("base64url");
-      setCookie(c, CSRF_COOKIE, token, { path: "/", httpOnly: true, sameSite: "Strict", secure: isHttps(c) });
-    }
-    c.header("cache-control", "no-store");
-    return c.json({ token });
-  });
-  // Lets the page remove the cookie when the user withdraws consent. It changes no data, so it needs no token.
-  app.post("/api/csrf/clear", (c: Context) => {
-    deleteCookie(c, CSRF_COOKIE, { path: "/" });
-    c.header("cache-control", "no-store");
-    return c.json({ ok: true });
-  });
-}
-
 export function csrfGuard(): MiddlewareHandler {
   return async (c, next) => {
     if (UNSAFE_METHODS.has(c.req.method) && !EXEMPT.has(new URL(c.req.url).pathname)) {
-      const cookie = getCookie(c, CSRF_COOKIE);
-      const header = c.req.header(CSRF_HEADER);
-      if (!cookie || !header || !TOKEN_SHAPE.test(cookie) || !sameToken(cookie, header)) {
-        return c.json({ error: COOKIES_REQUIRED_MESSAGE, code: "cookies_required" }, 403);
-      }
+      const ws = c.req.header(WORKSPACE_HEADER);
+      if (!ws || !WORKSPACE_SHAPE.test(ws)) return c.json({ error: WORKSPACE_REQUIRED_MESSAGE, code: "workspace_required" }, 403);
     }
     await next();
   };

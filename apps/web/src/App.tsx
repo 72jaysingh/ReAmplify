@@ -6,13 +6,10 @@ import { DossierPage, ProblemDetailPage, ProblemsPage } from "./pages/Problems";
 import { CompetitionPage, CompetitionsPage } from "./pages/Competitions";
 import { RoundPage } from "./pages/Round";
 import { EvaluationPage } from "./pages/Evaluation";
-import { CookieBanner } from "./CookieBanner";
 import { Footer } from "./Footer";
-import { CookieSettingsPage } from "./pages/CookieSettings";
 import { DataPage } from "./pages/DataPage";
 import { PrivacyPage } from "./legal/PrivacyPage";
 import { TermsPage } from "./legal/TermsPage";
-import { CookiePolicyPage } from "./legal/CookiePolicyPage";
 import { AiUsePage } from "./legal/AiUsePage";
 import { LandingPage } from "./Landing";
 import { LibraryPage } from "./pages/Library";
@@ -66,7 +63,7 @@ export function App() {
   if (!area) {
     page = <LandingPage />;
   } else if (area === "legal") {
-    page = section === "terms" ? <TermsPage /> : section === "cookies" ? <CookiePolicyPage /> : section === "ai" ? <AiUsePage /> : <PrivacyPage />;
+    page = section === "terms" ? <TermsPage /> : section === "ai" ? <AiUsePage /> : <PrivacyPage />;
   } else if (area === "sample") {
     page = <SamplePage />;
   } else if (area === "guide") {
@@ -74,7 +71,7 @@ export function App() {
   } else if (area === "library") {
     page = <LibraryPage />;
   } else if (area === "settings") {
-    page = section === "data" ? <DataPage /> : <CookieSettingsPage />;
+    page = <DataPage />;
   } else if (mode === "innovator") {
     if (section === "problems" && route[2]) page = <ProblemDetailPage id={route[2]} />;
     else if (section === "problems") page = <ProblemsPage />;
@@ -88,7 +85,6 @@ export function App() {
 
   return (
     <>
-      <CookieBanner />
       <a className="skip-link" href="#main">Skip to content</a>
       <header className={area || scrolled ? "masthead solid" : "masthead"}>
         <div className="masthead-inner">

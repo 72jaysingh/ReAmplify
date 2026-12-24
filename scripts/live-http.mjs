@@ -3,18 +3,10 @@
 // Data used is synthetic. The output tests the pipeline. It is not research.
 const base = process.env.REAMPLIFY_URL ?? "http://127.0.0.1:8787";
 
-// Writes need the CSRF cookie and header (the server refuses them otherwise), so fetch a token first and send both.
-let csrf = null;
-async function token() {
-  if (csrf) return csrf;
-  const r = await fetch(base + "/api/csrf");
-  const cookie = (r.headers.get("set-cookie") ?? "").split(";")[0];
-  csrf = { cookie, token: (await r.json()).token };
-  return csrf;
-}
+// Requests that change data must carry a workspace code in the x-reamplify-workspace header (no cookie is used).
+const workspace = "ws_" + Array.from({ length: 30 }, () => "abcdefghijklmnopqrstuvwxyz0123456789"[Math.floor(Math.random() * 36)]).join("");
 async function api(method, path, body) {
-  const headers = { "content-type": "application/json" };
-  if (method !== "GET") { const c = await token(); headers.cookie = c.cookie; headers["x-csrf-token"] = c.token; }
+  const headers = { "content-type": "application/json", "x-reamplify-workspace": workspace };
   const res = await fetch(base + path, { method, headers, ...(body ? { body: JSON.stringify(body) } : {}) });
   const json = await res.json().catch(() => null);
   if (!res.ok) throw new Error(`${method} ${path} -> ${res.status} ${JSON.stringify(json)}`);

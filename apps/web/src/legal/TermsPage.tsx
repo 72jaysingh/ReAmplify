@@ -96,7 +96,7 @@ export function TermsPage() {
       </Sec>
 
       <Sec id="general" title="General">
-        <p>These terms, with the <a href={href("legal", "privacy")}>Privacy policy</a>, <a href={href("legal", "cookies")}>Cookie policy</a> and <a href={href("legal", "ai")}>How AI results work</a>, are the whole agreement between you and us about the service. If part of them is unenforceable, the rest still applies. If we do not enforce a right straight away, we have not given it up. You may not transfer your rights under these terms without our written permission. We may transfer ours as part of handing the service to another operator.</p>
+        <p>These terms, with the <a href={href("legal", "privacy")}>Privacy policy</a> and <a href={href("legal", "ai")}>How AI results work</a>, are the whole agreement between you and us about the service. If part of them is unenforceable, the rest still applies. If we do not enforce a right straight away, we have not given it up. You may not transfer your rights under these terms without our written permission. We may transfer ours as part of handing the service to another operator.</p>
       </Sec>
 
       <Sec id="contact" title="Contact and complaints">

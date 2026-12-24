@@ -35,7 +35,7 @@ ${open("sample")}`;
 const pages = {
   "sample": { title: "Sample result", desc: "A recorded real ReAmplify result: ruling, score range, criteria and evidence with quotes and links.", body: sampleHtml() },
   "guide": { title: "How to test ReAmplify", desc: "A two-minute test script for people and automated reviewers, with the exact pages and endpoints.", body: `<h1>How to test ReAmplify</h1>
-<p>No sign-in and no cookie choice is needed. The same steps are in plain text at <a href="/llms.txt">/llms.txt</a>.</p>
+<p>No sign-in and no cookies, and there is nothing to accept first. The same steps are in plain text at <a href="/llms.txt">/llms.txt</a>.</p>
 <ol>
 <li>Read the <a href="/sample">recorded sample result</a>. Look for a ruling, a score range, a criteria table where some criteria say Unknown, and evidence with quotes, links and hashes.</li>
 <li>Run the real pipeline once from a program (see below), or in a browser on <a href="/#/innovator/problems">Problems</a>: type a problem, choose "Records from a source", press "Add to my problems", open it and press "Investigate this problem".</li>

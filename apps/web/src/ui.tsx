@@ -1,5 +1,4 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { COOKIE_SETTINGS_MARKER } from "./consent";
 
 export type Tone = "verified" | "unknown" | "reject" | "hypothesis" | "info";
 
@@ -7,23 +6,10 @@ export function Chip({ tone, children }: { tone: Tone; children: ReactNode }) {
   return <span className={`chip ${tone}`}>{children}</span>;
 }
 
-/** A string that contains the cookie-settings marker is shown with a link to the cookie settings page. */
-function withSettingsLink(children: ReactNode): ReactNode {
-  if (typeof children !== "string" || !children.includes(COOKIE_SETTINGS_MARKER)) return children;
-  const [before, ...rest] = children.split(COOKIE_SETTINGS_MARKER);
-  return (
-    <>
-      {before}
-      <a href="#/settings/cookies">Cookie settings</a>
-      {rest.join(COOKIE_SETTINGS_MARKER)}
-    </>
-  );
-}
-
 export function Notice({ kind = "info", children }: { kind?: "info" | "warn" | "error"; children: ReactNode }) {
   return (
     <div className={`notice ${kind === "info" ? "" : kind}`} role={kind === "error" ? "alert" : "status"}>
-      {withSettingsLink(children)}
+      {children}
     </div>
   );
 }

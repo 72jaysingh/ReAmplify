@@ -2,7 +2,7 @@
 
 > An AI judge that says "unknown" when it does not know. It scores a problem, or a competition submission, against a rubric, quotes the evidence behind every score, shows a score range when evidence is missing, and leaves the final decision to a named person. Built by ZeCode Labs for the AWS Amplify Your Ideas hackathon.
 
-No sign-in, no cookie choice and no key are needed for anything below.
+No sign-in, no cookies and no key are needed for anything below.
 
 ## Fastest checks from a program (no browser)
 

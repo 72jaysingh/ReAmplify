@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { api, describeError, workspaceHeaders } from "../api";
 import { href } from "../router";
-import { forgetWorkspace } from "../consentStore";
+import { forgetWorkspace } from "../browserStore";
 import { Field, Notice, useAsync } from "../ui";
 
 interface Exported { counts: Record<string, number> }
@@ -61,7 +61,7 @@ export function DataPage() {
   return (
     <div className="legal">
       <h1>Your data</h1>
-      <p className="lede">See what is stored, take a copy, or delete all of it. This works on the data in this installation. It does not touch the cookie settings stored in your browser, which you manage in <a href={href("settings", "cookies")}>Cookie settings</a>.</p>
+      <p className="lede">See what is stored, take a copy, or delete all of it. This works on the data in this installation. Deleting also removes this browser's workspace code, so the next visit starts a new workspace.</p>
 
       <div className="card">
         <h2>What is stored</h2>

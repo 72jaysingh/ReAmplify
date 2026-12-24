@@ -472,7 +472,7 @@ export function LandingPage() {
               <li>Four agents whose quotes are checked against the source text.</li>
               <li>A rubric engine that computes the ruling, not a model.</li>
               <li>Evaluator rounds, repository claim checks and human decision records.</li>
-              <li>Cookie choices, data export and delete, and legal pages (drafts, not yet lawyer-reviewed).</li>
+              <li>Data export and delete, and legal pages (drafts, not yet lawyer-reviewed).</li>
             </ul>
           </div>
           <div className="dev">

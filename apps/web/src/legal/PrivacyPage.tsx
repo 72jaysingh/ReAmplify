@@ -44,7 +44,7 @@ export function PrivacyPage() {
             <tr><td data-label="Data">Reviewer decisions</td><td data-label="Examples">The name you type, the decision, your reason, the time, appeals</td><td data-label="Why">To record who decided what, and why.</td></tr>
             <tr><td data-label="Data">Your saved work (hosted service)</td><td data-label="Examples">Problem statements and the text of files you add, results, rubrics, competitions, submissions and decisions, stored under a random workspace code held in your browser</td><td data-label="Why">So your work is still there next time. There is no sign-in and no account, so no email address or password is collected.</td></tr>
             <tr><td data-label="Data">Technical data</td><td data-label="Examples">IP address, browser type, time and address of each request, errors</td><td data-label="Why">To run and secure the service. In the hosted service this is produced by the hosting provider.</td></tr>
-            <tr><td data-label="Data">Cookie and storage choices</td><td data-label="Examples">See the <a href={href("legal", "cookies")}>Cookie policy</a></td><td data-label="Why">To keep actions secure and to remember your choice.</td></tr>
+            <tr><td data-label="Data">Browser storage</td><td data-label="Examples">A random workspace code and the rubric you used last, kept on your device and never in a cookie. See "Browser storage" below.</td><td data-label="Why">To find your saved work again and to preselect your last rubric.</td></tr>
             <tr><td data-label="Data">Messages to us</td><td data-label="Examples">Emails, complaints, requests about your data</td><td data-label="Why">To reply and to keep a record of requests.</td></tr>
           </tbody>
         </table>
@@ -115,12 +115,12 @@ export function PrivacyPage() {
           <li><strong>Local or self-hosted:</strong> until you delete it. Use <a href={href("settings", "data")}>Your data</a>, or delete the <code>data/store</code> folder.</li>
           <li><strong>Hosted service:</strong> until you delete it, or until the service ends (section 14). Deleted data is removed from active storage. Copies that the hosting provider keeps in backups, if any, are removed on its normal schedule.</li>
           <li><strong>Hosting logs:</strong> {LEGAL.logRetention}</li>
-          <li><strong>Your cookie choice:</strong> in your browser until you clear it, or until the notice changes and we ask again.</li>
+          <li><strong>Browser storage:</strong> on your device until you delete your data on the Your data page or clear your browser data.</li>
         </ul>
       </Sec>
 
       <Sec id="rights" title="Your rights and how to use them">
-        <p>Whatever your location, you can use these tools in the app: <a href={href("settings", "data")}>download a copy of your data and delete all of it</a>, and <a href={href("settings", "cookies")}>change your cookie choice</a> at any time. Withdrawing consent is as easy as giving it.</p>
+        <p>Whatever your location, you can use these tools in the app: <a href={href("settings", "data")}>download a copy of your data and delete all of it</a> at any time.</p>
         <p>You can also ask us, at the contact address above, to:</p>
         <ul>
           <li>tell you what personal data we hold about you and who it was shared with;</li>
@@ -147,8 +147,8 @@ export function PrivacyPage() {
         <p>No system is completely secure. If a breach affects your personal data, we will tell the people and authorities that the law requires us to tell.</p>
       </Sec>
 
-      <Sec id="cookies" title="Cookies and similar technologies">
-        <p>We use one strictly necessary cookie and two items of browser storage, and no analytics, advertising or third-party cookies. Everything is listed, with purposes and durations, in the <a href={href("legal", "cookies")}>Cookie policy</a>. You choose in <a href={href("settings", "cookies")}>Cookie settings</a>.</p>
+      <Sec id="storage" title="Browser storage">
+        <p>The service sets no cookies and uses no analytics, advertising or third-party trackers. It keeps two items in your browser's local storage. The first is a random workspace code (<code>reamplify.workspace</code>). It tells the server which saved work is yours, since there is no sign-in, and the page sends it to this service in a request header. The second is the id of the rubric you used last (<code>reamplify.prefs</code>), which is preselected next time. Both stay until you delete your data on the <a href={href("settings", "data")}>Your data</a> page or clear your browser data. We do not ask for consent because the workspace code is strictly necessary to give you back the work you saved, and the rubric id is a setting you chose by using it. This text is a draft and has not been reviewed by a lawyer.</p>
       </Sec>
 
       <Sec id="changes" title="Changes to this policy">

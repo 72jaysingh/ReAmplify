@@ -4,7 +4,7 @@ import { api, describeError } from "../api";
 import { go, href } from "../router";
 import { Chip, Empty, Field, LoadError, Loading, Notice, PageHead, fmtDate, useAsync } from "../ui";
 import { DossierView } from "../Dossier";
-import { loadPreferences, savePreference } from "../consentStore";
+import { loadPreferences, savePreference } from "../browserStore";
 import { Composer } from "./Composer";
 import type { Dossier } from "@reamplify/agents";
 

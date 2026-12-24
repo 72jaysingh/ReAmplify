@@ -4,14 +4,14 @@ export function GuidePage() {
   return (
     <div className="legal">
       <h1>How to test ReAmplify</h1>
-      <p className="lede">About two minutes. No sign-in, and you do not need to choose a cookie option first. Written for a person or an automated reviewer. A plain-text version is at <a href="/llms.txt">/llms.txt</a>.</p>
+      <p className="lede">About two minutes. No sign-in, no cookies, and nothing to accept first. Written for a person or an automated reviewer. A plain-text version is at <a href="/llms.txt">/llms.txt</a>.</p>
       <ol className="steps">
         <li><strong>See a finished result.</strong> Open the <a href={href("sample")}>sample result</a>. Look for: a ruling, a score range bar with a hatched “still unknown” part, a criteria table where some criteria say Unknown, and evidence entries that open to show a quote, a source link and a content hash. The page says it is a recording.</li>
         <li><strong>Add a problem.</strong> On <a href={href("innovator", "problems")}>Problems</a>, type a sentence under “Your problem statement”, choose “Records from a source”, and press “Add to my problems”. It appears in the list. Word, PDF, CSV, JSON, Markdown, text and HTML files also work.</li>
         <li><strong>Investigate it.</strong> Open the problem and press “Investigate this problem”. Tick “Also search the web for sources” to let it find public pages. This calls a language model, so each browser gets 5 runs a day. If a similar earlier problem exists, the page offers that research first.</li>
         <li><strong>Look at the shared library.</strong> The <a href={href("library")}>Library</a> shows collected public posts from Hacker News, Stack Exchange and GitHub, and earlier research topics. Search it for “late invoices”.</li>
         <li><strong>Try Evaluator mode in one step.</strong> On <a href={href("evaluator")}>Evaluator</a>, press “Run the sample evaluation”. A competition, round, rubric and submission are preconfigured, and the real pipeline reads the submission and a public repository (it never runs it) and checks four claims, one false on purpose. Look for: the repository marked as read, each claim as partially verified or unverified with the files read, and a recommendation that is not final until a person records a decision.</li>
-        <li><strong>Check the safeguards.</strong> <a href={href("settings", "data")}>Your data</a> downloads or deletes everything stored for this browser. <a href={href("settings", "cookies")}>Cookie settings</a> changes the choice. Rejecting everything blocks actions that save data and shows an error with a link back to the settings.</li>
+        <li><strong>Check the safeguards.</strong> <a href={href("settings", "data")}>Your data</a> downloads or deletes everything stored for this browser.</li>
       </ol>
       <h2>What a pass looks like</h2>
       <ul>

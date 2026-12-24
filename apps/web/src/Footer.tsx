@@ -26,14 +26,12 @@ export function Footer() {
           <ul>
             <li><a href={href("legal", "privacy")}>Privacy policy</a></li>
             <li><a href={href("legal", "terms")}>Terms and conditions</a></li>
-            <li><a href={href("legal", "cookies")}>Cookie policy</a></li>
             <li><a href={href("legal", "ai")}>How AI results work</a></li>
           </ul>
         </nav>
         <nav className="footer-group" aria-labelledby="f-data">
           <h2 id="f-data">Your data</h2>
           <ul>
-            <li><a href={href("settings", "cookies")}>Cookie settings</a></li>
             <li><a href={href("settings", "data")}>Export or delete your data</a></li>
           </ul>
         </nav>

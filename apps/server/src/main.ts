@@ -114,9 +114,9 @@ if (hosted) {
     if (method === "GET" || method === "HEAD" || method === "OPTIONS") return next();
     // Demo runs are counted inside the app, after a repeated request has been matched to its job, so a retry does not use up a run.
     if (c.req.path === "/api/demo/investigate" || c.req.path === "/api/demo/evaluate") return next();
-    if (c.req.path === "/api/csrf" || c.req.path === "/api/csrf/clear" || c.req.path === "/api/library/collect") return next();
+    if (c.req.path === "/api/library/collect") return next();
     const ws = workspaceOf(c);
-    if (!ws) return c.json({ error: "Your browser has no workspace yet. Allow the necessary storage in Cookie settings, then try again.", code: "workspace_required" }, 400);
+    if (!ws) return c.json({ error: "Your browser has no workspace yet. Reload the page, make sure the browser allows local storage, then try again.", code: "workspace_required" }, 400);
     if (method === "POST" && /^\/api\/(problems\/[^/]+\/investigate|submissions\/[^/]+\/evaluate)$|^\/api\/sample\/evaluation$/.test(c.req.path)) {
       const pool = await getPool();
       const mine = await countUse(pool, "ai-workspace", ws, perWorkspace);

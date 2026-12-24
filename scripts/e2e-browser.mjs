@@ -29,13 +29,8 @@ page.on("requestfailed", (r) => errors.push(`requestfailed: ${r.url()}`));
 
 // ---- Innovator: import
 await page.goto(base + "/#/innovator/problems", { waitUntil: "networkidle" });
-// Consent: the banner shows three equal choices. Choose "Only necessary" so writes work and no preference is stored.
-const bannerButtons = await page.locator(".banner-actions button").allInnerTexts();
-check("banner offers Reject all, Only necessary and Accept all", bannerButtons.join("|") === "Reject all|Only necessary|Accept all", bannerButtons.join("|"));
-const sizes = await page.locator(".banner-actions button").evaluateAll((els) => els.map((e) => e.className));
-check("the three banner buttons share one style", new Set(sizes).size === 1);
-await page.getByRole("button", { name: "Only necessary" }).click();
-check("banner closes after a choice", (await page.locator(".banner").count()) === 0);
+// No cookie banner and no choice to make: the page works at once.
+check("no cookie banner or choice is shown", (await page.locator(".banner").count()) === 0 && (await page.getByRole("button", { name: "Reject all" }).count()) === 0 && (await page.getByRole("button", { name: "Accept all" }).count()) === 0);
 check("one page holds both adding and listing problems", (await page.getByRole("heading", { name: "Add problems" }).isVisible()) && (await page.getByRole("heading", { name: "Problems", level: 1 }).isVisible()));
 check("there is no separate import tab", (await page.getByRole("link", { name: "Import", exact: true }).count()) === 0);
 await page.screenshot({ path: join(shots, "01-import-desktop.png"), fullPage: true });
@@ -126,7 +121,6 @@ check("keyboard focus shows an outline", /solid 3px/.test(outline), outline);
 {
   const { ctx, p } = await fresh();
   await p.goto(base + "/#/innovator/problems", { waitUntil: "networkidle" });
-  await p.getByRole("button", { name: "Only necessary" }).click();
   await p.getByLabel("Your problem statement").fill("Hospital night nurses lose 40 minutes per shift re-entering the same patient notes into two systems.");
   await p.getByRole("button", { name: "Add to my problems" }).click();
   await p.getByText(/Added 1 of 1 row/).waitFor({ timeout: 15000 });
@@ -159,18 +153,19 @@ check("keyboard focus shows an outline", /solid 3px/.test(outline), outline);
   check("a PDF file is read and added", await p.getByText(/School bus routes/).first().waitFor({ timeout: 8000 }).then(() => true, () => false));
   await ctx.close();
 }
-// ---- No choice needed: the site works with the cookie card left alone
+// ---- Nothing to accept: the site works at once, sets no cookie, and keeps only the workspace code in local storage
 {
   const { ctx, p } = await fresh();
   await p.goto(base + "/#/innovator/problems", { waitUntil: "networkidle" });
-  check("the cookie card floats and does not cover the page", await p.locator(".banner").evaluate((el) => getComputedStyle(el).position === "fixed"));
+  check("there is no cookie card", (await p.locator(".banner").count()) === 0 && (await p.getByRole("button", { name: /cookie/i }).count()) === 0);
   await p.getByLabel("Your problem statement").fill("Church volunteers spend Sunday evenings re-typing rota changes into three group chats.");
   await p.getByRole("button", { name: "Add to my problems" }).click();
   await p.getByText(/Added 1 of 1 row/).waitFor({ timeout: 15000 });
-  check("a problem can be added without choosing any cookie option", await p.getByText(/Church volunteers/).first().waitFor({ timeout: 8000 }).then(() => true, () => false));
-  check("the card is still there, because nothing was chosen", (await p.locator(".banner").count()) === 1);
-  await p.getByRole("button", { name: "Not now" }).click();
-  check("Not now folds the card into a small button", (await p.locator(".banner").count()) === 0 && (await p.getByRole("button", { name: "Open cookie choices" }).isVisible()));
+  check("a problem can be added with nothing accepted first", await p.getByText(/Church volunteers/).first().waitFor({ timeout: 8000 }).then(() => true, () => false));
+  const names = (await ctx.cookies()).map((c) => c.name);
+  check("the site sets no cookie, even after a write", names.length === 0, names.join(","));
+  const ws = await p.evaluate(() => localStorage.getItem("reamplify.workspace"));
+  check("the workspace code is kept in local storage", !!ws && /^ws_[A-Za-z0-9]{22,48}$/.test(ws));
   await ctx.close();
 }
 // ---- Recorded sample, guide, library
@@ -203,7 +198,6 @@ check("keyboard focus shows an outline", /solid 3px/.test(outline), outline);
 {
   const a = await fresh();
   await a.p.goto(base + "/#/innovator/problems", { waitUntil: "networkidle" });
-  await a.p.getByRole("button", { name: "Only necessary" }).click();
   await a.p.getByLabel("Your problem statement").fill("Freelance designers lose whole afternoons chasing clients who pay their invoices late, which wrecks their monthly cash flow.");
   await a.p.getByLabel(/Records from a source/).check();
   await a.p.getByRole("button", { name: "Add to my problems" }).click();
@@ -218,7 +212,6 @@ check("keyboard focus shows an outline", /solid 3px/.test(outline), outline);
   check("the finished research is filed in the shared library", lib.topics >= 1, String(lib.topics));
   const b = await fresh();
   await b.p.goto(base + "/#/innovator/problems", { waitUntil: "networkidle" });
-  await b.p.getByRole("button", { name: "Only necessary" }).click();
   await b.p.getByLabel("Your problem statement").fill("Freelance designers waste afternoons chasing clients who pay invoices late and it ruins cash flow each month.");
   await b.p.getByLabel(/Records from a source/).check();
   await b.p.getByRole("button", { name: "Add to my problems" }).click();
@@ -252,7 +245,6 @@ check("keyboard focus shows an outline", /solid 3px/.test(outline), outline);
   p.on("pageerror", (e) => errors.push("pageerror: " + e));
   p.on("console", (m) => m.type() === "error" && errors.push("console: " + m.text()));
   await p.goto(base + "/", { waitUntil: "networkidle" });
-  await p.getByRole("button", { name: "Only necessary" }).click();
   check("landing page states the idea", await p.getByRole("heading", { level: 1, name: /says unknown when it does not know/ }).isVisible());
   check("landing page labels its illustration as not a real result", await p.getByText(/Illustration, not a result/).isVisible());
   check("landing page lists what is in development", await p.getByRole("heading", { name: "In development" }).isVisible());
@@ -267,27 +259,21 @@ check("keyboard focus shows an outline", /solid 3px/.test(outline), outline);
   await mp.screenshot({ path: join(shots, "09-landing-mobile.png"), fullPage: true });
   await m.close();
 }
-// ---- Consent scenarios in fresh browser contexts
+// ---- Fresh browser contexts
 async function fresh(width = 1440) { const ctx = await browser.newContext({ viewport: { width, height: 900 }, acceptDownloads: true }); const p = await ctx.newPage(); p.on("pageerror", (e) => errors.push("pageerror: " + e)); return { ctx, p }; }
 {
   const { ctx, p } = await fresh();
   await p.goto(base + "/#/innovator/problems", { waitUntil: "networkidle" });
-  await p.getByRole("button", { name: "Reject all" }).click();
-  const cookiesAfterReject = (await ctx.cookies()).map((c) => c.name);
-  check("reject all sets no cookie", !cookiesAfterReject.includes("reamplify_csrf"), cookiesAfterReject.join(","));
-  await p.setInputFiles('input[type="file"]', csvPath);
+  await p.getByLabel("Your problem statement").fill("Gym owners lose members because freezing a membership needs a phone call during office hours.");
   await p.getByRole("button", { name: "Add to my problems" }).click();
-  const blocked = await p.getByText(/cookies/i).filter({ hasText: /necessary|blocked|need/i }).first().isVisible().catch(() => false);
-  check("after reject, a write shows the cookie error", blocked);
-  check("the cookie error links to cookie settings", (await p.locator('.notice a[href="#/settings/cookies"]').count()) > 0);
+  await p.getByText(/Added 1 of 1 row/).waitFor({ timeout: 15000 });
+  check("a write works with no cookie choice and sets no cookie", (await ctx.cookies()).length === 0);
   await p.evaluate(() => { window.location.hash = "#/innovator/problems"; });
-  check("reading still works after reject", await p.getByRole("heading", { name: "Problems", level: 1 }).isVisible());
+  check("reading works too", await p.getByRole("heading", { name: "Problems", level: 1 }).isVisible());
   await ctx.close();
 }
 {
   const { ctx, p } = await fresh();
-  await p.goto(base + "/#/innovator/problems", { waitUntil: "networkidle" });
-  await p.getByRole("button", { name: "Accept all" }).click();
   await p.goto(base + "/#/innovator/problems", { waitUntil: "networkidle" });
   await p.getByLabel("Your problem statement").fill("Clinics lose revenue when patients miss appointments without cancelling.");
   await p.getByRole("button", { name: "Add to my problems" }).click();
@@ -296,11 +282,7 @@ async function fresh(width = 1440) { const ctx = await browser.newContext({ view
   await p.getByRole("button", { name: "Investigate this problem" }).click();
   await p.waitForTimeout(300);
   const stored = await p.evaluate(() => localStorage.getItem("reamplify.prefs"));
-  check("accept all stores the last rubric", !!stored && stored.includes("zecode-problem-discovery"), String(stored));
-  await p.goto(base + "/#/settings/cookies", { waitUntil: "networkidle" });
-  await p.getByRole("radio", { name: /only necessary/i }).check();
-  await p.getByRole("button", { name: /save/i }).click();
-  check("downgrading to only necessary removes stored preferences", (await p.evaluate(() => localStorage.getItem("reamplify.prefs"))) === null);
+  check("the last rubric is remembered, with no consent step", !!stored && stored.includes("zecode-problem-discovery"), String(stored));
   await ctx.close();
 }
 {
@@ -308,13 +290,12 @@ async function fresh(width = 1440) { const ctx = await browser.newContext({ view
   await p.goto(base + "/#/legal/privacy", { waitUntil: "networkidle" });
   check("privacy policy renders", await p.getByRole("heading", { name: /privacy/i }).first().isVisible());
   check("privacy policy says the project's survival is not fixed", await p.getByText(/changes or ends/i).first().isVisible());
-  for (const [path, name] of [["terms", /terms/i], ["cookies", /cookie/i], ["ai", /AI/]]) {
+  for (const [path, name] of [["terms", /terms/i], ["ai", /AI/]]) {
     await p.goto(base + "/#/legal/" + path, { waitUntil: "networkidle" });
     check("legal page renders: " + path, await p.getByRole("heading", { name }).first().isVisible());
   }
   check("footer links to the legal pages", (await p.locator(".site-footer a").count()) >= 5);
   await p.goto(base + "/#/settings/data", { waitUntil: "networkidle" });
-  await p.getByRole("button", { name: "Accept all" }).click();
   const [download] = await Promise.all([p.waitForEvent("download"), p.getByRole("button", { name: /download/i }).first().click()]);
   check("data export downloads a file", (download.suggestedFilename() ?? "").length > 0, download.suggestedFilename());
   check("delete stays disabled until the phrase is typed", await p.getByRole("button", { name: /delete all/i }).first().isDisabled());
@@ -323,7 +304,7 @@ async function fresh(width = 1440) { const ctx = await browser.newContext({ view
 {
   const { ctx, p } = await fresh(390);
   await p.goto(base + "/#/innovator/problems", { waitUntil: "networkidle" });
-  check("no horizontal scroll at 390px with the banner open", (await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)) <= 1);
+  check("no horizontal scroll at 390px on the problems page", (await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)) <= 1);
   await p.goto(base + "/#/legal/terms", { waitUntil: "networkidle" });
   check("no horizontal scroll at 390px on the terms", (await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)) <= 1);
   await ctx.close();
