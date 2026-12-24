@@ -53,7 +53,7 @@ const BEAMS = (() => {
   });
 })();
 
-/** Moves the sky with the pointer: the beams and stars shift a little against it, and a soft spotlight follows it, eased so it glides instead of jumping.
+/** Moves the sky with the pointer: the beams and stars shift a little against it, eased so it glides instead of jumping.
  *  The values go straight to CSS variables and only drive transforms, so React does not re-render and the browser does not repaint. Nothing is attached under reduced motion or on a touch screen.
  *  The sky also stops animating while the hero is off screen. */
 function useHeroSky(ref: React.RefObject<HTMLElement | null>) {
@@ -70,9 +70,6 @@ function useHeroSky(ref: React.RefObject<HTMLElement | null>) {
       const apply = () => {
         cx += (tx - cx) * 0.12;
         cy += (ty - cy) * 0.12;
-        const r = sky.getBoundingClientRect();
-        el.style.setProperty("--sx", `${(cx * r.width).toFixed(1)}px`);
-        el.style.setProperty("--sy", `${(cy * r.height).toFixed(1)}px`);
         el.style.setProperty("--px", ((cx - 0.5) * 2).toFixed(3));
         el.style.setProperty("--py", ((cy - 0.5) * 2).toFixed(3));
         raf = Math.abs(tx - cx) + Math.abs(ty - cy) > 0.002 ? requestAnimationFrame(apply) : 0;
@@ -88,7 +85,7 @@ function useHeroSky(ref: React.RefObject<HTMLElement | null>) {
   }, [ref]);
 }
 /** The sky behind the hero: a violet glow from the top edge, light beams that breathe, a bloom of the same beams blurred behind them, a slow sweep of light,
- *  film grain, a spotlight that follows the pointer, and a sparse field of stars. Decoration only. */
+ *  film grain, and a sparse field of stars. Decoration only. */
 function HeroSky() {
   const row = (cls: string) => (
     <div className={cls}>
@@ -103,7 +100,6 @@ function HeroSky() {
       {row("beams bloom")}
       {row("beams")}
       <div className="sky-sweep" />
-      <div className="sky-spot" />
       <div className="stars">
         {STARS.map((st, i) => (
           <span key={i} className={st.twinkle ? "star tw" : "star"} style={{ left: `${st.x}%`, top: `${st.y}%`, width: st.size, height: st.size, "--o": st.o, animationDelay: `${st.delay}s` } as CSSProperties} />
@@ -141,50 +137,6 @@ const DEMO_CRITERIA = [
 const DEMO_SCORE_OF_10 = 7;
 const fmt = (v: number) => (Number.isInteger(v) ? String(v) : v.toFixed(1));
 
-/** Eases a number toward its target over about half a second, so the ridge below moves instead of jumping. Jumps at once when the reader asks for less motion. */
-function useTween(target: number, ms = 550): number {
-  const [value, setValue] = useState(target);
-  const from = useRef(target);
-  useEffect(() => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      from.current = target;
-      setValue(target);
-      return;
-    }
-    const start = performance.now();
-    const a = from.current;
-    let raf = 0;
-    const tick = (now: number) => {
-      const k = Math.min(1, (now - start) / ms);
-      const cur = a + (target - a) * (1 - Math.pow(1 - k, 3));
-      from.current = cur;
-      setValue(cur);
-      if (k < 1) raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [target, ms]);
-  return value;
-}
-
-/** The score range as light, with no shapes to read: a violet glow for what evidence backs, an amber haze for what is still unknown, and two thin smooth lines
- *  at the lowest and the highest possible score. The haze fades as evidence arrives, and the two lines meet when every criterion has evidence. */
-function RangeGlow({ lo, hi, loPts, hiPts, total }: { lo: number; hi: number; loPts: number; hiPts: number; total: number }) {
-  return (
-    <figure className="glow-wrap">
-      <div className="glow" role="img" aria-label={`The score range drawn as light. The lower line sits at ${fmt(loPts)} of ${total} points and the upper line at ${fmt(hiPts)}. The amber haze between them is what is still unknown.`} style={{ "--lo": lo, "--hi": hi } as CSSProperties}>
-        <span className="glow-bloom" />
-        <span className="glow-haze" />
-        <span className="glow-core" />
-        <span className="glow-sheen" />
-        <span className="glow-line hi" />
-        <span className="glow-line lo" />
-        <span className="glow-grain" />
-      </div>
-      <figcaption>Violet: what evidence backs. Amber haze: what is still unknown. The thin lines are the lowest and the highest possible score.</figcaption>
-    </figure>
-  );
-}
 function UnknownDemo() {
   const [checked, setChecked] = useState(3);
   const total = DEMO_CRITERIA.reduce((s, c) => s + c.weight, 0);
@@ -198,8 +150,6 @@ function UnknownDemo() {
       : left === 0
         ? `Every criterion is backed by evidence, so the range closes to ${fmt(lower)}.`
         : `The score lies between ${fmt(lower)} and ${fmt(upper)}. The other ${left} stay unknown, not zero.`;
-  const shownLower = useTween(lower / total);
-  const shownUpper = useTween(upper / total);
   return (
     <div className="demo">
       <div className="demo-controls">
@@ -219,7 +169,6 @@ function UnknownDemo() {
           <p className="demo-statement"><b>{checked} of {DEMO_CRITERIA.length}</b> criteria are backed by <em>evidence.</em></p>
           <p className="demo-sub">{sub}</p>
         </div>
-        <RangeGlow lo={shownLower} hi={shownUpper} loPts={lower} hiPts={upper} total={total} />
       </div>
       <div className="demo-panel">
         <table>
