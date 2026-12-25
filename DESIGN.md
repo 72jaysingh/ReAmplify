@@ -192,16 +192,13 @@ Two libraries from libraries.dev (details and the checks that were made are in `
 
 Both are separate downloads that load after the page is up. Until they arrive, and if a download fails, the plain button and the plain ruling show. Without WebGL 2 the plain version shows too, and under reduced motion the wave crossfades and the ring stops moving. They are deliberately not used on the Innovator form or the result page: the wave pictures the page while it runs, which is wrong for a form someone is typing into.
 
-## Logo (2026-12-24)
-
-The logo is the owner's own artwork, supplied as SVG. It was not drawn or altered by the agent beyond the changes below.
-
-- **Originals.** `assets/brand/reamplify-logo-with-name.svg` (stacked, name below the mark) and `assets/brand/reamplify-logo-mark.svg` (mark only), copied unmodified. Checked before use: no scripts, no external references.
-- **Name colour.** The name in the original is `#3b1a6b`, which cannot be read on the black page. Site and dark-README copies change only the name fill to `#f3eeff`. The mark paths are untouched.
-- **Header and footer use a horizontal lockup** (`apps/web/public/brand/logo-lockup-dark.svg`): the owner's circle paths and the owner's nine name glyph paths, placed side by side. Reason: the stacked version at header height would make the name about 4 px tall and unreadable. The stacked versions are used in the README.
-- **Where each file is used.** Lockup: header (30 px high) and footer (34 px). Mark alone: closing line on the landing page (40 px), favicon (`favicon.svg`, 32 px PNG) and `apple-touch-icon.png`. Files are loaded as images, so the same logo can appear twice on a page without clashing SVG ids.
-- **Accessible name.** The header link's name comes from the lockup image's alt text, "ReAmplify". The mark is decorative where it sits next to text and has `aria-hidden`.
-
+## Logo (2026-12-25, replaces the circle logo)
+The logo is the linked-citations mark from the owner's landing design (`linked-citations.svg`): two quotation-mark shapes, one off-white `#faf9ff` and one violet `#ad75ff`, the second rotated 180 degrees. The name beside it is Inter Bold.
+- **Files.** `apps/web/public/brand/logo-mark.svg` (the mark, copied unmodified), `favicon.svg` (the owner's favicon, copied unmodified), and `favicon-32.png` and `apple-touch-icon.png` rendered from that favicon. README copies are in `assets/brand/`: the mark, and the mark with the name for dark and light backgrounds.
+- **Name in the README files.** The name is drawn as outlines traced from the Inter Bold file shipped with the landing design, because GitHub shows an SVG without web fonts. Tracking matches the site header (-1.2 px at 21 px).
+- **Light backgrounds.** The off-white half of the mark and the name cannot be read on white, so the light README copy uses the site's ink colour `#13121a` for both. The violet half is unchanged.
+- **Where each is used.** Home page header and footer: the landing design's own markup. Other pages: `BrandLockup` in `Logo.tsx` (the mark image with the name as text, 30 px header, 34 px footer). The particle version (`ParticleLogo`, from the landing's `particles.js`) is used where there is room for it: the closing section of the home page and the page-not-found page. At header size the particles cannot form the shape, so headers keep the flat mark.
+- **Accessible name.** The mark sits next to the written name, so it is decorative and has an empty alt text.
 ## Innovator and Evaluator pages (2026-12-24)
 
 Reading this as: two working surfaces (intake and review) for people judging problems and competition submissions, in the dark editorial language of the rest of the site, ENERGY 2 / RHYTHM 3 / MOTION 1. Working pages are calmer than the landing page: no hero effects, no WebGL, motion only on hover and in the loaders. All behaviour and every visible text that `scripts/e2e-browser.mjs` reads are unchanged. Styles are in the "Working pages" block at the end of `styles.css`, prefixed `wk-` or named for the part they style (`rnd-rules`, `pd-prov`, `choice`, `wk-agents`: the plain names were already taken by the landing page).

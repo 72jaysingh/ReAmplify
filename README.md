@@ -2,7 +2,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/brand/reamplify-logo-with-name-on-dark.svg">
-  <img src="assets/brand/reamplify-logo-with-name.svg" alt="ReAmplify" width="240">
+  <img src="assets/brand/reamplify-logo-with-name.svg" alt="ReAmplify" width="260">
 </picture>
 
 **Innovation Intelligence and Evaluation Platform**
