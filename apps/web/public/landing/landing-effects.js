@@ -407,25 +407,15 @@ const orbit=closing.querySelector('.lp-orbit'),dawn=orbit.querySelector('.lp-daw
     const x=random()*1400,y=random()*600;
     return Math.abs(x-700)<400&&y<390?'':'<circle cx="'+x+'" cy="'+y+'" r="'+(.35+random()**4*1.25)+'"/>';
   }).join('')+'</g>').join('');
-  function illuminate(x){
-    if(!reduced.matches)dawn.style.transform='translate('+x*100/(innerWidth<=760?1.17:.58)+'%,'+x*x*420+'px)';
-  }
-  closing.addEventListener('pointermove',event=>{
-    if(event.pointerType==='touch'||innerWidth<=760)return;
-    const button=event.target.closest('.lp-btn');
-    illuminate(button?(button.matches('.lp-primary')?-.09:.09):.7*(event.clientX/innerWidth-.5));
-  });
-  closing.addEventListener('pointerleave',()=>illuminate(0));
-  closing.addEventListener('focusin',e=>illuminate(e.target.matches('.lp-primary')?-.09:e.target.matches('.lp-btn')?.09:0));
-  closing.addEventListener('focusout',()=>illuminate(0));
+  // The glow at the horizon stays where it is (owner's change, 2026-12-25): it no longer follows the pointer or the buttons.
   const signature=root.querySelector('.lp-signature');
   signature.addEventListener('pointermove',e=>{
     if(reduced.matches)return;
     const b=signature.getBoundingClientRect();
     el('sheen').setAttribute('cx',(e.clientX-b.left)/b.width);
-    el('sheen').setAttribute('cy',(e.clientY-b.top)/b.height);
+    el('sheen').setAttribute('cy',(e.clientY-b.top)/b.height/2.2);
   });
-  signature.addEventListener('pointerleave',()=>{el('sheen').setAttribute('cx',.5);el('sheen').setAttribute('cy',.5)});
+  signature.addEventListener('pointerleave',()=>{el('sheen').setAttribute('cx',.5);el('sheen').setAttribute('cy',0.2273)});
 }
 const targets=select('.lp-sample,.lp-mode,.lp-wide>div,.lp-paper,.lp-block>h2,.lp-block>.lp-label,.lp-details details,.lp-closing .lp-wrap,.lp-foot>div,footer>small');
 const meters=select('.lp-meter');
@@ -495,7 +485,7 @@ function renderScroll(){
     node.style.transform=v===1?'none':'translateY('+((p<q?1:-1)*amount*22)+'px)';
     node.style.opacity=.4+.6*v;
   }
-  if(closeY<height+80)orbit.style.transform='translateY('+(78*(1-smooth((height-closeY)/height)))+'px)';
+  // The horizon and its glow do not move with the scroll either.
   if(visible||scroll<1200)ribbon.style.transform='translateY('+Math.min(48,scrollY*.09)+'px)';
 }
 function requestScroll(){if(dead)return;if(!frame)frame=requestAnimationFrame(renderScroll)}
@@ -513,39 +503,81 @@ off.push(()=>{cancelAnimationFrame(raf);cancelAnimationFrame(frame)});
 (() => {
 const stack=byId('stack'),assembly=stack.querySelector('.lp-assembly');
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
-for(let level=-1.5;level<=1.5;level++){
+// Five layers, bottom to top: the steps of a review, each named on hover.
+const WORDS=['Sources','Evidence','Checks','Score','Decision'];
+for(let level=-2;level<=2;level++){
   const slab=document.createElement('span');slab.className='lp-slab';slab.style.setProperty('--level',level);
   for(let depth=18;depth>0;depth--){
     const slice=document.createElement('i');slice.style.setProperty('--depth',-depth+'px');slab.append(slice);
   }
   const face=document.createElement('span');face.className='lp-face';
-  if(level===1.5)face.innerHTML='<span class="lp-stamp"><svg viewBox="0 0 100 100"><path d="M14 48L41 78L85 20" stroke="#e4d9ff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg></span>';
+  // Corner markers let the labels find each layer's outer edge on screen as the stack turns.
+  face.insertAdjacentHTML('beforeend','<b class="lp-anchor" style="left:4%;top:4%"></b><b class="lp-anchor" style="left:96%;top:4%"></b><b class="lp-anchor" style="left:96%;top:96%"></b><b class="lp-anchor" style="left:4%;top:96%"></b>');
+  if(level===2)face.insertAdjacentHTML('afterbegin','<span class="lp-stamp"><svg viewBox="0 0 100 100"><path d="M14 48L41 78L85 20" stroke="#e4d9ff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg></span>');
   slab.append(face);assembly.append(slab)
 }
 const discs=Array.from(assembly.children).slice(0,3);
-let x=0,y=0,tx=0,ty=0,active=false,request=0,lastTime=0,clock=0;
+const faces=[...assembly.querySelectorAll('.lp-face')];
+const labels=document.createElement('ol');labels.className='lp-layer-labels';labels.setAttribute('aria-hidden','true');
+const tags=WORDS.map(w=>{const li=document.createElement('li');li.innerHTML='<span>'+w+'</span>';labels.append(li);return li});
+const leads=document.createElementNS('http://www.w3.org/2000/svg','svg');leads.setAttribute('class','lp-layer-leads');leads.setAttribute('aria-hidden','true');
+const lines=WORDS.map(()=>{const l=document.createElementNS('http://www.w3.org/2000/svg','path');leads.append(l);return l});
+stack.append(leads,labels);
+stack.setAttribute('aria-label','Five evidence layers, bottom to top: '+WORDS.join(', ')+'. Press to spread them.');
+const noHover=matchMedia('(hover: none)');
+let reveal=noHover.matches?1:0,want=reveal;
+stack.classList.toggle('lp-labelled',want>0);
+function setWant(v){want=noHover.matches?1:v;stack.classList.toggle('lp-labelled',want>0);if(reducedMotion.matches){reveal=want;paint()}}
+on(noHover,'change',()=>setWant(0));
+stack.addEventListener('pointerenter',e=>{if(e.pointerType!=='touch')setWant(1)});
+stack.addEventListener('pointerleave',()=>{if(!drag)setWant(0)});
+stack.addEventListener('focus',()=>setWant(1));
+stack.addEventListener('blur',()=>setWant(0));
+// Labels in one column to the right of the stack, in layer order (Decision at the top), at least GAP apart. A leader runs from each
+// layer's outermost corner to its label, so it always touches its own layer however the stack is turned.
+const GAP=28;
+function place(){
+  labels.style.opacity=leads.style.opacity=reveal.toFixed(3);
+  if(reveal<.01)return;
+  const s=stack.getBoundingClientRect();
+  const tips=faces.map(f=>{let best=null;for(const a of f.querySelectorAll('.lp-anchor')){const r=a.getBoundingClientRect();if(!best||r.left>best.left)best=r}return{x:best.left-s.left,y:best.top-s.top}});
+  const mids=faces.map(f=>{const r=f.getBoundingClientRect();return (r.top+r.bottom)/2-s.top});
+  const col=Math.max(...tips.map(t=>t.x))+26;
+  // top layer first: each label at its layer's centre height, pushed down if it would crowd the one above
+  const ys=[];for(let i=faces.length-1;i>=0;i--){const above=ys.length?ys[ys.length-1]:-Infinity;ys.push(Math.max(mids[i],above+GAP))}
+  ys.reverse();
+  leads.setAttribute('viewBox','0 0 '+s.width+' '+s.height);
+  tags.forEach((li,i)=>{const y=ys[i],t=tips[i];li.style.transform='translate('+col.toFixed(1)+'px,'+y.toFixed(1)+'px)';
+    lines[i].setAttribute('d','M'+t.x.toFixed(1)+' '+t.y.toFixed(1)+'L'+(col-14).toFixed(1)+' '+y.toFixed(1)+'H'+(col-4).toFixed(1))});
+}
+let x=0,y=0,tx=0,ty=0,active=false,request=0,lastTime=0,clock=0,turnClock=0;
 let drag=null,spin=0,pitch=0,suppressClick=false;
 const wrap=a=>a-360*Math.round(a/360);
 function paint(){
   const lift=6*Math.sin(clock*1.06);
-  assembly.style.transform='translateY('+lift+'px) rotateX('+pitch+'deg) rotateY('+(x*17)+'deg) rotateX('+(58+y*11+2.2*Math.sin(clock*.85))+'deg) rotateZ('+(37+Math.sin(clock*.67)*8+x*14+spin)+'deg)';
+  const room=stack.clientWidth*.13*reveal;
+  assembly.style.transform='translateX('+(-room).toFixed(1)+'px) translateY('+lift+'px) rotateX('+pitch+'deg) rotateY('+(x*17)+'deg) rotateX('+(58+y*11+2.2*Math.sin(clock*.85))+'deg) rotateZ('+(37+Math.sin(clock*.67)*8+x*14+spin)+'deg)';
   // A rolling sequence of quarter turns, starting with the bottom plate.
   discs.forEach((disc,i)=>{
-    const phase=Math.max(0,clock-i*.68)/5.4;
+    const phase=Math.max(0,turnClock-i*.68)/5.4;
     const progress=Math.min(1,(phase%1)*2.1);
     const angle=(Math.floor(phase)+progress*progress*(3-2*progress))*90;
-    disc.style.rotate=(i===1?-angle:angle)+'deg';
+    const a=i===1?-angle:angle;
+    disc.style.rotate=(a+(Math.round(a/90)*90-a)*reveal).toFixed(3)+'deg';
   });
+  place();
 }
 function move(t){
   const dt=Math.min(.06,(t-lastTime)/1000);lastTime=t;
   if(!drag){
     clock+=dt;
+    if(want===0)turnClock+=dt;
     const follow=1-Math.exp(-dt*8);
     x+=(tx-x)*follow;y+=(ty-y)*follow;
     spin*=1-follow;pitch*=1-follow;
     if(Math.abs(spin)<.01)spin=0;
     if(Math.abs(pitch)<.01)pitch=0;
+    reveal+=(want-reveal)*(1-Math.exp(-dt*7));if(Math.abs(want-reveal)<.002)reveal=want;
     paint();
   }
   request=requestAnimationFrame(move);
