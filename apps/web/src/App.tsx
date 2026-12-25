@@ -83,6 +83,14 @@ export function App() {
   else if (mode === "evaluator") page = <CompetitionsPage />;
   else page = <NotFoundPage />;
 
+  if (!area) {
+    return (
+      <>
+        <a className="skip-link" href="#main">Skip to content</a>
+        <main id="main" tabIndex={-1}>{page}</main>
+      </>
+    );
+  }
   return (
     <>
       <a className="skip-link" href="#main">Skip to content</a>

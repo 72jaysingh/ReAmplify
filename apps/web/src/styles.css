@@ -622,7 +622,7 @@ mark { background: rgba(167, 139, 250, 0.3); color: var(--white); border-radius:
 @media (max-width: 520px) { .lib-retrieved { margin-left: 0; } }
 
 /* The logo files are images in apps/web/public/brand. */
-.brand-logo { display: block; width: auto; max-width: none; }
+.brand-lockup { display: inline-flex; align-items: center; gap: 0.42em; color: #fff; font-family: LpInter, var(--sans); font-weight: 700; letter-spacing: -0.05em; line-height: 1; }
 .brand-mark { display: block; flex: none; }
 
 /* ---------------- Working pages: Innovator and Evaluator ----------------
@@ -860,3 +860,7 @@ mark { background: rgba(167, 139, 250, 0.3); color: var(--white); border-radius:
   .banner-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--xs); margin-top: var(--sm); }
   .banner-actions .btn { flex: none; min-width: 0; padding: 0 4px; font-size: 13px; line-height: 1.2; text-align: center; }
 }
+/* The particle logo outside the home page (ParticleLogo in Landing.tsx). */
+.lp.lp-solo { background: transparent; flex: none; margin: 0 auto; }
+.nf { display: flex; flex-wrap: wrap; align-items: center; gap: var(--xl); }
+.nf-text { flex: 1 1 420px; min-width: 0; }
