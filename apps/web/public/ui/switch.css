@@ -1,0 +1,28 @@
+header.wrap .sample-switch{flex:0 0 155px;position:relative;height:42px;font:600 14px/1 LpInter,Arial,sans-serif;letter-spacing:-.025em;z-index:5;--pair-width:358px;--ease:cubic-bezier(.2,.78,.22,1)}
+.sample-switch button,.sample-switch a,.sample-pair{position:absolute;display:flex;align-items:center;justify-content:center;white-space:nowrap;gap:8px;inset:0;border:0;margin:0;padding:0;border-radius:30px;box-sizing:border-box;font:inherit;letter-spacing:inherit;cursor:pointer}
+.sample-switch svg{flex:none;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.sample-switch button{background:#f2effb;color:#14111b;box-shadow:inset 0 1px #fff,0 2px 9px #0005;transition:opacity .15s .12s,transform .27s var(--ease)}
+.sample-switch .fork{width:12px;opacity:.65;margin-left:-2px}
+.sample-pair{left:auto;width:100%;visibility:hidden;pointer-events:none;opacity:0;transition:width .29s var(--ease),opacity .13s,visibility 0s .3s;--cut:17px;--half:calc(51% + 7px)}
+.sample-pair a{position:absolute;gap:6px;font-size:13px;letter-spacing:-.025em;overflow:hidden;transition:filter .18s,translate .3s var(--ease)}
+.sample-pair a:first-child{right:auto;width:var(--half);padding-right:11px;color:#15111e;background:linear-gradient(135deg,#fff,#e3dbfa);border-radius:30px 0 0 30px;clip-path:polygon(0 0,100% 0,calc(100% - var(--cut)) 100%,0 100%);translate:7px 0}
+.sample-pair a:last-child{left:calc(var(--half) - var(--cut) + 3px);padding-left:11px;color:#faf7ff;background:linear-gradient(125deg,#a27aed,#543a91 70%,#3e2c67);border-radius:0 30px 30px 0;clip-path:polygon(var(--cut) 0,100% 0,100% 100%,0 100%);box-shadow:inset 0 0 0 1px #dac7ff60;translate:-7px 0}
+.sample-pair a:last-child:before{content:'';position:absolute;inset:1px 1px 1px 1.5px;clip-path:inherit;background:linear-gradient(120deg,#563888,#291c47 90%);border-radius:inherit;z-index:-1}
+.sample-pair a:hover,.sample-pair a:focus-visible{filter:brightness(1.22)}
+.sample-pair a:first-child:hover,.sample-pair a:first-child:focus-visible{background:#d7c7ff;filter:none}
+.sample-pair a:focus-visible span{text-decoration:underline;text-underline-offset:3px}
+.sample-pair a:last-child svg{color:#e0cbff;filter:drop-shadow(0 0 4px #ba8aff)}
+.sample-pair a:last-child:hover svg{animation:revolve 2.8s linear infinite}
+@keyframes revolve{to{transform:rotate(360deg)}}
+.choosing .sample-switch button{opacity:0;transform:scale(.94);transition-delay:0s;pointer-events:none}
+.choosing .sample-pair{width:var(--pair-width);visibility:visible;opacity:1;pointer-events:auto;transition-delay:0s;filter:drop-shadow(0 2px 10px #9d72ff1c)}
+.choosing .sample-pair a{translate:0 0}
+.choosing .sample-pair a span,.choosing .sample-pair a svg{animation:revealChoice .28s var(--ease) both}
+@keyframes revealChoice{0%,28%{opacity:0;transform:translateY(4px)}100%{opacity:1;transform:translateY(0)}}
+.sample-switch.compact .sample-pair a{font-size:12px;gap:4px}
+.sample-switch.compact .sample-pair svg{display:none}
+.sample-switch.tiny .sample-pair a{font-size:11px;letter-spacing:-.04em}
+.sample-switch.tiny .sample-pair{--cut:12px;--half:calc(50% + 5px)}
+@media(max-width:760px){header.wrap .sample-switch{margin-left:auto;flex-basis:125px;height:36px;font-size:12px}.sample-switch button>svg:first-child{display:none}}
+@media(max-width:360px){header.wrap .sample-switch{flex-basis:110px;font-size:11px}}
+@media(prefers-reduced-motion:reduce){.sample-switch *,.sample-switch .sample-pair a, .choosing .sample-pair a span,.choosing .sample-pair a svg{transition:none!important;animation:none!important}}

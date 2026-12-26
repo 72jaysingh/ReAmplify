@@ -1,4 +1,4 @@
-﻿# Kiro steering is never committed
+# Kiro steering is never committed
 .kiro/steering/
 
 # Dependencies and build output
@@ -39,3 +39,7 @@ dist-server/
 data/store/
 
 /amplify.local.json
+
+# Owner's working folders: never committed or uploaded by a deploy (deadcode holds a browser recording and credentials)
+deadcode/
+Project Observer/

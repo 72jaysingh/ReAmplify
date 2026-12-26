@@ -1,10 +1,12 @@
-﻿import { existsSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono } from "hono";
 import { BedrockModel, DEFAULT_BEDROCK_MODEL_IDS, FallbackChain, KeyRotatingModel, OpenAICompatibleModel, TavilySearch, type ModelPort } from "@reamplify/agents";
+import { fetchCrossref } from "@reamplify/ingest";
 import { createApp } from "./app.js";
+import { setupLab } from "./lab/setup.js";
 import { securityHeaders } from "./security.js";
 import { PostgresStore, countUse } from "./pgstore.js";
 import { FileCorpus, PostgresCorpus } from "./library.js";
@@ -82,7 +84,10 @@ const workspaceOf = (c: { req: { header(n: string): string | undefined } }) => {
 };
 const store: Store = hosted ? new PostgresStore(getPool) : new FileStore(dataDir);
 const corpus = hosted ? new PostgresCorpus(getPool) : new FileCorpus(resolve(dataDir, "library", "corpus.json"));
+const appModel = buildModel();
+const lab = setupLab({ hosted, getPool, dataFile: resolve(dataDir, "lab.json"), model: appModel, corpus });
 const api = createApp({
+  lab,
   allowedHosts: hosted ? null : undefined,
   mode: hosted ? "hosted" : "local",
   ...(hosted ? { limitDemo: async (c: { req: { header(n: string): string | undefined } }, kind: "investigate" | "evaluate") => {
@@ -101,7 +106,9 @@ const api = createApp({
   ...(process.env.COLLECT_TOKEN ? { collectToken: process.env.COLLECT_TOKEN } : {}),
   collectKeys: { ...(process.env.STACKEXCHANGE_KEY ? { stackexchangeKey: process.env.STACKEXCHANGE_KEY } : {}), ...(process.env.GITHUB_TOKEN ? { githubToken: process.env.GITHUB_TOKEN } : {}) },
   ...(hosted ? { resolveOrg: (c) => workspaceOf(c) ?? "anonymous" } : {}),
-  model: buildModel(), search, searchLabel: search ? `tavily (${search.mode})` : "not configured",
+  // Crossref puts callers that give a contact address in its "polite pool" (github.com/CrossRef/rest-api-doc, Etiquette). Optional.
+  ...(process.env.CROSSREF_MAILTO ? { fetchPublications: (q: string) => fetchCrossref({ query: q, mailto: process.env.CROSSREF_MAILTO!, signal: AbortSignal.timeout(15_000) }) } : {}),
+  model: appModel, search, searchLabel: search ? `tavily (${search.mode})` : "not configured",
 });
 const root = new Hono();
 // TEMPORARY, preview only: measures where the hosting service cuts off a slow response. Removed after the measurement.
@@ -115,6 +122,8 @@ if (hosted) {
     // Demo runs are counted inside the app, after a repeated request has been matched to its job, so a retry does not use up a run.
     if (c.req.path === "/api/demo/investigate" || c.req.path === "/api/demo/evaluate") return next();
     if (c.req.path === "/api/library/collect") return next();
+    // The Live Lab is shared by every visitor and has its own limits (lab/setup.ts).
+    if (c.req.path.startsWith("/api/lab/")) return next();
     const ws = workspaceOf(c);
     if (!ws) return c.json({ error: "Your browser has no workspace yet. Reload the page, make sure the browser allows local storage, then try again.", code: "workspace_required" }, 400);
     if (method === "POST" && /^\/api\/(problems\/[^/]+\/investigate|submissions\/[^/]+\/evaluate)$|^\/api\/sample\/evaluation$/.test(c.req.path)) {

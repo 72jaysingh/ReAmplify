@@ -4,6 +4,7 @@ import { Notice, useAsync } from "./ui";
 import { api } from "./api";
 import { DossierPage, ProblemDetailPage, ProblemsPage } from "./pages/Problems";
 import { CompetitionPage, CompetitionsPage } from "./pages/Competitions";
+import { UiPage } from "./UiPage";
 import { RoundPage } from "./pages/Round";
 import { EvaluationPage } from "./pages/Evaluation";
 import { Footer } from "./Footer";
@@ -13,10 +14,10 @@ import { TermsPage } from "./legal/TermsPage";
 import { AiUsePage } from "./legal/AiUsePage";
 import { LandingPage } from "./Landing";
 import { LibraryPage } from "./pages/Library";
-import { SamplePage } from "./pages/Sample";
 import { GuidePage } from "./pages/Guide";
 import { NotFoundPage } from "./pages/NotFound";
 import { BrandLockup } from "./Logo";
+import { SampleSwitch } from "./SampleSwitch";
 
 interface Health { modelConfigured: boolean; model: string | null; authentication: string; webSearch: string }
 
@@ -44,7 +45,14 @@ export function App() {
   const area = route[0];
   const mode = area === "evaluator" ? "evaluator" : area === "innovator" ? "innovator" : null;
   const section = route[1] ?? "";
-  const knownArea = !area || mode !== null || ["legal", "settings", "library", "sample", "guide"].includes(area);
+  const knownArea = !area || mode !== null || ["legal", "settings", "library", "sample", "guide", "lab"].includes(area);
+  /** Pages from the owner's UI export bring their own header and footer, like the landing page. */
+  const uiPage = area === "lab" || (mode === "evaluator" && section === "lab") ? "lab" as const
+    : area === "sample" ? "sample" as const
+    : mode === "evaluator" && !section ? "evaluator" as const
+    : mode === "innovator" && (!section || section === "problems") && !route[2] ? "innovator" as const
+    : null;
+  const designPage = uiPage !== null;
   const { nav: navRef, pill } = useTabPill(`${mode ?? ""}|${area ?? ""}`);
   // On the landing page the header is see-through over the hero and gets its background once the page has moved.
   const [scrolled, setScrolled] = useState(false);
@@ -56,16 +64,16 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    document.title = `${!knownArea ? "Page not found" : mode === "evaluator" ? "Evaluator" : mode === "innovator" ? "Innovator" : area === "legal" ? "Legal" : area === "settings" ? "Settings" : area === "library" ? "Shared library" : area === "sample" ? "Sample result" : area === "guide" ? "How to test" : "Judge problems and submissions"} · ReAmplify`;
-  }, [mode, area, knownArea]);
+    document.title = `${!knownArea ? "Page not found" : uiPage === "lab" ? "Live Evaluation Lab" : area === "sample" ? "Sample result" : mode === "evaluator" ? "Evaluator" : mode === "innovator" ? "Innovator" : area === "legal" ? "Legal" : area === "settings" ? "Settings" : area === "library" ? "Shared library" : area === "sample" ? "Sample result" : area === "guide" ? "How to test" : "Judge problems and submissions"} · ReAmplify`;
+  }, [mode, area, knownArea, uiPage]);
 
   let page;
   if (!area) {
     page = <LandingPage />;
+  } else if (uiPage) {
+    page = <UiPage key={uiPage} page={uiPage} />;
   } else if (area === "legal") {
     page = section === "terms" ? <TermsPage /> : section === "ai" ? <AiUsePage /> : <PrivacyPage />;
-  } else if (area === "sample") {
-    page = <SamplePage />;
   } else if (area === "guide") {
     page = <GuidePage />;
   } else if (area === "library") {
@@ -83,7 +91,7 @@ export function App() {
   else if (mode === "evaluator") page = <CompetitionsPage />;
   else page = <NotFoundPage />;
 
-  if (!area) {
+  if (!area || designPage) {
     return (
       <>
         <a className="skip-link" href="#main">Skip to content</a>
@@ -106,7 +114,7 @@ export function App() {
             <a className="tab" href={href("guide")} aria-current={area === "guide" ? "page" : undefined}>How to test</a>
           </nav>
           <div className="masthead-end">
-            <a className="btn small" href={href("sample")} aria-current={area === "sample" ? "page" : undefined}>Sample</a>
+            <SampleSwitch />
           </div>
         </div>
       </header>

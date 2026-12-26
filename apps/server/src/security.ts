@@ -18,7 +18,9 @@ export const WORKSPACE_REQUIRED_MESSAGE =
  */
 export function csrfGuard(): MiddlewareHandler {
   return async (c, next) => {
-    if (UNSAFE_METHODS.has(c.req.method) && !EXEMPT.has(new URL(c.req.url).pathname)) {
+    const path = new URL(c.req.url).pathname;
+    // The Live Lab changes no visitor's stored data: sync needs its own token and new evaluations are limited per address.
+    if (UNSAFE_METHODS.has(c.req.method) && !EXEMPT.has(path) && !path.startsWith("/api/lab/")) {
       const ws = c.req.header(WORKSPACE_HEADER);
       if (!ws || !WORKSPACE_SHAPE.test(ws)) return c.json({ error: WORKSPACE_REQUIRED_MESSAGE, code: "workspace_required" }, 403);
     }

@@ -864,3 +864,24 @@ mark { background: rgba(167, 139, 250, 0.3); color: var(--white); border-radius:
 .lp.lp-solo { background: transparent; flex: none; margin: 0 auto; }
 .nf { display: flex; flex-wrap: wrap; align-items: center; gap: var(--xl); }
 .nf-text { flex: 1 1 420px; min-width: 0; }
+
+/* The owner's split "View sample" button (ui/dist/sample-switch.css) in the app's masthead. Opens leftwards into Innovator | Live Lab. */
+.ms-switch{position:relative;flex:0 0 150px;height:40px;font:600 14px/1 var(--sans,inherit);letter-spacing:-.02em;z-index:5;--pair-width:216px;--ease:cubic-bezier(.2,.78,.22,1)}
+.ms-switch button,.ms-switch a,.ms-pair{position:absolute;display:flex;align-items:center;justify-content:center;white-space:nowrap;gap:8px;inset:0;border:0;margin:0;padding:0;border-radius:30px;box-sizing:border-box;font:inherit;letter-spacing:inherit;cursor:pointer;text-decoration:none}
+.ms-switch svg{flex:none;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.ms-switch button{background:#f2effb;color:#14111b;box-shadow:inset 0 1px #fff,0 2px 9px #0005;transition:opacity .15s .12s,transform .27s var(--ease)}
+.ms-switch button:focus-visible{outline:2px solid #c9b4ff;outline-offset:3px}
+.ms-switch .ms-fork{width:12px;opacity:.65;margin-left:-2px}
+.ms-pair{left:auto;width:100%;visibility:hidden;pointer-events:none;opacity:0;transition:width .29s var(--ease),opacity .13s,visibility 0s .3s;--cut:17px;--half:calc(51% + 7px)}
+.ms-pair a{gap:6px;font-size:13px;overflow:hidden;transition:filter .18s,translate .3s var(--ease)}
+.ms-pair a:first-child{right:auto;width:var(--half);padding-right:11px;color:#15111e;background:linear-gradient(135deg,#fff,#e3dbfa);border-radius:30px 0 0 30px;clip-path:polygon(0 0,100% 0,calc(100% - var(--cut)) 100%,0 100%);translate:7px 0}
+.ms-pair a:last-child{left:calc(var(--half) - var(--cut) + 3px);padding-left:11px;color:#faf7ff;background:linear-gradient(125deg,#a27aed,#543a91 70%,#3e2c67);border-radius:0 30px 30px 0;clip-path:polygon(var(--cut) 0,100% 0,100% 100%,0 100%);box-shadow:inset 0 0 0 1px #dac7ff60;translate:-7px 0}
+.ms-pair a:hover,.ms-pair a:focus-visible{filter:brightness(1.22)}
+.ms-pair a:first-child:hover,.ms-pair a:first-child:focus-visible{background:#d7c7ff;filter:none}
+.ms-pair a:focus-visible span{text-decoration:underline;text-underline-offset:3px}
+.ms-pair a:last-child svg{color:#e0cbff;filter:drop-shadow(0 0 4px #ba8aff)}
+.ms-switch.open button{opacity:0;transform:scale(.94);transition-delay:0s;pointer-events:none}
+.ms-switch.open .ms-pair{width:var(--pair-width);visibility:visible;opacity:1;pointer-events:auto;transition-delay:0s}
+.ms-switch.open .ms-pair a{translate:0 0}
+@media (max-width:720px){.ms-switch{flex-basis:126px;height:36px;font-size:12px;--pair-width:188px}.ms-switch button>svg:first-child{display:none}.ms-pair a{font-size:12px}.ms-pair svg{display:none}}
+@media (prefers-reduced-motion:reduce){.ms-switch *{transition:none!important;animation:none!important}}

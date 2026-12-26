@@ -28,6 +28,8 @@ export interface EvaluateDeps {
   independentRecords: ProblemRecord[];
   repoProvider?: (url: string) => Promise<RepoHandle>;
   customTech?: TechSpec[];
+  /** Extra citable texts, such as observations ReAmplify itself made (repository facts, link checks). Never self-reported. */
+  extraSources?: SourceDocument[];
   now?: Date;
 }
 
@@ -101,7 +103,7 @@ export async function evaluateSubmission(deps: EvaluateDeps, round: Round, submi
     dossier = await investigateProblem({
       problem,
       corpus: new Corpus(deps.independentRecords),
-      extraSources: selfSources,
+      extraSources: [...selfSources, ...(deps.extraSources ?? [])],
       rubric: round.rubric,
       model: deps.model,
       now,

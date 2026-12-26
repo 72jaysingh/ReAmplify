@@ -1,0 +1,117 @@
+# Live Evaluation Lab
+
+The Lab runs ReAmplify's existing Evaluator engine on real submissions to the AWS Amplify Your Ideas hackathon. It is reached through Evaluator mode at `/#/evaluator/lab` (a temporary test page) and through `/api/lab/*`. The frontend contract, with every endpoint, field, state and error, is in [LIVE_LAB_FRONTEND_CONTRACT.md](LIVE_LAB_FRONTEND_CONTRACT.md).
+
+Every result is labelled as an independent ReAmplify evaluation made by AI from public material. It is not an AWS ranking, not a prediction of results, and not a criticism of any team. A person makes every decision.
+
+## What is reused and what is new
+
+| Need | Reused | New for the Lab |
+|---|---|---|
+| Scoring against a rubric, unknown kept as unknown | `evaluateSubmission` (apps/server/src/evaluate.ts), `investigateProblem`, `evaluateRubric` | one optional field, `extraSources`, so the Lab can pass observations ReAmplify made itself |
+| Reading repositories without running them | `fetchGithubArchive`, `analyzeRepo`, `checkClaims` (packages/verify) | a repository fingerprint for the cache key |
+| Prompt-injection protection | `buildPrompt` fences, `verifyQuote` | claim listing and article-topic reading use the same fences; any quote not found verbatim is dropped |
+| Model chain and budget | Groq then Bedrock Nova through `ModelPort`, `BudgetedModel` | none |
+| Private-address protection for fetches | `assertPublicUrl` (packages/ingest) | link checks re-check every redirect |
+| Daily limits | `usage_daily` through `countUse` | scopes `lab-eval-ip` and `lab-eval-global` |
+| Submission discovery | the mechanism of the owner's DeadCode tracker | `packages/ingest/src/sources/buildercenter.ts`, a TypeScript port of its public endpoint client |
+
+Code: `apps/server/src/lab/` (competition, requirements, pipeline, service, routes, repo, setup), `packages/ingest/src/sources/buildercenter.ts`, `apps/web/src/pages/Lab.tsx`, migration `migrations/20261225120000_create_live_lab.sql`.
+
+## Data source and terms
+
+Submissions come from `https://api.builder.aws.com/cs/submissions/parent/f6996585-e410-3e91-911c-cffaf779e7ae`, the public JSON endpoint the Builder Center site uses, paged by cursor, 50 per page, one request per second. No sign-in and no cookies.
+
+Read before relying on this: the [AWS Site Terms](https://aws.amazon.com/terms/) exclude data mining, robots and derivative use of site contents without written consent, and section 4 of the [Builder Center Terms](https://builder.aws.com/terms) asks users not to copy, display or create derivative works from Builder Center content without authorization. The owner chose to proceed knowing this (decision recorded 2026-12-26). For that reason sync runs only when the owner triggers it with the lab token, and the automatic refresh is off unless `LAB_AUTO_SYNC_HOURS` is set. Written permission from AWS Builder Support would remove the risk.
+
+Engagement figures (likes, comments, views) are never read into ReAmplify, never stored and never shown. They cannot influence a score because the Lab does not have them.
+
+## Competition configuration
+
+From the official hackathon page (read 2026-12-25), in `apps/server/src/lab/competition.ts`:
+
+- **Official:** the four criteria at 25% each (Technical innovation and originality; Craft and execution; Usefulness and impact; Creativity and storytelling) with the page's descriptions; the submission requirements; that apps which are not live do not move on to judging; the five category tags.
+- **ReAmplify assumptions, labelled wherever shown:** thresholds of 70 and 30 points and 75% coverage (the page publishes none); the 0 to 10 scale per criterion; that a requirement can be checked from public material. ReAmplify does not know how AWS combines its AI and human scoring and does not predict it.
+- The engine's threshold verdict ("Qualified", "Rejected") is removed from every Lab report and what-if result, because it would rest on the assumed thresholds and read as a prediction about another team.
+
+## Evaluation pipeline
+
+For one submission (`apps/server/src/lab/pipeline.ts`):
+
+1. Read the repository once, as files, never run. Record a fingerprint of every file kept.
+2. Read a Builder Center article the project page links to, if any.
+3. Check the requirements (below).
+4. A model lists up to 8 concrete claims from the write-up, each with the exact sentence it came from. A claim whose sentence is not in the write-up verbatim is dropped.
+5. Run `evaluateSubmission` with the official round: it reads the artifacts, checks AWS Amplify use and checks each claim against the code (read, never run). The write-up is passed by link, so the engine's problem-research agents do not run (see below).
+6. Judge each official criterion (`apps/server/src/lab/judge.ts`): for each one a model quotes passages that bear on it, for and against, from four kinds of source: the team's write-up and README (self-reported), ReAmplify's observations including the claim results (independent), and related posts from the shared library (independent). A passage not found word for word in its source is dropped. The existing assessor (`proposeAssessments`) then scores each criterion from the verified passages or marks it unknown, and the rubric engine applies its rules: unknown is never a number, a criterion that needs independent evidence (Usefulness and impact) cannot be scored from the team's own words.
+7. Recompute the recommendation (`composeRecommendation`) from these scores, the artifacts, the technology check and the claims. A person decides.
+
+Why step 6 replaces the research agents for the Lab: they answer Innovator's question (is this problem real?) and look for market and problem evidence. Measured on four real submissions on 2026-12-26, they left every criterion unscored on three of them with Nova 2 Lite, because almost none of their quotes survived verification. With step 6, the same four submissions each had two or three criteria scored from verified quotes, at 12 to 23 model calls and about 30,000 to 55,000 input tokens per evaluation (recorded in `report.usage`).
+
+### Requirement checks
+
+A requirement is `not_met` only on direct evidence: no link was given, a link answered 4xx, the repository has no README, a linked article that was read has fewer than 500 words, no category tag. Anything that cannot be confirmed is `unknown`: a timeout or 5xx, a short project page with no linked article (the article may be a separate post), a required article topic for which no exact sentence was found (a model not finding something is not proof it is absent), no written Agent Toolkit mention (the proof may be in the video). `not_checked` means the input was not available, for example a repository that could not be read.
+
+| Requirement | Method |
+|---|---|
+| Live app (ship gate) | GET with redirects followed by hand and re-checked against private addresses; reachability only |
+| Amplify deployment | Amplify domain on the live link, or Amplify configuration or packages in the repository |
+| GitHub repository with README | the repository read |
+| Demo video | link on YouTube, Vimeo, Facebook Video or Youku; length and content not checked |
+| Article, 500+ words with the required topics | word count, then a model quotes where each topic is covered; quotes verified verbatim |
+| One category tag | Builder Center tags |
+| Agent Toolkit proof | written mention in the text or the repository |
+| Open-source licence (ReAmplify check, not on the page) | top-level LICENSE text, or a `license` field in package.json (reported as unknown) |
+
+Not done: video analysis, using or rendering the live app, running any code.
+
+## Lifecycle and statuses
+
+Evaluation (also the job, same id):
+
+| Status | Meaning | Next |
+|---|---|---|
+| `queued` | accepted, not started | `running` |
+| `running` | in progress; `stage` says which step | `done`, `failed` |
+| `done` | finished; `report` is set | none (a new request may reuse it) |
+| `failed` | stopped with an error; `error.code`, `error.retryable` | a new request starts a new run |
+| `lost` | was `running` more than 15 minutes with no process working on it, usually a restart | a new request starts a new run |
+
+Stages, in order: Reading the repository, Reading the linked article, Checking the requirements, Listing the write-up's claims, Checking the code against the claims, Scoring against the official criteria, Writing the report.
+
+Caching: a new request first returns any `queued` or `running` evaluation of the same submission (the database refuses a second active one). It then reuses the newest `done` evaluation when the submission content, rubric version and engine version are unchanged and it finished less than 24 hours ago, without downloading anything. Otherwise a job starts; after reading the repository it computes the full cache key (content, repository fingerprint, rubric, engine) and copies the report of an earlier evaluation with the same key without calling the model (`report.reusedFrom`). `force: true` with the lab token always runs fresh. `LAB_ENGINE_VERSION` in competition.ts is raised when the pipeline changes results.
+
+Sync: incremental. A submission whose content hash is unchanged only gets a new `lastSeenAt`; a changed one gets a new `contentChangedAt` (and its next evaluation runs fresh); one missing from a complete, non-empty listing is marked `removed`, never deleted. A failed or empty fetch changes nothing.
+
+## Database schema
+
+Migration `20261225120000_create_live_lab.sql` adds three tables, with row level security on and no grants or policies (the public Data API roles reach none of them):
+
+- `lab_submissions`: one row per submission; columns used for filtering and sorting (`categories`, `has_repo`, `has_live`, `has_video`, `published_at`, `content_hash`, `content_changed_at`, `removed`, `search_text`) plus the full record in `data`. No engagement columns.
+- `lab_evaluations`: one row per evaluation and job; `status`, `cache_key`, `requested_at`, `finished_at`, the full object in `data`. A partial unique index allows one `queued` or `running` row per submission.
+- `lab_sync_runs`: one row per sync.
+
+Local mode keeps the same data in `data/store/lab.json`.
+
+## Environment variables
+
+| Name | Default | Purpose |
+|---|---|---|
+| `LAB_SYNC_TOKEN` | none: sync closed | secret for `POST /api/lab/sync` (header `x-lab-token`) and for `force` and limit-free runs. Set as a secret: `aws amplifygen3 var set LAB_SYNC_TOKEN --secret` |
+| `LAB_AUTO_SYNC_HOURS` | off | when set (for example `30`), a read of the overview starts a background sync if the last one is older |
+| `LAB_DAILY_EVAL_PER_IP` | 3 | new evaluations per address per day (hosted only) |
+| `LAB_DAILY_EVAL_GLOBAL` | 40 | new evaluations per day in total (hosted only) |
+| `LAB_MAX_MODEL_CALLS` | 60 | model calls allowed in one evaluation |
+| `LAB_SELF_REPO` | https://github.com/72jaysingh/ReAmplify | repository of ReAmplify's own entry; its README is the write-up |
+| `LAB_SELF_LIVE` | https://reamplify.amplify.app | live link of the own entry |
+| `LAB_SELF_VIDEO` | none | demo video link of the own entry, once it exists |
+| `LAB_SELF_CATEGORY` | workplace-efficiency | category of the own entry |
+
+## Self-evaluation
+
+`reamplify-self` is ReAmplify's own entry, built from its public README, repository and live link, evaluated with the same pipeline. Until the video and the Builder Center article exist, their requirements honestly come out not met or unknown.
+
+## Verification
+
+- `npx vitest run apps/server/src/lab`: 27 tests (adapter and pagination, no engagement fields, incremental sync and removal, requirement rules, the full pipeline with a scripted model including a criterion scored from a verified quote, an invented quote dropped and Usefulness left unknown on the team's own words, duplicate-job refusal, caching without download or model call, re-evaluation on change, limits, lost jobs, what-if, comparison without a winner, every route and its errors, the official configuration).
+- `node scripts/lab-smoke.mjs` against a running server makes real calls: on 2026-12-26 it synced 242 live submissions, evaluated one with the real model chain in about 35 seconds, reused the cached report on a repeat request and recomputed what-if weights.

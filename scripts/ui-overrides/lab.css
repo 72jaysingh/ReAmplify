@@ -1,0 +1,27 @@
+/* ReAmplify's review inside the Lab panel. Same palette and type as the export's lab.css. */
+.aiHead{margin:4px 0 6px}
+.aiRange{font:400 44px/1.05 LpDisplay,Georgia,serif;letter-spacing:-.04em;margin:8px 0 10px;color:#f4efff}
+.aiRange small{font:400 14px LpInter,Arial,sans-serif;letter-spacing:0;color:#afaab9}
+.aiBar{display:flex;height:10px;border-radius:5px;background:#ffffff10;overflow:hidden;margin:4px 0 14px}
+.aiBar i{background:linear-gradient(90deg,#8864eb,#cfbaff)}
+.aiBar b{background:repeating-linear-gradient(120deg,#ffd387 0 2px,#59472f 2px 5px)}
+#content details{border-top:1px solid var(--line);padding:4px 0}
+#content summary{cursor:pointer;padding:12px 0;font-size:15px;color:#e8e2f4}
+.aiRow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;align-items:start;padding:10px 0;border-top:1px solid #ffffff0d}
+.aiRow strong{font-weight:400;font-size:14px;color:#f1ecfa}.aiRow small{color:#a69fb4;font-size:12px}
+.aiRow p{margin:4px 0 0!important;font-size:13px!important;color:#b6b1c1}
+.aiCmp{grid-template-columns:minmax(0,1fr) 110px 110px;font-size:13px}
+.aiStatus{font-size:12px;white-space:nowrap;border:1px solid #ffffff1f;border-radius:20px;padding:2px 9px;color:#c8c2d4}
+.aiS_met,.aiS_supported{color:#bfe6c5;border-color:#7fc88c44}
+.aiS_not_met,.aiS_contradicted{color:#ffb4a8;border-color:#ff8f7a44}
+.aiS_unknown,.aiS_unverifiable,.aiS_not_checked{color:#efc484;border-color:#efc48440}
+.aiS_partially_supported{color:#cbb6ff;border-color:#b997ff44}
+.aiUnknown{color:#efc484;font-size:13px}
+.aiQuote{color:#ddd5ee;font-style:italic}
+.aiEvidence{list-style:none;padding:0;margin:0}.aiEvidence li{padding:8px 0;border-top:1px solid #ffffff0d;font-size:13px;display:grid;gap:3px}
+.aiEvidence small{color:#a69fb4;font-size:12px}
+.aiNote{font-size:13px!important;color:#afaab9}
+.aiPulse{display:inline-block;width:7px;height:7px;border-radius:50%;background:#bb95ff;box-shadow:0 0 10px #b491ff;margin-right:8px;animation:aiPulse 1.2s ease-in-out infinite alternate}
+@keyframes aiPulse{from{opacity:.35}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){.aiPulse{animation:none}}
+@media(max-width:720px){.aiCmp{grid-template-columns:minmax(0,1fr) 84px 84px}.aiRange{font-size:36px}}

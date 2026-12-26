@@ -1,0 +1,64 @@
+<div id="top"></div><a class="skip" href="#workspace">Skip to workspace</a>
+<header class="wrap row"><a class="brand" href="#/"><img class="citations" src="/brand/logo-mark.svg" alt="">ReAmplify</a>
+<nav id="nav" aria-label="Main navigation"><a href="#/innovator/problems" aria-current="page">Innovator</a><a href="#/evaluator">Evaluator</a><a href="#/library">Library</a><a href="#/">How it works</a><a href="#/guide" class="testing">Testing guide</a></nav>
+<div class="sample-switch"><button type="button" aria-expanded="false" aria-controls="sample-pair"><svg width="16" height="16" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7" fill="none"><rect x="5" y="3" width="14" height="18" rx="3"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>View sample<svg class="fork" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button><div class="sample-pair" id="sample-pair" inert><a href="#/sample" aria-label="Innovator sample" title="Innovator sample"><svg width="16" height="16" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7" fill="none"><rect x="5" y="3" width="14" height="18" rx="3"/><path d="M9 8h6M9 12h6M9 16h4"/></svg><span>Innovator</span></a><a href="#/lab" aria-label="Live Evaluation Lab" title="Live Evaluation Lab"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><ellipse cx="12" cy="12" rx="11" ry="4" transform="rotate(-36 12 12)"/><circle cx="19" cy="6" r="1.6" fill="currentColor"/></svg><span>Live Lab</span></a></div></div><button id="menu" aria-label="Toggle navigation" aria-controls="nav" aria-expanded="false"><svg width="24" height="24" stroke="currentColor" stroke-width="2"><path d="M2 7h20M2 16h20"/></svg></button></header>
+<main class="wrap" id="workspace">
+<section class="intro">
+<div><div class="stamp"><i></i> Innovator</div>
+<h1>Problem <em>workspace.</em></h1>
+<p>Describe a problem and look for evidence that supports or challenges it.</p></div>
+<canvas id="signal" aria-hidden="true"></canvas>
+</section>
+<form id="composer">
+<div class="capture">
+<div class="switch" role="group" aria-label="Input method">
+<button type="button" id="write" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="m4 16 12-12 4 4L8 20H4zM14 6l4 4"/></svg>Write or paste</button>
+<button type="button" id="upload" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5"/></svg>Import file</button>
+</div>
+<div id="writing">
+<label class="sr" for="draft">Your problem statement</label>
+<textarea id="draft" spellcheck="true" placeholder="Who faces the problem? What gets in their way?"></textarea>
+<div class="assist"><button id="example" type="button">✧ &nbsp;Try an example</button><button id="clear" type="button" hidden>Clear</button><span id="chars">0 characters</span></div>
+</div>
+<div id="uploading" hidden><input type="file" id="file" hidden accept=".txt,.md,.markdown,.csv,.json,.jsonl,.ndjson,.html,.htm,.pdf,.docx"><button id="choose" type="button"><svg viewBox="0 0 24 24"><path d="M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5"/></svg><b>Drop a file or browse</b><small>DOCX, PDF, CSV, JSON, Markdown, text or HTML<br>Up to 10 MB · Read on this device</small></button></div>
+<div class="hint" id="tip">Separate multiple problems with <code>---</code> on its own line.</div>
+<div id="batch" hidden><button type="button" id="preview" class="text"></button><small id="duplicates"></small></div>
+</div>
+<div class="options">
+<fieldset><legend>Investigation scope</legend>
+<div class="scope"><span>Real-world demand</span><span>Existing solutions</span><span>Market gaps</span><span>Counter-evidence</span></div>
+</fieldset>
+<details id="refs"><summary>Attach supporting sources <small>Optional</small></summary>
+<label for="notes">Paste links, quotes or interview notes</label>
+<textarea id="notes" rows="4" placeholder="One reference per line"></textarea>
+<small>Applies to every statement in this batch. References stay local and need verification.</small></details>
+<details id="settings"><summary><svg viewBox="0 0 24 24"><path d="M3 7h4m5 0h9M3 17h9m5 0h4"/><circle cx="9.5" cy="7" r="2.5"/><circle cx="14.5" cy="17" r="2.5"/></svg>Import settings</summary>
+<div class="config"><label>Source name<input id="source" placeholder="File name or source"></label>
+<label>Format<select id="format"><option value="auto">Auto-detect</option><option value="text">Plain text</option><option value="csv">CSV</option><option value="json">JSON or NDJSON</option><option value="md">Markdown</option><option value="html">Saved HTML</option></select></label>
+<label>Terms of use<input id="terms" placeholder="Unknown if left blank"></label></div></details>
+</div>
+<div class="submitbar"><div><span class="hint"><svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>Saved in this browser. Investigating sends statement keywords to Crossref.</span><div id="message" role="status"></div></div><div class="actions"><button type="button" class="text" id="save" disabled>Save only</button><button type="submit" class="primary" id="add" disabled>Investigate problem →</button></div></div>
+</form>
+<section id="collection">
+<div class="listTitle"><h2>Your problems <span id="count">0</span></h2><button id="export" disabled>Export JSON ↓</button></div>
+<div class="filterbar"><div id="filters" role="group" aria-label="Show"><button aria-pressed="true">All</button><button aria-pressed="false">With sources</button><button aria-pressed="false">No sources</button></div><input type="search" id="search" placeholder="Search problems or sources" aria-label="Search problems or sources"></div>
+<div id="list"></div>
+<div id="empty"><svg viewBox="0 0 48 48"><path d="M6 16 24 6l18 10-18 10zM6 24l18 10 18-10M6 32l18 10 18-10"/></svg><h3>No problems yet</h3><p>Add your first statement above or explore a completed review.</p><a class="text" href="#/sample">View sample review →</a></div>
+</section></main>
+<dialog id="sheet" aria-labelledby="title"><form method="dialog"><button aria-label="Close" class="close">×</button></form><h2 id="title"></h2><div id="body"></div></dialog>
+<footer class="wrap"><div class="foot"><div><a class="brand" href="#/"><img class="citations" src="/brand/logo-mark.svg" alt="">ReAmplify</a><p>Built by ZeCode Labs for the AWS Amplify Your Ideas hackathon.</p></div><div><strong>Explore</strong><a href="#/innovator/problems">Innovator</a><a href="#/evaluator">Evaluator</a><a href="#/library">Shared library</a><a href="#/sample">Recorded sample</a><a href="#/guide">How to test</a></div><div><strong>Legal</strong><a href="#/legal/privacy">Privacy policy</a><a href="#/legal/terms">Terms and conditions</a><a href="#/legal/ai">How AI results work</a></div><div><strong>Your data</strong><a href="#/settings/data">Export or delete data</a></div></div><svg class="signature" aria-hidden="true" viewBox="0 0 1140 220">
+<defs><linearGradient id="ink" x2="0" y2="1"><stop stop-color="#494455"/><stop offset="1" stop-color="#19171f"/></linearGradient>
+<radialGradient id="sheen" r=".28"><stop stop-color="#e0cbff" stop-opacity=".9"/><stop offset="1" stop-color="#a879ff" stop-opacity="0"/></radialGradient></defs>
+<text x="-9" y="166" textLength="1146" lengthAdjust="spacingAndGlyphs">ReAmplify</text>
+<text x="-9" y="166" textLength="1146" lengthAdjust="spacingAndGlyphs" style="fill:url(#sheen);stroke:none">ReAmplify</text>
+</svg><small><span>ReAmplify by ZeCode Labs · MIT licence · Independent of Amazon Web Services and not endorsed by AWS.</span><a class="up" href="#top">Back to top <span aria-hidden="true">↑</span></a></small></footer>
+<dialog id="scenario" aria-labelledby="what"><form method="dialog"><button aria-label="Close" class="close">×</button></form>
+<small class="violet">Hypothetical scenario</small><h2 id="what">What if?</h2>
+<p>Try scores for the two unknown criteria. The recorded 69–84 range stays unchanged.</p>
+<div class="result"><output id="total" aria-live="polite"></output><span id="ruling"></span></div>
+<div class="track"><i></i><b></b></div><div class="scale">Reject below 40 · Qualify at 70</div>
+<label>External independence <output id="extVal"></output><input id="ext" type="range" min="-1" max="10" value="-1" aria-label="External independence"></label>
+<label>Global applicability <output id="globVal"></output><input id="glob" type="range" min="-1" max="10" value="-1" aria-label="Global applicability"></label>
+<p class="fine">Each slider starts at unknown. The next step is 0/10. Each point on the first slider adds 1 weighted point, and each on the second adds 0.5.</p>
+<button id="reset" class="text">↺ Reset scenario</button></dialog>
+<dialog id="citation" aria-labelledby="citationTitle"><form method="dialog"><button aria-label="Close" class="close">×</button></form><div id="citebody"></div><a class="text" id="jump">Open in the ledger ↓</a></dialog>

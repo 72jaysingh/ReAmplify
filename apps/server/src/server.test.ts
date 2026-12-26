@@ -120,6 +120,40 @@ describe("imports and problems", () => {
   });
 });
 
+describe("related publications (Crossref leads)", () => {
+  const lookup = (calls: string[]) => async (query: string) => {
+    calls.push(query);
+    return { query, examined: 25, leads: [{ doi: "10.1/x", title: "Late payment and small firms", year: 2020, url: "https://doi.org/10.1/x", venue: null, type: "journal-article", abstractExcerpt: null, matchedTerms: ["late"], countsAsEvidence: false as const }],
+      provenance: { sourceName: "Crossref REST API" as const, accessMethod: "public-api" as const, requestUrl: "https://api.crossref.org/works?x", retrievedAt: T.toISOString(), contentHash: "a".repeat(64), termsNote: "t" } };
+  };
+  it("looks up the statement's keywords once, then answers from the workspace cache", async () => {
+    const calls: string[] = [];
+    const { call } = client({ fetchPublications: lookup(calls) });
+    const p = (await call("POST", "/api/problems", { text: "Freelancers spend hours every month chasing late invoices." })).body;
+    const a = await call("GET", `/api/problems/${p.id}/publications`);
+    expect(a.status).toBe(200);
+    expect(a.body.cached).toBe(false);
+    expect(a.body.query).toBe("freelancers spend hours month chasing late invoices");
+    expect(a.body.leads[0].countsAsEvidence).toBe(false);
+    expect(a.body.provenance.sourceName).toBe("Crossref REST API");
+    const b = await call("GET", `/api/problems/${p.id}/publications`);
+    expect(b.body.cached).toBe(true);
+    expect(calls).toHaveLength(1);
+    await call("GET", `/api/problems/${p.id}/publications?q=${encodeURIComponent("late payment small firms")}`);
+    expect(calls).toEqual(["freelancers spend hours month chasing late invoices", "late payment small firms"]);
+    expect((await call("GET", "/api/data/export")).body.counts.publications).toBe(2);
+  });
+  it("answers 404 for another workspace's problem and 503 when Crossref refuses", async () => {
+    const { SourceError } = await import("@reamplify/ingest");
+    const { call } = client({ fetchPublications: async () => { throw new SourceError("Crossref is limiting requests right now. Try again in a minute.", 60); } });
+    const p = (await call("POST", "/api/problems", { text: "Students miss placement deadlines." }, { "x-org": "orgA" })).body;
+    expect((await call("GET", `/api/problems/${p.id}/publications`, undefined, { "x-org": "orgB" })).status).toBe(404);
+    const r = await call("GET", `/api/problems/${p.id}/publications`, undefined, { "x-org": "orgA" });
+    expect(r.status).toBe(503);
+    expect(r.body.error).toMatch(/limiting/);
+  });
+});
+
 describe("rubrics are immutable and versioned", () => {
   it("seeds the proposal rubric and enforces the next version number", async () => {
     const { call } = client();

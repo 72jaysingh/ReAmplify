@@ -19,7 +19,7 @@ import {
   type Rubric,
 } from "@reamplify/core";
 import { BudgetedModel, sourceFromRaw, type ModelPort, type SourceDocument, type WebSearchPort } from "@reamplify/agents";
-import { FORMATS, Corpus, fetchPublicPage, groupDuplicates, importFile, normalizeRecords, userIdeaRecord, type MappingProfile, type RawRecord } from "@reamplify/ingest";
+import { FORMATS, Corpus, SourceError, fetchCrossref, fetchPublicPage, groupDuplicates, importFile, normalizeRecords, publicationKeywords, userIdeaRecord, type CrossrefLookup, type MappingProfile, type RawRecord } from "@reamplify/ingest";
 import { investigateFromLibrary, investigateProblem, type Dossier } from "@reamplify/agents";
 import { LIBRARY_ORG, TOPICS, collect, contribute, corpusItemToRecord, planForTopics, toReusable, topicMatch, type CollectKeys, type CorpusIndex, type LibraryTopic } from "./library.js";
 import { timingSafeEqual } from "node:crypto";
@@ -28,6 +28,7 @@ import { SAMPLE_CLAIMS, SAMPLE_PROBLEM, SAMPLE_REPOSITORY, SAMPLE_SOLUTION, samp
 import { evaluateSubmission, type RepoHandle } from "./evaluate.js";
 import { csrfGuard, securityHeaders } from "./security.js";
 import type { Store } from "./store.js";
+import { registerLabRoutes, type LabRouteDeps } from "./lab/routes.js";
 import { CompetitionSchema, RoundSchema, SubmissionInputSchema, type Competition, type Evaluation, type Round, type Submission } from "./types.js";
 
 export interface AppDeps {
@@ -37,6 +38,8 @@ export interface AppDeps {
   /** Local mode has no sign-in. Replace with an authenticated resolver when the Amplify backend is connected. */
   resolveOrg?: (c: Context) => string;
   fetchPage?: (url: string) => Promise<RawRecord>;
+  /** Related-publication lookup (Crossref). Defaults to the public Crossref API. Results are leads, never evidence. */
+  fetchPublications?: (query: string) => Promise<CrossrefLookup>;
   /** Web search provider. Null or absent means not configured. Used only when a request asks for it, because the query leaves this machine. */
   search?: WebSearchPort | null;
   /** Shown in the UI, for example "tavily (keyed)". */
@@ -59,6 +62,8 @@ export interface AppDeps {
   limitDemo?: (c: Context, kind: "investigate" | "evaluate") => Promise<{ error: string; code: string } | null>;
   /** How long a demo request waits for its result before answering 202 with a job to poll. */
   jobWaitMs?: number;
+  /** The Live Evaluation Lab. Its routes (/api/lab/*) exist only when this is set. */
+  lab?: LabRouteDeps;
 }
 
 class HttpError extends Error {
@@ -106,7 +111,7 @@ const HumanDecisionSchema = z.object({
 
 const AppealSchema = z.object({ openedBy: z.string().trim().min(1).max(200), grounds: z.string().trim().min(1).max(4000) });
 
-const C = { problems: "problems", imports: "imports", rubrics: "rubrics", dossiers: "dossiers", competitions: "competitions", rounds: "rounds", submissions: "submissions", evaluations: "evaluations", decisions: "decisions", settings: "settings" } as const;
+const C = { problems: "problems", imports: "imports", rubrics: "rubrics", dossiers: "dossiers", competitions: "competitions", rounds: "rounds", submissions: "submissions", evaluations: "evaluations", decisions: "decisions", settings: "settings", publications: "publications" } as const;
 
 export function createApp(deps: AppDeps): Hono {
   const app = new Hono();
@@ -143,6 +148,7 @@ export function createApp(deps: AppDeps): Hono {
   app.use("*", securityHeaders());
   if (deps.csrf !== false) app.use("/api/*", csrfGuard());
   app.use("/api/*", bodyLimit({ maxSize: 6 * 1024 * 1024, onError: (c) => c.json({ error: "Request body too large." }, 413) }));
+  if (deps.lab) registerLabRoutes(app, deps.lab);
 
   app.onError((err, c) => {
     if (err instanceof HttpError) return c.json({ error: err.message }, err.status);
@@ -442,7 +448,30 @@ export function createApp(deps: AppDeps): Hono {
     await deps.store.put(org(c), C.settings, "sharing", { enabled: b.enabled });
     return c.json({ enabled: b.enabled });
   });
-  app.get("/api/problems/:id/similar", async (c) => {
+  // Related publications from Crossref, as leads for the person to check. Never passed to an investigation as evidence.
+  // Cached per workspace and query for 7 days, as Crossref's etiquette asks.
+  app.get("/api/problems/:id/publications", async (c) => {
+    const orgId = org(c);
+    const problem = await deps.store.get<ProblemRecord>(orgId, C.problems, c.req.param("id"));
+    if (!problem) throw new HttpError(404, "Problem not found.");
+    const asked = (c.req.query("q") ?? "").replace(/\s+/g, " ").trim();
+    const query = (asked || publicationKeywords(problem.statement)).slice(0, 180);
+    if (!query) throw new HttpError(400, "Enter a few search terms first.");
+    const key = `pub_${(await sha256Hex(query.toLowerCase())).slice(0, 20)}`;
+    const cached = await deps.store.get<CrossrefLookup & { problemId: string }>(orgId, C.publications, key);
+    if (cached && now().getTime() - Date.parse(cached.provenance.retrievedAt) < 7 * 86_400_000) return c.json({ ...cached, problemId: problem.id, cached: true });
+    const lookup = deps.fetchPublications ?? ((q: string) => fetchCrossref({ query: q, signal: AbortSignal.timeout(15_000) }));
+    let r: CrossrefLookup;
+    try {
+      r = await lookup(query);
+    } catch (e) {
+      if (e instanceof SourceError) throw new HttpError(503, e.message);
+      if (e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError")) throw new HttpError(503, "Crossref did not answer within 15 seconds. Try again.");
+      throw e;
+    }
+    await deps.store.put(orgId, C.publications, key, { ...r, problemId: problem.id });
+    return c.json({ ...r, problemId: problem.id, cached: false });
+  });  app.get("/api/problems/:id/similar", async (c) => {
     const problem = await deps.store.get<ProblemRecord>(org(c), C.problems, c.req.param("id"));
     if (!problem) throw new HttpError(404, "Problem not found.");
     const m = topicMatch(problem.statement, await deps.store.list<LibraryTopic>(LIBRARY_ORG, TOPICS), now());

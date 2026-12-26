@@ -461,6 +461,7 @@ function renderScroll(){
     const node=rect.node,top=rect.y-scroll;
     rect.bottom=top+rect.height;
     if(rect.bottom< -80||top>height+80)continue;
+    if(node.dataset.handoff)continue; // placed by the stack hand-off below
     if(node.matches('.lp-mode,.lp-sample,.lp-lab,.lp-paper')){
       // Both edges have a full approach path. The middle stays flat for reading.
       const range=Math.min(height*.62,rect.height*.88+height*.22);
@@ -516,8 +517,65 @@ for(let level=-2;level<=2;level++){
   if(level===2)face.insertAdjacentHTML('afterbegin','<span class="lp-stamp"><svg viewBox="0 0 100 100"><path d="M14 48L41 78L85 20" stroke="#e4d9ff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg></span>');
   slab.append(face);assembly.append(slab)
 }
-const discs=Array.from(assembly.children).slice(0,3);
+const discs=Array.from(assembly.children).slice(0,4); // every layer but the top one turns
 const faces=[...assembly.querySelectorAll('.lp-face')];
+const slabs=[...assembly.children]; // bottom to top
+// ---- Scroll hand-off (owner's design, 2026-12-25).
+// The layers live in a fixed dock that starts exactly over the hero stack. Scrolling out of the hero, the dock glides to the lower left
+// (desktop) or shrinks into the lower right corner (phones). Each of the five sections below the hero then takes one layer, top layer
+// first: the layer leaves the dock as a plate, tilts flat while it flies, grows into the section's frame and fades as the section appears.
+// Everything follows the scroll position, so scrolling back up reverses it. Reduced motion and very short screens get none of this.
+const dock=document.createElement('div');dock.className='lp-dock';dock.setAttribute('aria-hidden','true');
+const plateLayer=document.createElement('div');plateLayer.className='lp-plates';plateLayer.setAttribute('aria-hidden','true');
+const plates=[0,1,2,3,4].map(()=>{const p=document.createElement('div');p.className='lp-plate';plateLayer.append(p);return p});
+dock.append(assembly);root.append(dock,plateLayer);
+const handTargets=[root.querySelector('.lp-sample'),...root.querySelectorAll('.lp-mode'),root.querySelector('#how>div:first-child'),root.querySelector('#how>.lp-lab')];
+const STAGGER=[0,0,.08,0,.08]; // the second card of a pair follows its neighbour a little later
+handTargets.forEach(n=>{n.dataset.handoff='1'});
+const shortScreen=matchMedia('(max-height:440px)'),narrow=matchMedia('(max-width:760px)');
+const cl=v=>Math.max(0,Math.min(1,v)),mix=(a,b,f)=>a+(b-a)*f,ease=v=>v<.5?2*v*v:1-Math.pow(-2*v+2,2)/2;
+let away=false,heroVisible=false,dockBusy=true,travelFrame=0;
+const handoffOn=()=>!reducedMotion.matches&&!shortScreen.matches;
+function travel(){
+  travelFrame=0;
+  const s=stack.getBoundingClientRect(),vw=innerWidth,vh=innerHeight,on=handoffOn();
+  const cs=getComputedStyle(stack);
+  dock.style.setProperty('--size',cs.getPropertyValue('--size'));dock.style.setProperty('--step',cs.getPropertyValue('--step'));
+  dock.style.width=s.width+'px';dock.style.height=s.height+'px';
+  // where the dock rests: lower left in the page margin when there is room, else just inside the left edge; lower right on phones
+  let D,rx,ry;
+  if(narrow.matches){D=64;rx=vw-D-14;ry=vh-D-18}
+  else{D=128;const gutter=(vw-Math.min(1140,vw*.89))/2;rx=gutter>=D+28?gutter-D-14:14;ry=vh-D-22}
+  const k=D/Math.max(1,s.height);
+  // the glide completes when the hero stack's middle reaches the top fifth of the screen
+  const t=on?ease(cl(scrollY/Math.max(1,s.top+scrollY+s.height*.5-vh*.2))):0;
+  dock.style.transform='translate3d('+mix(s.left,rx+D/2-s.width*k/2,t).toFixed(1)+'px,'+mix(s.top,ry+D/2-s.height*k/2,t).toFixed(1)+'px,0) scale('+mix(1,k,t).toFixed(4)+')';
+  const nowAway=t>.02;
+  if(nowAway!==away){away=nowAway;setWant(0)}
+  let visible=0;
+  handTargets.forEach((node,i)=>{
+    const slab=slabs[4-i],plate=plates[i];
+    if(!on){slab.style.visibility='';plate.style.opacity='0';node.style.opacity='';node.style.transform='';visible++;return}
+    const r=node.getBoundingClientRect();
+    const p=cl((vh*(.92-STAGGER[i])-r.top)/(vh*.42));
+    slab.style.visibility=p>0?'hidden':'';if(p<=0)visible++;
+    node.style.opacity=cl((p-.62)/.38).toFixed(3);node.style.transform='none';
+    if(p<=0||p>=1){plate.style.opacity='0';return}
+    const e=ease(p),f=slab.querySelector('.lp-face'),b=f.getBoundingClientRect();
+    const w0=f.offsetWidth*mix(1,k,t),cx=mix((b.left+b.right)/2,r.left+r.width/2,e),cy=mix((b.top+b.bottom)/2,r.top+r.height/2,e);
+    const w=mix(w0,r.width,e),h=mix(w0,r.height,e);
+    plate.style.width=w.toFixed(1)+'px';plate.style.height=h.toFixed(1)+'px';
+    plate.style.transform='translate3d('+(cx-w/2).toFixed(1)+'px,'+(cy-h/2).toFixed(1)+'px,0) perspective(1400px) rotateX('+(58*(1-e)).toFixed(2)+'deg) rotateZ('+(37*(1-e)).toFixed(2)+'deg)';
+    plate.style.opacity=(p<.8?1:1-(p-.8)/.2).toFixed(3);
+  });
+  // keep the stack animating while the hero shows it or the dock still holds a layer
+  const busy=heroVisible||(on&&visible>0&&away);
+  if(busy!==dockBusy){dockBusy=busy;active=busy;refresh()}
+}
+function requestTravel(){if(!travelFrame)travelFrame=requestAnimationFrame(travel)}
+on(window,'scroll',requestTravel,{passive:true});on(window,'resize',requestTravel);
+on(shortScreen,'change',requestTravel);on(narrow,'change',requestTravel);
+off.push(()=>cancelAnimationFrame(travelFrame));
 const labels=document.createElement('ol');labels.className='lp-layer-labels';labels.setAttribute('aria-hidden','true');
 const tags=WORDS.map(w=>{const li=document.createElement('li');li.innerHTML='<span>'+w+'</span>';labels.append(li);return li});
 const leads=document.createElementNS('http://www.w3.org/2000/svg','svg');leads.setAttribute('class','lp-layer-leads');leads.setAttribute('aria-hidden','true');
@@ -527,7 +585,7 @@ stack.setAttribute('aria-label','Five evidence layers, bottom to top: '+WORDS.jo
 const noHover=matchMedia('(hover: none)');
 let reveal=noHover.matches?1:0,want=reveal;
 stack.classList.toggle('lp-labelled',want>0);
-function setWant(v){want=noHover.matches?1:v;stack.classList.toggle('lp-labelled',want>0);if(reducedMotion.matches){reveal=want;paint()}}
+function setWant(v){want=away?0:noHover.matches?1:v;stack.classList.toggle('lp-labelled',want>0);if(reducedMotion.matches){reveal=want;paint()}}
 on(noHover,'change',()=>setWant(0));
 stack.addEventListener('pointerenter',e=>{if(e.pointerType!=='touch')setWant(1)});
 stack.addEventListener('pointerleave',()=>{if(!drag)setWant(0)});
@@ -554,6 +612,9 @@ let x=0,y=0,tx=0,ty=0,active=false,request=0,lastTime=0,clock=0,turnClock=0;
 let drag=null,spin=0,pitch=0,suppressClick=false;
 const wrap=a=>a-360*Math.round(a/360);
 function paint(){
+  dock.classList.toggle('lp-hovered',!away&&(stack.matches(':hover')||stack.matches(':focus-visible')));
+  dock.classList.toggle('lp-labelled',stack.classList.contains('lp-labelled'));
+  dock.classList.toggle('lp-pressed',stack.getAttribute('aria-pressed')==='true');
   const lift=6*Math.sin(clock*1.06);
   const room=stack.clientWidth*.13*reveal;
   assembly.style.transform='translateX('+(-room).toFixed(1)+'px) translateY('+lift+'px) rotateX('+pitch+'deg) rotateY('+(x*17)+'deg) rotateX('+(58+y*11+2.2*Math.sin(clock*.85))+'deg) rotateZ('+(37+Math.sin(clock*.67)*8+x*14+spin)+'deg)';
@@ -562,7 +623,7 @@ function paint(){
     const phase=Math.max(0,turnClock-i*.68)/5.4;
     const progress=Math.min(1,(phase%1)*2.1);
     const angle=(Math.floor(phase)+progress*progress*(3-2*progress))*90;
-    const a=i===1?-angle:angle;
+    const a=i%2===1?-angle:angle;
     disc.style.rotate=(a+(Math.round(a/90)*90-a)*reveal).toFixed(3)+'deg';
   });
   place();
@@ -578,7 +639,7 @@ function move(t){
     if(Math.abs(spin)<.01)spin=0;
     if(Math.abs(pitch)<.01)pitch=0;
     reveal+=(want-reveal)*(1-Math.exp(-dt*7));if(Math.abs(want-reveal)<.002)reveal=want;
-    paint();
+    paint();travel();
   }
   request=requestAnimationFrame(move);
 }
@@ -624,7 +685,8 @@ stack.addEventListener('click',e=>{
   if(suppressClick&&e.detail!==0){suppressClick=false;return}
   stack.setAttribute('aria-pressed',stack.getAttribute('aria-pressed')!=='true');
 });
-new IO(([entry])=>{active=entry.isIntersecting;refresh()}).observe(stack);
+new IO(([entry])=>{heroVisible=entry.isIntersecting;travel()}).observe(stack);
+travel();
 on(document,'visibilitychange',refresh);on(reducedMotion,'change',refresh);
 on(document,'click',event=>{if(!event.target.closest('header'))menu(false)});
 
@@ -838,6 +900,54 @@ host.addEventListener('keydown',e=>{
 });
 
 off.push(() => cancelAnimationFrame(frame));
+})();
+// The owner's split View sample button (ui/dist/sample-switch.js): Innovator sample or Live Lab.
+(() => {
+ const box=root.querySelector('.lp-sample-switch'),header=box.closest('header'),nav=header.querySelector('nav'),brand=header.querySelector('.lp-brand'),trigger=box.querySelector('button'),choices=box.querySelector('.lp-sample-pair'),links=[...choices.querySelectorAll('a')];
+ let timer,preview,active=false,inside=false;
+ function fit(){
+  const shown=nav.offsetWidth>0&&getComputedStyle(nav).position!=='absolute';
+  const edge=(shown?nav:brand).getBoundingClientRect().right;
+  const room=Math.floor(box.getBoundingClientRect().right-edge-10);
+  const width=Math.min(shown?216:188,Math.max(box.offsetWidth,room));
+  box.style.setProperty('--pair-width',width+'px');
+  box.classList.toggle('lp-compact',width<204);
+  box.classList.toggle('lp-tiny',width<145);
+  links[0].querySelector('span').textContent=width<145?'Sample':'Innovator';
+ }
+ function set(on,focus=false){
+  clearTimeout(timer);clearTimeout(preview);
+  if(on){header.querySelector('#menu[aria-expanded=true]')?.click();fit()}
+  active=on;trigger.tabIndex=on?-1:0;
+  header.classList.toggle('lp-choosing',on);
+  trigger.setAttribute('aria-expanded',String(on));
+  choices.inert=!on;
+  if(on&&focus)links[0].focus({preventScroll:true});
+ }
+ function later(){clearTimeout(timer);timer=setTimeout(()=>{if(!inside&&!box.contains(document.activeElement))set(false)},160)}
+ box.addEventListener('pointerenter',e=>{
+  if(e.pointerType==='mouse'){inside=true;set(true)}
+ });
+ box.addEventListener('pointerleave',e=>{
+  if(e.pointerType==='mouse'){inside=false;later()}
+ });
+ trigger.onclick=e=>set(true,e.detail===0);
+ box.addEventListener('focusout',()=>setTimeout(()=>{if(!box.contains(document.activeElement)&&!inside)set(false)},0));
+ box.addEventListener('keydown',e=>{
+  if(['ArrowLeft','ArrowRight','ArrowDown'].includes(e.key)){
+   e.preventDefault();set(true);links[e.key==='ArrowRight'?1:0].focus()
+  }
+ });
+ on(document,'keydown',e=>{
+  if(e.key==='Escape'&&active){const focused=box.contains(document.activeElement);set(false);if(focused)trigger.focus({preventScroll:true})}
+ });
+ on(document,'pointerdown',e=>{if(!box.contains(e.target))set(false)},true);
+ on(window,'pageshow',e=>{if(e.persisted)set(false)});
+ on(window,'resize',fit);document.fonts.ready.then(fit);fit();
+ if(location.hash==='#preview-samples'){
+  preview=setTimeout(()=>{if(!inside&&!active&&!document.activeElement.closest('header'))set(true)},750);
+ }
+
 })();
 return function unmount() { dead = true; off.forEach((f) => f()); observers.forEach((o) => o.disconnect()); };
 },

@@ -1,0 +1,4 @@
+/* ReAmplify override: the export's .modalButtons button colour also greyed the primary action, so it looked disabled. */
+#sheet .modalButtons .primary{color:#15131d}
+#sheet .modalButtons .primary:hover{color:#080810;background:#d5c4ff}
+#sheet .modalButtons .primary:disabled{opacity:.55;cursor:progress}
