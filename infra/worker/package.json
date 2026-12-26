@@ -1,0 +1,10 @@
+{
+  "name": "reamplify-probe-worker",
+  "private": true,
+  "type": "module",
+  "description": "Runtime dependencies of the check worker image. The worker code itself is bundled into worker.mjs.",
+  "dependencies": {
+    "axe-core": "4.14.1",
+    "playwright": "1.66.0"
+  }
+}

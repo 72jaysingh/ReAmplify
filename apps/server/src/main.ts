@@ -7,6 +7,8 @@ import { BedrockModel, DEFAULT_BEDROCK_MODEL_IDS, FallbackChain, KeyRotatingMode
 import { fetchCrossref } from "@reamplify/ingest";
 import { createApp } from "./app.js";
 import { setupLab } from "./lab/setup.js";
+import { MemoryJobQueue } from "@reamplify/probes/jobs";
+import { PostgresJobQueue } from "./probes/pgJobs.js";
 import { securityHeaders } from "./security.js";
 import { PostgresStore, countUse } from "./pgstore.js";
 import { FileCorpus, PostgresCorpus } from "./library.js";
@@ -86,8 +88,20 @@ const store: Store = hosted ? new PostgresStore(getPool) : new FileStore(dataDir
 const corpus = hosted ? new PostgresCorpus(getPool) : new FileCorpus(resolve(dataDir, "library", "corpus.json"));
 const appModel = buildModel();
 const lab = setupLab({ hosted, getPool, dataFile: resolve(dataDir, "lab.json"), model: appModel, corpus });
+// The check workers' API. Models by role; the worker never names a model id. Amazon Nova only (owner's rule).
+const probeRegion = process.env.AWS_REGION ?? "us-east-1";
+const probes = {
+  queue: hosted ? new PostgresJobQueue(getPool) : new MemoryJobQueue(),
+  ...(process.env.PROBES_WORKER_TOKEN ? { token: process.env.PROBES_WORKER_TOKEN } : {}),
+  models: process.env.REAMPLIFY_DISABLE_MODEL === "1" ? {} : {
+    weak: new BedrockModel(process.env.PROBES_MODEL_WEAK ?? "us.amazon.nova-micro-v1:0", probeRegion),
+    strong: new BedrockModel(process.env.PROBES_MODEL_STRONG ?? "us.amazon.nova-lite-v1:0", probeRegion),
+    video: new BedrockModel(process.env.PROBES_MODEL_VIDEO ?? "us.amazon.nova-lite-v1:0", probeRegion),
+  },
+};
 const api = createApp({
   lab,
+  probes,
   allowedHosts: hosted ? null : undefined,
   mode: hosted ? "hosted" : "local",
   ...(hosted ? { limitDemo: async (c: { req: { header(n: string): string | undefined } }, kind: "investigate" | "evaluate") => {
@@ -124,6 +138,8 @@ if (hosted) {
     if (c.req.path === "/api/library/collect") return next();
     // The Live Lab is shared by every visitor and has its own limits (lab/setup.ts).
     if (c.req.path.startsWith("/api/lab/")) return next();
+    // The check workers have their own token (PROBES_WORKER_TOKEN) and no browser workspace.
+    if (c.req.path.startsWith("/api/probes/")) return next();
     const ws = workspaceOf(c);
     if (!ws) return c.json({ error: "Your browser has no workspace yet. Reload the page, make sure the browser allows local storage, then try again.", code: "workspace_required" }, 400);
     if (method === "POST" && /^\/api\/(problems\/[^/]+\/investigate|submissions\/[^/]+\/evaluate)$|^\/api\/sample\/evaluation$/.test(c.req.path)) {

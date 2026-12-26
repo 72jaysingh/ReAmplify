@@ -17,7 +17,7 @@ export class BedrockModel implements ModelPort {
         new ConverseCommand({
           modelId: this.modelId,
           system: [{ text: request.system }],
-          messages: [{ role: "user", content: [{ text: request.user }] }],
+          messages: [{ role: "user", content: [...(request.images ?? []).map((im) => ({ image: { format: im.format, source: { bytes: im.bytes } } })), { text: request.user }] }],
           inferenceConfig: { maxTokens: request.maxTokens ?? 2000, temperature: request.temperature ?? 0 },
         }),
         signal ? { abortSignal: signal } : undefined,
@@ -57,6 +57,7 @@ export class OpenAICompatibleModel implements ModelPort {
   }
 
   async generate(request: ModelRequest, signal?: AbortSignal): Promise<ModelResponse> {
+    if (request.images?.length) throw new ModelNotConfiguredError("This model reads text only, so it cannot judge images.");
     if (!this.o.baseUrl) throw new ModelNotConfiguredError("OpenAI-compatible model has no base URL.");
     const f = this.o.fetchImpl ?? fetch;
     let res: Response;

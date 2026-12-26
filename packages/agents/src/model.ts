@@ -3,6 +3,8 @@ export interface ModelRequest {
   user: string;
   maxTokens?: number;
   temperature?: number;
+  /** Images sent with the prompt, in order (video frames). Only models that read images accept them; a text-only model refuses, so a fallback chain moves on. */
+  images?: { bytes: Uint8Array; format: "jpeg" | "png" }[];
 }
 
 export interface ModelResponse {

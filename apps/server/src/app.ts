@@ -29,6 +29,7 @@ import { evaluateSubmission, type RepoHandle } from "./evaluate.js";
 import { csrfGuard, securityHeaders } from "./security.js";
 import type { Store } from "./store.js";
 import { registerLabRoutes, type LabRouteDeps } from "./lab/routes.js";
+import { registerProbeRoutes, type ProbeRouteDeps } from "./probes/routes.js";
 import { CompetitionSchema, RoundSchema, SubmissionInputSchema, type Competition, type Evaluation, type Round, type Submission } from "./types.js";
 
 export interface AppDeps {
@@ -62,6 +63,8 @@ export interface AppDeps {
   limitDemo?: (c: Context, kind: "investigate" | "evaluate") => Promise<{ error: string; code: string } | null>;
   /** How long a demo request waits for its result before answering 202 with a job to poll. */
   jobWaitMs?: number;
+  /** The check workers' API (/api/probes/*), token protected. Exists only when this is set. */
+  probes?: ProbeRouteDeps;
   /** The Live Evaluation Lab. Its routes (/api/lab/*) exist only when this is set. */
   lab?: LabRouteDeps;
 }
@@ -149,6 +152,7 @@ export function createApp(deps: AppDeps): Hono {
   if (deps.csrf !== false) app.use("/api/*", csrfGuard());
   app.use("/api/*", bodyLimit({ maxSize: 6 * 1024 * 1024, onError: (c) => c.json({ error: "Request body too large." }, 413) }));
   if (deps.lab) registerLabRoutes(app, deps.lab);
+  if (deps.probes) registerProbeRoutes(app, deps.probes);
 
   app.onError((err, c) => {
     if (err instanceof HttpError) return c.json({ error: err.message }, err.status);

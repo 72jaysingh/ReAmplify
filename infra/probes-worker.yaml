@@ -1,0 +1,150 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  ReAmplify check workers. Short-lived Fargate tasks that run the site and video checks. Nothing runs while idle: tasks are started by
+  `npm run infra -- start` and stop themselves after a quiet minute. Every resource is tagged Project=reamplify and is deleted with the stack.
+  The worker task has NO task role, so the container holds no AWS credentials; it reaches ReAmplify only through its worker API.
+
+Parameters:
+  VpcId: { Type: "AWS::EC2::VPC::Id", Description: "The default VPC (public subnets, so no NAT gateway is needed)." }
+  ApiUrl: { Type: String, Description: "ReAmplify's address, e.g. https://reamplify.amplify.app" }
+  TokenParameterName: { Type: String, Default: /reamplify/probes/worker-token, Description: "SSM SecureString holding PROBES_WORKER_TOKEN (created by the infra script)." }
+
+Resources:
+  SourceBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+    Properties:
+      PublicAccessBlockConfiguration: { BlockPublicAcls: true, BlockPublicPolicy: true, IgnorePublicAcls: true, RestrictPublicBuckets: true }
+      BucketEncryption: { ServerSideEncryptionConfiguration: [{ ServerSideEncryptionByDefault: { SSEAlgorithm: AES256 } }] }
+      LifecycleConfiguration: { Rules: [{ Id: expire-sources, Status: Enabled, ExpirationInDays: 7 }] }
+      Tags: [{ Key: Project, Value: reamplify }, { Key: Component, Value: probes-worker }]
+
+  Repository:
+    Type: AWS::ECR::Repository
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+    Properties:
+      EmptyOnDelete: true
+      ImageScanningConfiguration: { ScanOnPush: true }
+      LifecyclePolicy:
+        LifecyclePolicyText: '{"rules":[{"rulePriority":1,"description":"keep the last 3 images","selection":{"tagStatus":"any","countType":"imageCountMoreThan","countNumber":3},"action":{"type":"expire"}}]}'
+      Tags: [{ Key: Project, Value: reamplify }, { Key: Component, Value: probes-worker }]
+
+  BuildLogs:
+    Type: AWS::Logs::LogGroup
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+    Properties: { RetentionInDays: 7, Tags: [{ Key: Project, Value: reamplify }, { Key: Component, Value: probes-worker }] }
+
+  BuildRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument: { Version: "2012-10-17", Statement: [{ Effect: Allow, Principal: { Service: codebuild.amazonaws.com }, Action: sts:AssumeRole }] }
+      Policies:
+        - PolicyName: build
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - { Effect: Allow, Action: [logs:CreateLogStream, logs:PutLogEvents], Resource: !Sub "${BuildLogs.Arn}:*" }
+              - { Effect: Allow, Action: [s3:GetObject, s3:GetObjectVersion], Resource: !Sub "${SourceBucket.Arn}/*" }
+              - { Effect: Allow, Action: ecr:GetAuthorizationToken, Resource: "*" }
+              - { Effect: Allow, Action: [ecr:BatchCheckLayerAvailability, ecr:InitiateLayerUpload, ecr:UploadLayerPart, ecr:CompleteLayerUpload, ecr:PutImage, ecr:BatchGetImage], Resource: !GetAtt Repository.Arn }
+      Tags: [{ Key: Project, Value: reamplify }, { Key: Component, Value: probes-worker }]
+
+  Build:
+    Type: AWS::CodeBuild::Project
+    Properties:
+      Description: Builds the ReAmplify check worker image and pushes it to ECR.
+      ServiceRole: !GetAtt BuildRole.Arn
+      Source:
+        Type: S3
+        Location: !Sub "${SourceBucket}/worker-source.zip"
+        BuildSpec: |
+          version: 0.2
+          phases:
+            pre_build:
+              commands:
+                - aws ecr get-login-password --region $AWS_REGION | docker login --username AWS --password-stdin ${REPO_URI%/*}
+            build:
+              commands:
+                - docker build -t $REPO_URI:latest .
+            post_build:
+              commands:
+                - docker push $REPO_URI:latest
+      Artifacts: { Type: NO_ARTIFACTS }
+      Environment:
+        Type: LINUX_CONTAINER
+        ComputeType: BUILD_GENERAL1_SMALL
+        Image: aws/codebuild/standard:7.0
+        PrivilegedMode: true
+        EnvironmentVariables: [{ Name: REPO_URI, Value: !GetAtt Repository.RepositoryUri }]
+      LogsConfig: { CloudWatchLogs: { Status: ENABLED, GroupName: !Ref BuildLogs } }
+      TimeoutInMinutes: 30
+      Tags: [{ Key: Project, Value: reamplify }, { Key: Component, Value: probes-worker }]
+
+  Cluster:
+    Type: AWS::ECS::Cluster
+    Properties:
+      ClusterSettings: [{ Name: containerInsights, Value: disabled }]
+      Tags: [{ Key: Project, Value: reamplify }, { Key: Component, Value: probes-worker }]
+
+  WorkerLogs:
+    Type: AWS::Logs::LogGroup
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+    Properties: { RetentionInDays: 14, Tags: [{ Key: Project, Value: reamplify }, { Key: Component, Value: probes-worker }] }
+
+  # Used by ECS itself to pull the image, write logs and read the token at start. Its credentials are not given to the container.
+  ExecutionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument: { Version: "2012-10-17", Statement: [{ Effect: Allow, Principal: { Service: ecs-tasks.amazonaws.com }, Action: sts:AssumeRole }] }
+      Policies:
+        - PolicyName: run
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - { Effect: Allow, Action: ecr:GetAuthorizationToken, Resource: "*" }
+              - { Effect: Allow, Action: [ecr:BatchCheckLayerAvailability, ecr:GetDownloadUrlForLayer, ecr:BatchGetImage], Resource: !GetAtt Repository.Arn }
+              - { Effect: Allow, Action: [logs:CreateLogStream, logs:PutLogEvents], Resource: !Sub "${WorkerLogs.Arn}:*" }
+              - { Effect: Allow, Action: ssm:GetParameters, Resource: !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${TokenParameterName}" }
+      Tags: [{ Key: Project, Value: reamplify }, { Key: Component, Value: probes-worker }]
+
+  TaskDefinition:
+    Type: AWS::ECS::TaskDefinition
+    Properties:
+      Family: reamplify-probe-worker
+      RequiresCompatibilities: [FARGATE]
+      NetworkMode: awsvpc
+      Cpu: "2048"
+      Memory: "4096"
+      RuntimePlatform: { OperatingSystemFamily: LINUX, CpuArchitecture: X86_64 }
+      ExecutionRoleArn: !GetAtt ExecutionRole.Arn
+      # No TaskRoleArn on purpose: the container must hold no AWS credentials (it opens submitted sites and videos).
+      ContainerDefinitions:
+        - Name: worker
+          Image: !Sub "${Repository.RepositoryUri}:latest"
+          Essential: true
+          Environment: [{ Name: PROBES_API, Value: !Ref ApiUrl }]
+          Secrets: [{ Name: PROBES_WORKER_TOKEN, ValueFrom: !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${TokenParameterName}" }]
+          LogConfiguration: { LogDriver: awslogs, Options: { awslogs-group: !Ref WorkerLogs, awslogs-region: !Ref AWS::Region, awslogs-stream-prefix: worker } }
+          StopTimeout: 30
+      Tags: [{ Key: Project, Value: reamplify }, { Key: Component, Value: probes-worker }]
+
+  # Outbound only. Nothing can connect to a worker.
+  WorkerSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: ReAmplify check workers, outbound only
+      VpcId: !Ref VpcId
+      SecurityGroupEgress: [{ IpProtocol: "-1", CidrIp: 0.0.0.0/0 }]
+      Tags: [{ Key: Project, Value: reamplify }, { Key: Component, Value: probes-worker }]
+
+Outputs:
+  SourceBucket: { Value: !Ref SourceBucket }
+  RepositoryUri: { Value: !GetAtt Repository.RepositoryUri }
+  BuildProject: { Value: !Ref Build }
+  Cluster: { Value: !Ref Cluster }
+  TaskDefinition: { Value: !Ref TaskDefinition }
+  SecurityGroup: { Value: !Ref WorkerSecurityGroup }

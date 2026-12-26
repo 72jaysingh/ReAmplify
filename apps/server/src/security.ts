@@ -20,7 +20,7 @@ export function csrfGuard(): MiddlewareHandler {
   return async (c, next) => {
     const path = new URL(c.req.url).pathname;
     // The Live Lab changes no visitor's stored data: sync needs its own token and new evaluations are limited per address.
-    if (UNSAFE_METHODS.has(c.req.method) && !EXEMPT.has(path) && !path.startsWith("/api/lab/")) {
+    if (UNSAFE_METHODS.has(c.req.method) && !EXEMPT.has(path) && !path.startsWith("/api/lab/") && !path.startsWith("/api/probes/")) {
       const ws = c.req.header(WORKSPACE_HEADER);
       if (!ws || !WORKSPACE_SHAPE.test(ws)) return c.json({ error: WORKSPACE_REQUIRED_MESSAGE, code: "workspace_required" }, 403);
     }

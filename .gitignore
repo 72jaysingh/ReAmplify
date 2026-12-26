@@ -43,3 +43,9 @@ data/store/
 # Owner's working folders: never committed or uploaded by a deploy (deadcode holds a browser recording and credentials)
 deadcode/
 Project Observer/
+
+# the owner's own demo video, and check outputs (frames, indexes) generated on this machine
+demo.mp4
+data/probes/
+data/infra/
+submission.txt
