@@ -40,10 +40,10 @@ const __on = (t, ...a) => { t.addEventListener(...a); __offs.push(() => t.remove
    e.preventDefault();set(true);links[e.key==='ArrowRight'?1:0].focus()
   }
  });
- __on(__root,'keydown',e=>{
+ __on(document,'keydown',e=>{
   if(e.key==='Escape'&&active){const focused=box.contains((__root.activeElement||document.body));set(false);if(focused)trigger.focus({preventScroll:true})}
  });
- __on(__root,'pointerdown',e=>{if(!box.contains(e.target))set(false)},true);
+ __on(document,'pointerdown',e=>{if(!e.composedPath().includes(box))set(false)},true);
  __on(window,'pageshow',e=>{if(e.persisted)set(false)});
  __on(window,'resize',fit);document.fonts.ready.then(fit);fit();
  if(location.hash==='#preview-samples'){

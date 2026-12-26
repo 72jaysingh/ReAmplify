@@ -1,10 +1,11 @@
 import { useEffect, useRef } from "react";
 import markup from "./landing/landing.html?raw";
 import "./landing/landing.css";
+import { mountStandalone } from "./siteChrome";
 
 /**
  * The home page. The markup, styles and effects come from the standalone "new landing" design, ported whole:
- * the markup is plain HTML with its own header and footer, the styles are scoped under .lp, and the effects (WebGL ribbon,
+ * the markup is plain HTML, the styles are scoped under .lp, and the effects (WebGL ribbon,
  * layer stack, scroll-driven constellation, particle logo) live in /landing/landing-effects.js, a plain script because the
  * content security policy only allows scripts from this site.
  *
@@ -65,6 +66,17 @@ function useEffects(ref: React.RefObject<HTMLDivElement | null>, html: string, p
 export function LandingPage() {
   const ref = useRef<HTMLDivElement>(null);
   useEffects(ref, markup, (fx) => fx.mount);
+  // The shared site header and footer (siteChrome.tsx), where the landing's own copies used to be: first in the intro, last on the page.
+  useEffect(() => {
+    const root = ref.current;
+    if (!root) return;
+    const head = document.createElement("div");
+    const foot = document.createElement("div");
+    (root.querySelector(".lp-intro") ?? root).prepend(head);
+    root.append(foot);
+    const stops = [mountStandalone(head, "header"), mountStandalone(foot, "footer")];
+    return () => { stops.forEach((s) => s()); head.remove(); foot.remove(); };
+  }, []);
   return <div className="lp" ref={ref} dangerouslySetInnerHTML={{ __html: markup }} />;
 }
 

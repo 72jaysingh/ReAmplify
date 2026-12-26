@@ -1,6 +1,6 @@
 // Ports pages of the owner's UI export (ui/dist) into the app. Each page is rendered in its own shadow root by UiPage.tsx, so the
 // design's class names and styles stay exactly as written and cannot clash with the app's styles.
-//   node scripts/port-ui.mjs lab [sample evaluator innovator]
+//   node scripts/port-ui.mjs lab evaluator innovator report
 // Outputs: apps/web/public/ui/<page>.css, <page>.js, shared ui.css, switch.css, switch.js; apps/web/src/ui-pages/<page>.html
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
 const SRC = "ui/dist/";
@@ -39,6 +39,18 @@ function links(html) {
   return t;
 }
 
+/** Removes the header and footer code every page script carries (menu toggle, footer signature); siteChrome.ts does both once, for every page. */
+function unchrome(name, code) {
+  let c = code;
+  const cut = (re, what) => { must((c.match(new RegExp(re.source, "g")) ?? []).length === 1, `${name}.js: expected one ${what}`); c = c.replace(re, ""); };
+  cut(/function menu\((\w+)\)\{\$\('nav'\)[^\n]*\n/, "menu function");
+  cut(/\$\('menu'\)\.onclick=[^\n]*\n/, "menu button");
+  cut(/document\.addEventListener\('click',e=>\{if\(!e\.target\.closest\('header'\)\)menu\(false\)\}\);\n/, "menu outside click");
+  cut(/document\.addEventListener\('keydown',e=>\{if\(e\.key==='Escape'\)menu\(false\)\}\);\n/, "menu Escape");
+  cut(/const signature=document\.querySelector\('\.signature'\);\n[\s\S]*?signature\.onpointerleave=[^\n]*\n?/, "footer signature");
+  c = c.replace(",.finish,.signature')", ",.finish')");
+  return c;
+}
 /** Wraps a page script so it runs against its shadow root and can be stopped when the page goes away. */
 function wrap(name, code) {
   let c = code;
@@ -67,23 +79,51 @@ export function body(file) {
   const start = html.indexOf(">", html.indexOf("<body")) + 1;
   let b = html.slice(start, html.lastIndexOf("</body>"));
   b = b.replace(/<script[\s\S]*?<\/script>/g, "");
+  // The site header, footer and skip link are shared (site-header.html, site-footer.html, apps/web/src/siteChrome.ts), so each page drops its copy.
+  for (const [re, what] of [[/<a class="skip"[^>]*>[^<]*<\/a>\s*/, "skip link"], [/<header[\s\S]*?<\/header>\s*/, "header"], [/<footer[\s\S]*?<\/footer>\s*/, "footer"]]) {
+    must((b.match(new RegExp(re.source, "g")) ?? []).length === 1, `${file}: expected one ${what}`);
+    b = b.replace(re, "");
+  }
   const bodyId = html.match(/<body[^>]*\bid="([^"]+)"/)?.[1];
   return (bodyId ? `<div id="${bodyId}"></div>` : "") + links(b).trim() + "\n";
 }
 
+// The one site header and footer, from the export's Evaluator page. The footer's spotlight is the landing's wider one (owner's change, 2026-12-25).
+{
+  const html = readFileSync(SRC + "evaluator.html", "utf8");
+  const header = html.match(/<header[\s\S]*?<\/header>/)?.[0];
+  const footer = html.match(/<footer[\s\S]*?<\/footer>/)?.[0];
+  must(header && footer, "evaluator.html: header or footer not found");
+  writeFileSync(HTML_OUT + "site-header.html", links(header.replace(' aria-current="page"', "")) + "\n");
+  const wide = '<radialGradient id="sheen" r=".36" cy="0.2273" gradientTransform="scale(1 2.2)">';
+  must(footer.includes('<radialGradient id="sheen" r=".28">'), "evaluator.html: footer spotlight not found");
+  writeFileSync(HTML_OUT + "site-footer.html", links(footer.replace('<radialGradient id="sheen" r=".28">', wide)) + "\n");
+}
 // shared parts
-writeFileSync(OUT + "ui.css", `/* Shared styles of the owner's UI export (ui/dist/sample.css), ported by scripts/port-ui.mjs. */\n:host{display:block;min-height:100vh;background:#08080c}\n` + css(readFileSync(SRC + "sample.css", "utf8")));
+writeFileSync(OUT + "ui.css", `/* Shared styles of the owner's UI export (ui/dist/sample.css), ported by scripts/port-ui.mjs. */\n:host{display:block;min-height:100vh;background:#08080c}\n` + css(readFileSync(SRC + "sample.css", "utf8")) + "\n" + readFileSync("scripts/ui-overrides/ui.css", "utf8"));
 writeFileSync(OUT + "switch.css", css(readFileSync(SRC + "sample-switch.css", "utf8")));
-writeFileSync(OUT + "switch.js", wrap("switch", readFileSync(SRC + "sample-switch.js", "utf8")));
+// The split button can sit in a standalone header (its own shadow root), so it listens on the document for outside clicks and Escape,
+// and decides "inside" from the event's path: a click inside a shadow root reaches the document with the host as its target.
+{
+  let sw = wrap("switch", readFileSync(SRC + "sample-switch.js", "utf8"));
+  const swaps = [["__on(__root,'keydown',", "__on(document,'keydown',"], ["__on(__root,'pointerdown',e=>{if(!box.contains(e.target))set(false)},true);", "__on(document,'pointerdown',e=>{if(!e.composedPath().includes(box))set(false)},true);"]];
+  for (const [from, to] of swaps) { must(sw.includes(from), "switch: missing " + from); sw = sw.replace(from, to); }
+  writeFileSync(OUT + "switch.js", sw);
+}
+// The standalone header and footer (landing and the app's own pages) sit on that page's background.
+writeFileSync(OUT + "site.css", ":host{display:block;min-height:0;background:transparent}\n:host(.rx-site-header){position:relative;z-index:30}\n");
 
+/** Pages built from another page of the export: the one report page (sample, investigation result, evaluation report) uses the sample report's design. */
+const FROM = { report: "sample" };
 const pages = process.argv.slice(2);
 for (const p of pages) {
-  must(existsSync(SRC + p + ".html"), "no page " + p);
-  writeFileSync(HTML_OUT + p + ".html", body(p + ".html"));
-  const pageCss = existsSync(SRC + p + ".css") ? css(readFileSync(SRC + p + ".css", "utf8")) : "";
+  const src = FROM[p] ?? p;
+  must(existsSync(SRC + src + ".html"), "no page " + src);
+  writeFileSync(HTML_OUT + p + ".html", body(src + ".html"));
+  const pageCss = FROM[p] ? "" : existsSync(SRC + p + ".css") ? css(readFileSync(SRC + p + ".css", "utf8")) : "";
   const extraCss = existsSync(`scripts/ui-overrides/${p}.css`) ? readFileSync(`scripts/ui-overrides/${p}.css`, "utf8") : "";
   writeFileSync(OUT + p + ".css", pageCss + "\n" + extraCss);
-  let js = readFileSync(SRC + p + ".js", "utf8");
+  let js = unchrome(src, readFileSync(SRC + src + ".js", "utf8").replace(/\r\n/g, "\n"));
   const ov = `scripts/ui-overrides/${p}.mjs`;
   if (existsSync(ov)) js = (await import(new URL("./ui-overrides/" + p + ".mjs", import.meta.url))).default(js);
   writeFileSync(OUT + p + ".js", wrap(p, js));

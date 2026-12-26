@@ -139,3 +139,7 @@ summary{font-size:14px;gap:9px}summary small{min-width:24px}.citation,dialog{pad
 @media(prefers-reduced-motion:reduce){.trail:after,.dock:after{display:none}.weights span{transition:none}}
 #rows button>span:first-child{transform:translateX(var(--slide,0px));opacity:calc(.55 + .45 * var(--fill,1))}
 .dock:after{bottom:auto;top:0}
+
+/* ReAmplify: the one footer keeps the landing's tuning (owner's changes): a line above the bottom row, and the phone spacing. */
+footer>small{border-top:1px solid var(--line)}
+@media(max-width:760px){footer.wrap{padding-top:28px}footer .foot{gap:29px 17px!important}footer .foot p{max-width:320px}footer .signature{margin:32px auto 16px}footer>small{gap:15px}}

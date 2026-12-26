@@ -4,7 +4,7 @@ import type { Evaluation } from "@reamplify/server";
 import { api, describeError } from "../api";
 import { href } from "../router";
 import { AiNotice, Chip, Field, LoadError, Level, Loading, Notice, PageHead, StatusChip, fmtDate, useAsync } from "../ui";
-import { DossierView } from "../Dossier";
+import { UiPage } from "../UiPage";
 import { ARTIFACT_LABEL } from "./Competitions";
 import { REC_LABEL } from "./Round";
 
@@ -162,7 +162,7 @@ export function EvaluationPage({ id }: { id: string }) {
         </div>
       )}
 
-      {e.dossier ? <><h2>Quality of the problem and solution</h2><DossierView dossier={e.dossier} embedded /></> : null}
+      {e.dossier ? <><h2>Quality of the problem and solution</h2><UiPage page="report" report={{ source: "evaluation", id, embedded: true }} /></> : null}
     </div>
   );
 }

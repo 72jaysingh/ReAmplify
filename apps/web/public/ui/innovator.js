@@ -13,15 +13,11 @@ let webSearch=false,current=null;
 api('GET','/api/health').then(h=>{webSearch=!!h.webSearch&&h.webSearch!=='not_configured'}).catch(()=>{});
 function localNotes(){try{return JSON.parse(localStorage.getItem(notesKey)||'{}')||{}}catch{return {}}}
 function keepNotes(id,notes){if(!notes)return;try{const n=localNotes();n[id]=notes;localStorage.setItem(notesKey,JSON.stringify(n))}catch{}}
-function toItem(p){const v=(p.provenance||[])[0]||{};return {id:p.id,text:p.statement,source:v.sourceName||'Unknown source',origin:p.kind==='documented_observation'?'Documented':'Hypothesis',terms:v.licenseNote||'Unknown',time:Date.parse(p.createdAt),notes:localNotes()[p.id]||''}}
+function toItem(p){const v=(p.provenance||[])[0]||{};return {id:p.id,text:p.statement,source:v.sourceName||'Unknown source',origin:p.kind==='documented_observation'?'Documented':'Hypothesis',terms:v.licenseNote||'Unknown',time:Date.parse(p.createdAt),notes:localNotes()[p.id]||'',retrieved:v.retrievedAt||null,access:v.accessMethod||null,url:v.sourceUrl||null,dup:p.duplicateGroupId||null}}
 async function loadItems(){items=(await api('GET','/api/problems')).map(toItem);return items}
 const linksIn=notes=>(notes||'').split(/\s+/).filter(s=>/^https?:\/\/[^\s]+$/i.test(s)).slice(0,5);
 let items=[],pending=[],filter=0,fileName='',auto='',busy=false,saveAllowed=true;
 function say(message,error=false){$('message').textContent=message;$('message').classList.toggle('error',error)}
-function menu(open){$('nav').classList.toggle('open',open);$('menu').setAttribute('aria-expanded',open)}
-$('menu').onclick=()=>menu(!$('nav').classList.contains('open'));
-__on(__root,'click',e=>{if(!e.target.closest('header'))menu(false)});
-__on(__root,'keydown',e=>{if(e.key==='Escape')menu(false)});
 function mode(upload){
   $('upload').setAttribute('aria-pressed',upload);$('write').setAttribute('aria-pressed',!upload);
   $('uploading').hidden=!upload;$('writing').hidden=upload;
@@ -182,7 +178,10 @@ function openItem(item,start=false,investigateNow=false){
   sheet('Investigate problem','<blockquote>'+esc(item.text)+'</blockquote>'+
     '<small class="violet">'+sourceLabel(item)+' · '+esc(item.source)+' · Terms of use · '+esc(item.terms)+'</small>'+
     (item.notes?'<div class="refsList">'+item.notes.split(/\n/).map(line=>/^https?:\/\/[^\s]+$/i.test(line)?'<a target="_blank" rel="noreferrer" href="'+esc(line)+'">'+esc(line)+' ↗</a>':esc(line)).join('<br>')+'</div>':'')+
-    '<h3>ReAmplify investigation</h3><div id="dossiers"><p>Loading earlier investigations…</p></div><div class="modalButtons"><button class="primary" type="button" id="investigate">Investigate with ReAmplify →</button><a class="text" href="#/innovator/problems/'+encodeURIComponent(item.id)+'">More options →</a></div><p id="invstate" role="status"></p>'+
+    '<small class="violet"> · '+(item.access?esc(item.access)+' · ':'')+(item.retrieved?'retrieved '+esc(new Date(item.retrieved).toLocaleDateString()):'')+(item.url?' · <a target="_blank" rel="noreferrer" href="'+esc(item.url)+'">original ↗</a>':'')+(item.dup?' · near-duplicate group '+esc(item.dup.slice(4)):'')+'</small>'+
+    '<h3>ReAmplify investigation</h3>'+(item.origin==='Hypothesis'?'<p>This is your own idea, so it cannot support itself. Only other documented records and pages count as evidence for it.</p>':'')+'<div id="dossiers"><p>Loading earlier investigations…</p></div><div id="reuse"></div>'+
+    '<details id="invopts"><summary>Investigation settings</summary><label>Rubric<select id="rubric"><option value="">Loading rubrics…</option></select></label><label>Extra pages to read <small>one public address per line, up to 5</small><textarea id="urls" rows="3" maxlength="10000">'+esc(linksIn(item.notes).join('\n'))+'</textarea></label><label class="check"><input type="checkbox" id="websearch"> Also search the web for sources</label><small id="wsnote"></small></details>'+
+    '<div class="modalButtons"><button class="primary" type="button" id="investigate">Investigate with ReAmplify →</button></div><p id="invstate" role="status"></p>'+
     '<h3>Related publications</h3><p>Crossref matches are leads. Check each study before treating it as evidence.</p>'+
     '<form id="lookup"><input type="search" aria-label="Search terms shared with Crossref" id="query" required maxlength="180" value="'+esc(query)+'"><button class="primary">Search</button></form><div id="results" role="status"></div>'+
     '<button class="remove" id="remove">Remove problem</button>');
@@ -190,15 +189,20 @@ function openItem(item,start=false,investigateNow=false){
   $('lookup').onsubmit=e=>{e.preventDefault();research()};
   if(start)research();
   const range=d=>(Math.round(d.lowerBound*10)/10)+'–'+(Math.round(d.upperBound*10)/10);
-  api('GET','/api/problems/'+encodeURIComponent(item.id)).then(p=>{if(current!==item||!$('dossiers'))return;$('dossiers').innerHTML=p.dossiers.length?p.dossiers.map(d=>'<a class="text" href="#/innovator/dossier/'+encodeURIComponent(d.id)+'">'+esc(new Date(d.generatedAt).toLocaleString())+' · score range '+range(d)+' · '+Math.round(d.coverage*100)+'% of the rubric backed by evidence →</a>').join('<br>'):'<p>Not investigated yet. ReAmplify’s agents look for real-world demand, existing solutions, market gaps and counter-evidence, then score the problem against its rubric. Unknown stays unknown.</p>'}).catch(err=>{if($('dossiers'))$('dossiers').textContent=err.message});
-  async function investigate(){
-    const b=$('investigate');if(!b)return;b.disabled=true;
-    const urls=linksIn(item.notes);
-    $('invstate').textContent='Investigating'+(webSearch?' with web search':'')+(urls.length?' and '+urls.length+' attached link'+(urls.length>1?'s':''):'')+'. This can take a minute or two…';
-    try{const d=await api('POST','/api/problems/'+encodeURIComponent(item.id)+'/investigate',{webSearch,urls});$('sheet').close();go('#/innovator/dossier/'+encodeURIComponent(d.id))}
-    catch(err){if($('invstate'))$('invstate').textContent=err.message;b.disabled=false}
+  api('GET','/api/problems/'+encodeURIComponent(item.id)).then(p=>{if(current!==item||!$('dossiers'))return;$('dossiers').innerHTML=p.dossiers.length?'<p>Past investigations</p>'+p.dossiers.map(d=>'<a class="text" href="#/innovator/dossier/'+encodeURIComponent(d.id)+'">'+esc(d.verdict)+' · '+range(d)+' points · '+Math.round(d.coverage*100)+'% coverage · '+esc(d.rubricId)+' v'+d.rubricVersion+' · '+esc(new Date(d.generatedAt).toLocaleString())+' →</a>').join('<br>'):'<p>Not investigated yet. Four agents (research, market, technical, skeptic) read your sources and any pages you add, and cite what they find. The rubric engine, not a model, then computes the score range. Unknown stays unknown.</p>'}).catch(err=>{if($('dossiers'))$('dossiers').textContent=err.message});
+  api('GET','/api/rubrics').then(rs=>{const s=$('rubric');if(current!==item||!s)return;s.innerHTML=rs.map(r=>'<option value="'+esc(r.id)+'">'+esc(r.name)+' (v'+r.version+')</option>').join('')}).catch(()=>{const s=$('rubric');if(s)s.innerHTML='<option value="">Default rubric</option>'});
+  {const w=$('websearch');w.checked=webSearch;w.disabled=!webSearch;$('wsnote').textContent=webSearch?'Sends the problem text to the search provider and reads the public pages it returns, respecting robots.txt.':'Web search is not configured on this server.';}
+  api('GET','/api/problems/'+encodeURIComponent(item.id)+'/similar').then(s=>{const m=s.match,box=$('reuse');if(current!==item||!box||!m)return;
+    box.innerHTML='<p><strong>Similar research already exists.</strong> '+esc(m.summary)+'</p><small>Researched '+esc(new Date(m.researchedAt).toLocaleDateString())+'. '+m.evidenceCount+' public evidence item(s). It ended as “'+esc(m.outcome.verdict)+'”. Word overlap with your problem: '+Math.round(m.similarity*100)+'%, which can match different problems that share words. Read it before you rely on it.</small><div class="modalButtons"><button type="button" id="reuseBtn">Use this research (fewer model calls, nothing is searched)</button></div>';
+    $('reuseBtn').onclick=()=>investigate(m.topicId)}).catch(()=>{});
+  async function investigate(reuseTopicId){
+    const b=$('investigate');if(!b)return;b.disabled=true;const rb=$('reuseBtn');if(rb)rb.disabled=true;
+    const urls=($('urls').value||'').split(/\n/).map(s=>s.trim()).filter(Boolean).slice(0,5),search=$('websearch').checked&&webSearch,rubricId=$('rubric').value;
+    $('invstate').textContent=reuseTopicId?'Scoring with the earlier research. This takes under a minute…':'Investigating'+(search?' with web search':'')+(urls.length?' and '+urls.length+' extra page'+(urls.length>1?'s':''):'')+'. This can take a minute or two…';
+    try{const d=await api('POST','/api/problems/'+encodeURIComponent(item.id)+'/investigate',{webSearch:search&&!reuseTopicId,urls:reuseTopicId?[]:urls,...(rubricId?{rubricId}:{}),...(reuseTopicId?{reuseTopicId}:{})});$('sheet').close();go('#/innovator/dossier/'+encodeURIComponent(d.id))}
+    catch(err){if($('invstate'))$('invstate').textContent=err.message;b.disabled=false;if(rb)rb.disabled=false}
   }
-  $('investigate').onclick=investigate;
+  $('investigate').onclick=()=>investigate();
   if(investigateNow)investigate();
   $('remove').onclick=()=>{
     sheet('Remove this problem?','<p>This removes the local copy only.</p><div class="modalButtons"><button id="cancel">Cancel</button><button id="confirm">Remove</button></div>');
@@ -253,7 +257,7 @@ $('export').onclick=()=>{
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(items,null,2)],{type:'application/json'}));a.download='ReAmplify-problems.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1200);
 };
 render();update();
-loadItems().then(()=>{render();update()}).catch(err=>say(err.message,true));
+loadItems().then(()=>{render();update();const m=/^#\/innovator\/problems\/([^/?#]+)/.exec(location.hash);if(m){const it=items.find(r=>r.id===decodeURIComponent(m[1]));if(it)openItem(it);else say('That problem is not in this workspace.',true)}}).catch(err=>say(err.message,true));
 {const h=__root.querySelector('.submitbar .hint');if(h&&h.lastChild)h.lastChild.textContent='Saved in your workspace on ReAmplify. Investigating sends the statement to the AI model and to web search; related publications send its keywords to Crossref.';
 const r=__root.querySelector('#refs small');if(r)r.textContent='Applies to every statement in this batch. Links are fetched and read as sources when you investigate. Notes stay in this browser.';}
 // Extract just the document XML, with a cap on expanded text.
@@ -352,9 +356,6 @@ new ResizeObserver(schedule).observe(canvas);
 __on(document,'visibilitychange',schedule);reduce.addEventListener('change',schedule);
 canvas.parentElement.onpointermove=e=>{const b=canvas.getBoundingClientRect();aim=(e.clientY-b.top)/b.height*2-1};
 canvas.parentElement.onpointerleave=()=>aim=0;
-const signature=__root.querySelector('.signature');
-signature.onpointermove=e=>{if(reduce.matches)return;const b=signature.getBoundingClientRect();$('sheen').setAttribute('cx',(e.clientX-b.left)/b.width);$('sheen').setAttribute('cy',(e.clientY-b.top)/b.height)};
-signature.onpointerleave=()=>{$('sheen').setAttribute('cx',.5);$('sheen').setAttribute('cy',.5)};
 
 return () => __offs.forEach((f) => f());
 };

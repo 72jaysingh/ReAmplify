@@ -1,0 +1,4 @@
+
+/* ReAmplify: the report shown inside another page (the evaluation page). That page has its own header, footer and navigation, so the report adds none and drops its section bar, breadcrumb and closing call to action. */
+:host([data-embedded]){min-height:0;background:transparent}
+:host([data-embedded]) .dock,:host([data-embedded]) .crumb,:host([data-embedded]) .finish{display:none}

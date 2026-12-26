@@ -6,10 +6,6 @@ const __offs = [];
 const __on = (t, ...a) => { t.addEventListener(...a); __offs.push(() => t.removeEventListener(...a)); };
 'use strict';
 const $=id=>__root.getElementById(id),esc=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
-function menu(open){$('nav').classList.toggle('open',open);$('menu').setAttribute('aria-expanded',open)}
-$('menu').onclick=()=>menu(!$('nav').classList.contains('open'));
-__on(__root,'click',e=>{if(!e.target.closest('header'))menu(false)});
-__on(__root,'keydown',e=>{if(e.key==='Escape')menu(false)});
 const cats={W:['Workplace Efficiency','#bca0ff','M3 8h18v12H3z M9 8V4h6v4M3 12l9 2 9-2M12 12v4'],D:['Daily Life Enhancement','#82d7ce','M12 2l2.7 7.3L22 12l-7.3 2.7L12 22l-2.7-7.3L2 12l7.3-2.7Z'],S:['Social Good','#96b9ff','M12 21C-8 8 6 0 12 7c6-7 20 1 0 14Z'],P:['Personal Expression','#f8afd6','M4 20l5-1L21 7l-4-4L5 15zM14 6l4 4M5 15l4 4'],C:['Commercial Potential','#efc283','M3 20h18M4 15l6-6 4 3 7-8m-6 0h6v6'],U:['Uncategorized','#b9b5c7','M4 4h16v16H4zM8 9h8M8 14h5']};
 const key='reamplify.lab.v1',levels=['Unassessed','Needs evidence','Partially supported','Supported'],criteria=['Craft and execution','Usefulness and impact'];
 let projects=[],matches=[],data={saved:[],reviews:{}},selected=[],page=1,view=0,timer,refreshSky=()=>{};
@@ -170,9 +166,6 @@ async function init(){
  render();globe();
 }
 const reduce=matchMedia('(prefers-reduced-motion: reduce)');
-const signature=__root.querySelector('.signature');
-signature.onpointermove=e=>{if(reduce.matches)return;const b=signature.getBoundingClientRect();$('sheen').setAttribute('cx',(e.clientX-b.left)/b.width);$('sheen').setAttribute('cy',(e.clientY-b.top)/b.height)};
-signature.onpointerleave=()=>{$('sheen').setAttribute('cx',.5);$('sheen').setAttribute('cy',.5)};
 function globe(){
  const canvas=$('globe'),ctx=canvas.getContext('2d'),tip=$('tip');
  let w,h,r,x,y,frame,angle=.5,last=0,visible=true,drag=null,hover=null,dots=[],coords=[];
