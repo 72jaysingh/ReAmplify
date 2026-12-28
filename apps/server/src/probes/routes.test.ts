@@ -47,4 +47,17 @@ describe("worker API", () => {
     expect((await call("POST", "/api/probes/model", { role: "strong", system: "s", user: "u" })).status).toBe(503);
     expect((await call("POST", "/api/probes/model", { role: "claude", system: "s", user: "u" })).status).toBe(400);
   });
+  it("lists the history of a job key with the worker token only", async () => {
+    const { call } = setup();
+    await call("POST", "/api/probes/jobs", { kind: "site", dedupeKey: "https://h.example", input: {} });
+    const c = await call("POST", "/api/probes/claim", { kinds: ["site"], owner: "w1", leaseMs: 60_000 });
+    await call("POST", `/api/probes/jobs/${c.body.job.id}/complete`, { owner: "w1", result: { run: { ok: 1 }, images: { a: "AAAA" } } });
+    const q = `/api/probes/jobs?kind=site&dedupeKey=${encodeURIComponent("https://h.example")}`;
+    expect((await call("GET", q, undefined, "")).status).toBe(403);
+    const r = await call("GET", q);
+    expect(r.status).toBe(200);
+    expect(r.body.jobs).toHaveLength(1);
+    expect(r.body.jobs[0].result).toEqual({ run: { ok: 1 } });
+    expect((await call("GET", "/api/probes/jobs?kind=nope&dedupeKey=x")).status).toBe(400);
+  });
 });

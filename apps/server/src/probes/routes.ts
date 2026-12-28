@@ -46,6 +46,12 @@ export function registerProbeRoutes(app: Hono, d: ProbeRouteDeps): void {
     const r = await d.queue.enqueue(b.data.kind, b.data.dedupeKey, b.data.input, { ...(b.data.maxAttempts ? { maxAttempts: b.data.maxAttempts } : {}), reuseDone: !b.data.fresh });
     return c.json(r, r.reused ? 200 : 201);
   });
+  app.get("/api/probes/jobs", async (c) => {
+    if (!ok(c)) return deny(c);
+    const q = z.object({ kind, dedupeKey: z.string().min(1).max(500) }).safeParse({ kind: c.req.query("kind"), dedupeKey: c.req.query("dedupeKey") });
+    if (!q.success) return c.json({ error: "Invalid history query." }, 400);
+    return c.json({ jobs: await d.queue.history(q.data.kind, q.data.dedupeKey) });
+  });
   app.get("/api/probes/jobs/:id", async (c) => {
     if (!ok(c)) return deny(c);
     const j = await d.queue.get(c.req.param("id"));
