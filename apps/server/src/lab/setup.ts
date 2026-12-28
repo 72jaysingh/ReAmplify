@@ -2,8 +2,9 @@ import { existsSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import type { Context } from "hono";
 import type { Pool } from "pg";
-import type { ModelPort } from "@reamplify/agents";
-import { AYI_CATEGORIES, fetchHackathonSubmissions, type BuilderSubmission } from "@reamplify/ingest";
+import type { ModelPort, WebSearchPort } from "@reamplify/agents";
+import type { JobQueue } from "@reamplify/probes/jobs";
+import { AYI_CATEGORIES, fetchHackathonSubmissions, fetchPublicPage, type BuilderSubmission } from "@reamplify/ingest";
 import { countUse } from "../pgstore.js";
 import { corpusItemToRecord, type CorpusIndex } from "../library.js";
 import { MemoryLabRepo, PostgresLabRepo } from "./repo.js";
@@ -14,7 +15,7 @@ import { LabService, SELF_ID } from "./service.js";
  * Builds the Lab for the running server from environment variables (documented in docs/LIVE_LAB.md):
  * LAB_SYNC_TOKEN, LAB_AUTO_SYNC_HOURS, LAB_DAILY_EVAL_PER_IP, LAB_DAILY_EVAL_GLOBAL, LAB_MAX_MODEL_CALLS, LAB_SELF_REPO, LAB_SELF_LIVE, LAB_SELF_VIDEO, LAB_SELF_CATEGORY.
  */
-export function setupLab(o: { hosted: boolean; getPool: () => Promise<Pool>; dataFile: string; model: ModelPort | null; corpus: CorpusIndex; env?: NodeJS.ProcessEnv }): LabRouteDeps {
+export function setupLab(o: { hosted: boolean; getPool: () => Promise<Pool>; dataFile: string; model: ModelPort | null; corpus: CorpusIndex; queue: JobQueue; search: WebSearchPort | null; env?: NodeJS.ProcessEnv }): LabRouteDeps {
   const env = o.env ?? process.env;
   let repo;
   if (o.hosted) repo = new PostgresLabRepo(o.getPool);
@@ -31,6 +32,9 @@ export function setupLab(o: { hosted: boolean; getPool: () => Promise<Pool>; dat
   const service = new LabService({
     repo,
     model: () => o.model,
+    probes: o.queue,
+    search: o.search,
+    fetchPage: (u) => fetchPublicPage(u),
     independentRecords: async (text) => (await o.corpus.search(text, 8)).map(corpusItemToRecord),
     fetchSubmissions: () => fetchHackathonSubmissions(),
     // A Builder Center article that a project links to: the same public endpoint the article page uses.

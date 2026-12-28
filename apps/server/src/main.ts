@@ -9,6 +9,7 @@ import { createApp } from "./app.js";
 import { setupLab } from "./lab/setup.js";
 import { MemoryJobQueue } from "@reamplify/probes/jobs";
 import { PostgresJobQueue } from "./probes/pgJobs.js";
+import { MemorySecretRows, PostgresSecretRows, SecretStore } from "./probes/secrets.js";
 import { securityHeaders } from "./security.js";
 import { PostgresStore, countUse } from "./pgstore.js";
 import { FileCorpus, PostgresCorpus } from "./library.js";
@@ -87,21 +88,28 @@ const workspaceOf = (c: { req: { header(n: string): string | undefined } }) => {
 const store: Store = hosted ? new PostgresStore(getPool) : new FileStore(dataDir);
 const corpus = hosted ? new PostgresCorpus(getPool) : new FileCorpus(resolve(dataDir, "library", "corpus.json"));
 const appModel = buildModel();
-const lab = setupLab({ hosted, getPool, dataFile: resolve(dataDir, "lab.json"), model: appModel, corpus });
+const probeQueue = hosted ? new PostgresJobQueue(getPool) : new MemoryJobQueue();
+// One queue instance shared by the Lab (site-check history, enqueue) and the check workers' API.
+const lab = setupLab({ hosted, getPool, dataFile: resolve(dataDir, "lab.json"), model: appModel, corpus, queue: probeQueue, search });
 // The check workers' API. Models by role; the worker never names a model id. Amazon Nova only (owner's rule).
 const probeRegion = process.env.AWS_REGION ?? "us-east-1";
 const probes = {
-  queue: hosted ? new PostgresJobQueue(getPool) : new MemoryJobQueue(),
+  queue: probeQueue,
   ...(process.env.PROBES_WORKER_TOKEN ? { token: process.env.PROBES_WORKER_TOKEN } : {}),
   models: process.env.REAMPLIFY_DISABLE_MODEL === "1" ? {} : {
-    weak: new BedrockModel(process.env.PROBES_MODEL_WEAK ?? "us.amazon.nova-micro-v1:0", probeRegion),
-    strong: new BedrockModel(process.env.PROBES_MODEL_STRONG ?? "us.amazon.nova-lite-v1:0", probeRegion),
-    video: new BedrockModel(process.env.PROBES_MODEL_VIDEO ?? "us.amazon.nova-lite-v1:0", probeRegion),
+    // Only models the app's pinned Bedrock integrations allow (Nova 2 Lite, Nova Lite, Nova Pro); one more integration would exceed
+    // the 2,048-character session policy limit (measured 2,181 on 2026-12-27). Weak = Nova Lite reading text; strong = Nova 2 Lite with the screen.
+    weak: new BedrockModel(process.env.PROBES_MODEL_WEAK ?? "us.amazon.nova-lite-v1:0", probeRegion),
+    strong: new BedrockModel(process.env.PROBES_MODEL_STRONG ?? "us.amazon.nova-2-lite-v1:0", probeRegion),
+    video: new BedrockModel(process.env.PROBES_MODEL_VIDEO ?? "us.amazon.nova-2-lite-v1:0", probeRegion),
   },
 };
+// The workers' secrets (the YouTube cookies). Off unless PROBES_SECRETS_KEY is set; managed on the Operator page with OPERATOR_TOKEN.
+const secrets = process.env.PROBES_SECRETS_KEY ? new SecretStore(hosted ? new PostgresSecretRows(getPool) : new MemorySecretRows(), process.env.PROBES_SECRETS_KEY) : null;
 const api = createApp({
   lab,
   probes,
+  admin: { secrets, ...(process.env.OPERATOR_TOKEN ? { operatorToken: process.env.OPERATOR_TOKEN } : {}), ...(process.env.PROBES_WORKER_TOKEN ? { workerToken: process.env.PROBES_WORKER_TOKEN } : {}) },
   allowedHosts: hosted ? null : undefined,
   mode: hosted ? "hosted" : "local",
   ...(hosted ? { limitDemo: async (c: { req: { header(n: string): string | undefined } }, kind: "investigate" | "evaluate") => {
@@ -139,7 +147,7 @@ if (hosted) {
     // The Live Lab is shared by every visitor and has its own limits (lab/setup.ts).
     if (c.req.path.startsWith("/api/lab/")) return next();
     // The check workers have their own token (PROBES_WORKER_TOKEN) and no browser workspace.
-    if (c.req.path.startsWith("/api/probes/")) return next();
+    if (c.req.path.startsWith("/api/probes/") || c.req.path.startsWith("/api/admin/")) return next();
     const ws = workspaceOf(c);
     if (!ws) return c.json({ error: "Your browser has no workspace yet. Reload the page, make sure the browser allows local storage, then try again.", code: "workspace_required" }, 400);
     if (method === "POST" && /^\/api\/(problems\/[^/]+\/investigate|submissions\/[^/]+\/evaluate)$|^\/api\/sample\/evaluation$/.test(c.req.path)) {

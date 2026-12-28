@@ -30,6 +30,7 @@ import { csrfGuard, securityHeaders } from "./security.js";
 import type { Store } from "./store.js";
 import { registerLabRoutes, type LabRouteDeps } from "./lab/routes.js";
 import { registerProbeRoutes, type ProbeRouteDeps } from "./probes/routes.js";
+import { registerAdminRoutes, type AdminRouteDeps } from "./probes/adminRoutes.js";
 import { CompetitionSchema, RoundSchema, SubmissionInputSchema, type Competition, type Evaluation, type Round, type Submission } from "./types.js";
 
 export interface AppDeps {
@@ -65,6 +66,8 @@ export interface AppDeps {
   jobWaitMs?: number;
   /** The check workers' API (/api/probes/*), token protected. Exists only when this is set. */
   probes?: ProbeRouteDeps;
+  /** The operator's controls for the workers' secrets (/api/admin/*), operator token protected. */
+  admin?: AdminRouteDeps;
   /** The Live Evaluation Lab. Its routes (/api/lab/*) exist only when this is set. */
   lab?: LabRouteDeps;
 }
@@ -153,6 +156,7 @@ export function createApp(deps: AppDeps): Hono {
   app.use("/api/*", bodyLimit({ maxSize: 6 * 1024 * 1024, onError: (c) => c.json({ error: "Request body too large." }, 413) }));
   if (deps.lab) registerLabRoutes(app, deps.lab);
   if (deps.probes) registerProbeRoutes(app, deps.probes);
+  if (deps.admin) registerAdminRoutes(app, deps.admin);
 
   app.onError((err, c) => {
     if (err instanceof HttpError) return c.json({ error: err.message }, err.status);

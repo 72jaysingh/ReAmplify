@@ -1,12 +1,17 @@
 import { z } from "zod";
 import { composeRecommendation, sha256Hex, type Evidence, type ProblemRecord } from "@reamplify/core";
-import { BudgetedModel, buildPrompt, generateStructured, verifyQuote, type ModelPort, type SourceDocument } from "@reamplify/agents";
+import { BudgetedModel, buildPrompt, generateStructured, verifyQuote, type ModelPort, type SourceDocument, type WebSearchPort } from "@reamplify/agents";
+import type { RawRecord } from "@reamplify/ingest";
+import type { ProbeFact } from "@reamplify/probes/run";
 import { analyzeRepo, fetchGithubArchive, RepoAccessError, type RepoAnalysis } from "@reamplify/verify";
 import { evaluateSubmission, type RepoHandle } from "../evaluate.js";
 import type { RepoAccess, Submission } from "../types.js";
 import { LAB_COMPETITION, labRound } from "./competition.js";
 import { checkRequirements, probeLink, type ProbeFn } from "./requirements.js";
 import { judgeSubmission } from "./judge.js";
+import { REPO_ROWS, judgedOutcome, repoRowOutcome } from "./decision.js";
+import type { RowOutcome } from "./rows.js";
+import { runIndependentSearch, type SearchRecord } from "./search.js";
 import { labScores, type ClaimStatus, type LabClaim, type LabReport, type LabSubmission } from "./types.js";
 
 export interface PipelineDeps {
@@ -20,6 +25,12 @@ export interface PipelineDeps {
   maxModelCalls?: number;
   now?: Date;
   onStage?: (stage: string) => void;
+  /** Web search for the independent-confirmation row. Null or absent: that row is left out as our limit. */
+  search?: WebSearchPort | null;
+  /** Reads a web page found by search. Defaults to the guarded public fetch. */
+  fetchPage?: (url: string) => Promise<RawRecord>;
+  /** Facts of the latest site-probe run for the live URL, read at evaluation time. */
+  siteFacts?: ProbeFact[];
 }
 
 const LABEL =
@@ -76,7 +87,7 @@ export async function readRepository(url: string | null, provider?: (u: string) 
 }
 
 /** Facts ReAmplify observed itself, written as a citable source. Not self-reported: the team did not write it. */
-async function observationSource(s: LabSubmission, repo: RepoRead, checks: Awaited<ReturnType<typeof checkRequirements>>["checks"], now: Date): Promise<SourceDocument> {
+async function observationSource(s: LabSubmission, repo: RepoRead, checks: Awaited<ReturnType<typeof checkRequirements>>["checks"], now: Date, siteFacts: ProbeFact[] = []): Promise<SourceDocument> {
   const a = repo.analysis;
   const lines = [
     `Observations recorded by ReAmplify on ${now.toISOString().slice(0, 10)} about the submission "${s.title}". These were checked by ReAmplify, not written by the team.`,
@@ -92,6 +103,8 @@ async function observationSource(s: LabSubmission, repo: RepoRead, checks: Await
     const readme = a.files.find((f) => /^readme(\.[a-z]+)?$/i.test(f.path));
     if (readme) lines.push(`README excerpt (first ${README_CHARS} characters, as written by the team):\n${readme.content.slice(0, README_CHARS)}`);
   } else lines.push(`Repository: not read (${repo.access.status}). ${repo.access.detail}`);
+  const backend = siteFacts.find((f) => f.id === "backend");
+  if (backend && backend.status !== "unknown") lines.push(`Runtime backend calls: ${backend.value}.`);
   const text = lines.join("\n");
   const hash = await sha256Hex(text);
   return {
@@ -128,7 +141,8 @@ export async function runLabEvaluation(deps: PipelineDeps, s: LabSubmission, rep
     "Video content is not analysed; only the presence and host of a video link are checked.",
     "The live app is checked for reachability only. It is not used, rendered or tested.",
     "Repository code is read, never run, so a code claim can be partially supported at best.",
-    "Thresholds behind the score range are ReAmplify assumptions; AWS publishes none.",
+    "The demo video row is paused for every entry for now, so it is left out of every score.",
+    "Rows are ReAmplify's own, not AWS's criteria. Weights are relative points, normalised to 100.",
   ];
 
   stage("Reading the linked article");
@@ -143,7 +157,7 @@ export async function runLabEvaluation(deps: PipelineDeps, s: LabSubmission, rep
   const extracted = await extractClaims(model, writeup).catch(() => ({ claims: [], injection: [] as string[] }));
 
   stage("Checking the code against the claims");
-  const observation = await observationSource(s, repo, req.checks, now);
+  const observation = await observationSource(s, repo, req.checks, now, deps.siteFacts);
   // The engine reads the artifacts, checks the technology and the claims against the code. The write-up is given by link here, so the
   // engine's problem-research agents are not started: scoring is done below, criterion by criterion (judge.ts).
   const submission: Submission = {
@@ -172,7 +186,8 @@ export async function runLabEvaluation(deps: PipelineDeps, s: LabSubmission, rep
     submission,
   );
   const quoteOf = new Map(extracted.claims.map((c) => [c.claim, c.quote]));
-  const claims: LabClaim[] = evaluation.implementation.map((f) => ({
+  // a claim whose check itself failed is our failure, not a finding about the code: it is neither shown nor given to the judge
+  const claims: LabClaim[] = evaluation.implementation.filter((f) => !f.checkFailed).map((f) => ({
     claim: f.claim ?? f.feature,
     quote: quoteOf.get(f.claim ?? f.feature) ?? "",
     status: claimStatus(f.status),
@@ -180,7 +195,7 @@ export async function runLabEvaluation(deps: PipelineDeps, s: LabSubmission, rep
     filesExamined: f.filesExamined ?? [],
   }));
 
-  stage("Scoring against the official criteria");
+  stage("Scoring the rows");
   const rubric = labRound().rubric;
   const readme = repo.analysis?.files.find((x) => /^readme(\.[a-z]+)?$/i.test(x.path));
   const claimText = claims.length ? `\nClaims from the write-up checked against the repository's files:\n${claims.map((c) => `- "${c.claim}": ${c.status.replace("_", " ")}. ${c.detail}`).join("\n")}` : "";
@@ -194,6 +209,17 @@ export async function runLabEvaluation(deps: PipelineDeps, s: LabSubmission, rep
       { id: "observations", name: "ReAmplify observations", url: s.projectUrl, text: observation.text + claimText, selfReported: false, accessMethod: "public-fetch", retrievedAt: at },
     ],
   });
+  stage("Searching for independent confirmation of the problem");
+  const own = [new URL(s.projectUrl).hostname, "builder.aws.com", ...(s.githubUrl ? [s.githubUrl] : []), ...(s.liveUrl ? [s.liveUrl] : [])];
+  const search: SearchRecord = await runIndependentSearch({ model, search: deps.search ?? null, ...(deps.fetchPage ? { fetchPage: deps.fetchPage } : {}), title: s.title, writeup, own, now }).catch((e: unknown): SearchRecord => (
+    { status: "failed", queries: [], sources: [], supportingGroups: 0, contradictingGroups: 0, injectionAttempts: [], warnings: [`The search for outside confirmation failed: ${e instanceof Error ? e.message.slice(0, 160) : String(e)}`] }));
+  const resultOf = new Map(judged.scores.criteria.map((c) => [c.criterionId, c]));
+  const judgedRows: Record<string, RowOutcome> = {};
+  for (const c of rubric.criteria) {
+    judgedRows[c.id] = (REPO_ROWS as readonly string[]).includes(c.id)
+      ? repoRowOutcome(evaluation.repoAccess, resultOf.get(c.id), c.id, judged.failed, judged.assessorFailed)
+      : judgedOutcome(resultOf.get(c.id), c.id, judged.failed, judged.assessorFailed);
+  }
   const recommendation = composeRecommendation({ artifacts: evaluation.artifacts, rubric: judged.scores, technology: evaluation.technology, implementation: evaluation.implementation });
 
   stage("Writing the report");
@@ -211,10 +237,11 @@ export async function runLabEvaluation(deps: PipelineDeps, s: LabSubmission, rep
     technology: evaluation.technology,
     provenance: provenanceFrom(judged.evidence),
     evidence: judged.evidence.map((e) => ({ evidence: e, criterionId: criterionOf.get(e.id) ?? null, countsAsEvidence: true })),
-    injectionAttempts: [...judged.injection.map((x) => ({ where: "evidence gathering", text: x })), ...req.injection.map((x) => ({ where: "article topic reading", text: x })), ...extracted.injection.map((x) => ({ where: "claim listing", text: x }))],
+    injectionAttempts: [...judged.injection.map((x) => ({ where: "evidence gathering", text: x })), ...search.injectionAttempts.map((x) => ({ where: "independent search", text: x })), ...req.injection.map((x) => ({ where: "article topic reading", text: x })), ...extracted.injection.map((x) => ({ where: "claim listing", text: x }))],
     modelsUsed: judged.modelsUsed,
-    warnings: [...evaluation.warnings, ...judged.warnings].filter((w) => !/live testing is not built|video verification is not built|No text artifact allowed/.test(w)),
+    warnings: [...evaluation.warnings, ...judged.warnings, ...search.warnings].filter((w) => !/live testing is not built|video verification is not built|No text artifact allowed/.test(w)),
     limits,
     usage: { modelCalls: model.calls, inputTokens: model.inputTokens, outputTokens: model.outputTokens },
+    rows: { judged: judgedRows, search, repoAccessStatus: evaluation.repoAccess.status },
   };
 }

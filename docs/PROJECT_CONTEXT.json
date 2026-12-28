@@ -909,6 +909,7 @@
     "Decisions must remain auditable and evidence-backed.",
     "Human final decisions remain essential.",
     "Do not claim unvalidated commercial demand or measured impact.",
-    "Do not generate more ideas merely for the sake of generating ideas. Determine which ideas deserve to exist and whether submitted solutions deliver what they claim."
+    "Do not generate more ideas merely for the sake of generating ideas. Determine which ideas deserve to exist and whether submitted solutions deliver what they claim.",
+    "Lab ranking (decided 2026-12-27, Live Evaluation Lab only): the Lab gives each entry one whole-number score and a public top 100. This reverses the earlier position that the Lab gives no verdicts and no rankings. Unknown stays a value in the engine and the Evaluator: the Lab's decision layer sits on top and maps missing evidence to scored, floor (2 of 10, only when nothing is shown on the team's side) or dropped (never charged to the team). A ranking is a recommendation for a person; a human still decides and AWS judges decide the hackathon."
   ]
 }

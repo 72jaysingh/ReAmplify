@@ -17,6 +17,7 @@
         "e2e:browser": "node scripts/e2e-browser.mjs",
         "smoke:http": "node scripts/live-http.mjs",
         "smoke:models": "tsx scripts/live-smoke.ts",
+        "lab:stability": "tsx scripts/lab-stability.ts",
         "probe:video": "tsx scripts/video-probe.ts",
         "probe:site": "tsx scripts/site-probe.ts",
         "worker": "tsx scripts/worker.ts",

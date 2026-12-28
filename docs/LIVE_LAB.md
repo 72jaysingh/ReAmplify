@@ -2,7 +2,7 @@
 
 The Lab runs ReAmplify's existing Evaluator engine on real submissions to the AWS Amplify Your Ideas hackathon. It is reached through Evaluator mode at `/#/evaluator/lab` (a temporary test page) and through `/api/lab/*`. The frontend contract, with every endpoint, field, state and error, is in [LIVE_LAB_FRONTEND_CONTRACT.md](LIVE_LAB_FRONTEND_CONTRACT.md).
 
-Every result is labelled as an independent ReAmplify evaluation made by AI from public material. It is not an AWS ranking, not a prediction of results, and not a criticism of any team. A person makes every decision.
+Every result is labelled as an independent ReAmplify evaluation made by AI from public material. It is not an AWS ranking, not a prediction of results, and not a criticism of any team. A person makes every decision. Since engine lab-4 the Lab gives each entry one whole-number score out of 100 and orders the ranked entries in a public top 100 (GET /api/lab/ranking). This reverses the earlier rule that the Lab shows ranges and no ranking. It applies to the Lab only: in the engine and the Evaluator, missing evidence is still unknown, never a number.
 
 ## What is reused and what is new
 
@@ -30,9 +30,9 @@ Engagement figures (likes, comments, views) are never read into ReAmplify, never
 
 From the official hackathon page (read 2026-12-25), in `apps/server/src/lab/competition.ts`:
 
-- **Official:** the four criteria at 25% each (Technical innovation and originality; Craft and execution; Usefulness and impact; Creativity and storytelling) with the page's descriptions; the submission requirements; that apps which are not live do not move on to judging; the five category tags.
-- **ReAmplify assumptions, labelled wherever shown:** thresholds of 70 and 30 points and 75% coverage (the page publishes none); the 0 to 10 scale per criterion; that a requirement can be checked from public material. ReAmplify does not know how AWS combines its AI and human scoring and does not predict it.
-- The engine's threshold verdict ("Qualified", "Rejected") is removed from every Lab report and what-if result, because it would rest on the assumed thresholds and read as a prediction about another team.
+- **Official, kept as reference:** the four criteria at 25% each (Technical innovation and originality; Craft and execution; Usefulness and impact; Creativity and storytelling) with the page's descriptions, in OFFICIAL_CRITERIA and the overview's officialCriteriaReference. The Lab does not score on them: scored on AWS's own criteria, entries came out nearly the same (owner's decision, 2026-12-27). It also keeps the submission requirements, the rule that apps which are not live do not move on to judging, and the five category tags.
+- **ReAmplify assumptions, labelled wherever shown:** the eight rows and their relative weights (below), the 0 to 10 scale per row, the floor of 2, the 70% rule, and that a requirement can be checked from public material. ReAmplify does not know how AWS combines its AI and human scoring and does not predict it.
+- The engine's threshold verdict (Qualified, Rejected) is removed from every Lab report. The Lab recommends an order; a person decides.
 
 ## Evaluation pipeline
 
@@ -43,10 +43,56 @@ For one submission (`apps/server/src/lab/pipeline.ts`):
 3. Check the requirements (below).
 4. A model lists up to 8 concrete claims from the write-up, each with the exact sentence it came from. A claim whose sentence is not in the write-up verbatim is dropped.
 5. Run `evaluateSubmission` with the official round: it reads the artifacts, checks AWS Amplify use and checks each claim against the code (read, never run). The write-up is passed by link, so the engine's problem-research agents do not run (see below).
-6. Judge each official criterion (`apps/server/src/lab/judge.ts`): for each one a model quotes passages that bear on it, for and against, from four kinds of source: the team's write-up and README (self-reported), ReAmplify's observations including the claim results (independent), and related posts from the shared library (independent). A passage not found word for word in its source is dropped. The existing assessor (`proposeAssessments`) then scores each criterion from the verified passages or marks it unknown, and the rubric engine applies its rules: unknown is never a number, a criterion that needs independent evidence (Usefulness and impact) cannot be scored from the team's own words.
+6. Judge the five model-judged rows (pps/server/src/lab/judge.ts): for each one a model quotes passages that bear on it, for and against, from four kinds of source: the team's write-up and README (self-reported), ReAmplify's observations including the claim results (independent), and related posts from the shared library (independent). A passage not found word for word in its source is dropped. The existing assessor (proposeAssessments) scores each row from the verified passages or marks it unknown, and the rubric engine applies its rules: unknown is never a number, and a row cited only from hypotheses is unknown. Unknown is then mapped to an outcome by the decision layer (below), so the Lab never shows an Unknown score.
 7. Recompute the recommendation (`composeRecommendation`) from these scores, the artifacts, the technology check and the claims. A person decides.
 
 Why step 6 replaces the research agents for the Lab: they answer Innovator's question (is this problem real?) and look for market and problem evidence. Measured on four real submissions on 2026-12-26, they left every criterion unscored on three of them with Nova 2 Lite, because almost none of their quotes survived verification. With step 6, the same four submissions each had two or three criteria scored from verified quotes, at 12 to 23 model calls and about 30,000 to 55,000 input tokens per evaluation (recorded in `report.usage`).
+
+### Scoring rows and the whole-number score
+
+Code: pps/server/src/lab/rows.ts (decide, rank), decision.ts (row outcomes, composeLabDecision), search.ts (independent search), competition.ts (labRows). Engine version lab-4.
+
+| Row | Relative weight | Source |
+|---|---|---|
+| Problem severity and reach | 15 | model-judged from the write-up |
+| Independent confirmation of the problem | 10 | independent search |
+| Solution fit | 10 | model-judged |
+| Working deployment | 15 | site checks (browser probe) |
+| Code quality and AWS use | 15 | model-judged from the repository |
+| Technical depth and originality | 10 | model-judged |
+| Presentation of the build | 15 | model-judged, write-up only |
+| Demo video | 10 | paused for every entry |
+
+Weights are relative and need not add to 100. The score is points earned divided by the weight of the rows examined, times 100, rounded. Adding or removing a row needs no rebalancing.
+
+A row ends in one of three outcomes:
+
+- **scored**: 0 to 10 from verified evidence.
+- **floor**: 2 out of 10 when the check shows nothing on the team's side (the test is whose side failed): a linked repository that is private or missing, or a deployed link that failed two checks at least one hour apart. A failed first check alone is not enough.
+- **dropped**: left out of both points and weight, never charged to the team. Reasons: our check failed (blocked download, model failure, search did not run), an optional item the team did not provide, or the row is paused for everyone (the demo video, until its infrastructure exists).
+
+Repository gate: a repository that is not supplied, not found or private, or whose URL is unsupported, gives the floor on the two repository rows (Code quality and AWS use, Technical depth and originality). Any other read failure is ours and the rows are dropped. No deployed link at all gives the floor on Working deployment.
+
+**70% rule.** An entry is ranked only when the rows examined cover at least 70% of the weight that applies now (paused rows do not count). Below that the score is shown, marked Thin, and the entry waits for a re-run.
+
+**Order.** Higher score first. On a tie, the entry with a larger share of its rows examined. Then the earlier publication.
+
+**Working deployment.** Site facts weigh: loads 3, content 2, errors 2, phone layout 1, accessibility 1, links 1; a warn counts half. These weights are a ReAmplify PROPOSAL, not agreed by the owner. The probe records runtime backend calls (host, method, path, status; no bodies, headers or query strings) as the ackend fact. See [PROBES.md](PROBES.md).
+
+### Independent search (row: independent confirmation)
+
+The agent builds up to 6 search queries from the entry's problem statement. Each query passes screenOutboundQuery first. It searches with Tavily and, for Reddit, with site:reddit.com queries through the same search port; no Reddit API is used. Pages are fetched with etchPublicPage (private addresses refused). One batched model call proposes quotes. A quote counts only when it appears verbatim in the fetched page text. The entry's own hosts are excluded, and pages of one registrable domain count as one source group. The row score is 5 per supporting source group, at most 2 groups (cap, so 10 at most), minus 5 for one contradicting group or 10 for two or more (contradiction penalty), not below 0. If the search fails or finds nothing, the row is dropped: a failure of ours is never a penalty. Page text is untrusted data, fenced in the prompt; instruction-like text is recorded and never obeyed. Hypotheses are not cited as evidence.
+
+### Stability
+
+`npm run lab:stability` (scripts/lab-stability.ts) scores evaluated entries twice and reports mean and largest point difference, ranked/thin flips and Spearman correlation. One real run on 2026-12-27 covered only 2 entries (all that were evaluated locally): mean absolute difference 10.00 points, largest 20 points, no ranked/thin flip, Spearman 1.000 (n=2). Two entries cannot show stability. The 30-entry run has not been done.
+
+### Limits
+
+- Scores are model-assisted and one entry moved 20 points between two identical passes, so a point difference of a few points is not a reliable order.
+- The demo video is not analysed (paused). The site check does not log in or click.
+- Reports made before lab-4 have no rows or decision. They show as Not scored until run again, or escore recomputes only reports that store rows.
+- The site rows and weights are a proposal. Backtesting against past competitions has not been done.
 
 ### Requirement checks
 
@@ -113,5 +159,5 @@ Local mode keeps the same data in `data/store/lab.json`.
 
 ## Verification
 
-- `npx vitest run apps/server/src/lab`: 27 tests (adapter and pagination, no engagement fields, incremental sync and removal, requirement rules, the full pipeline with a scripted model including a criterion scored from a verified quote, an invented quote dropped and Usefulness left unknown on the team's own words, duplicate-job refusal, caching without download or model call, re-evaluation on change, limits, lost jobs, what-if, comparison without a winner, every route and its errors, the official configuration).
+- `npx vitest run apps/server/src/lab`: 27 tests (adapter and pagination, no engagement fields, incremental sync and removal, requirement rules, the full pipeline with a scripted model including a criterion scored from a verified quote, an invented quote dropped and problem severity scored from the team's own words, duplicate-job refusal, caching without download or model call, re-evaluation on change, limits, lost jobs, what-if, comparison without a winner, every route and its errors, the official configuration).
 - `node scripts/lab-smoke.mjs` against a running server makes real calls: on 2026-12-26 it synced 242 live submissions, evaluated one with the real model chain in about 35 seconds, reused the cached report on a repeat request and recomputed what-if weights.

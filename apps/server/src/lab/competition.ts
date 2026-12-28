@@ -1,5 +1,6 @@
 import { parseRubric, type Rubric } from "@reamplify/core";
 import type { Round } from "../types.js";
+import type { RowDef } from "./rows.js";
 
 /**
  * The Amplify Your Ideas competition, configured from its official hackathon page
@@ -21,54 +22,56 @@ export const LAB_COMPETITION = {
 } as const;
 
 /** Bump when the Lab's pipeline changes in a way that changes results, so cached evaluations are redone. */
-export const LAB_ENGINE_VERSION = "lab-3";
-
+export const LAB_ENGINE_VERSION = "lab-4";
+/**
+ * The four official criteria as AWS publishes them, 25% each. Kept for the overview and the docs only: the Lab no longer scores against
+ * them (owner's decision 2026-12-27: scored on AWS's criteria, entries come out nearly the same). See labRows().
+ */
+export const OFFICIAL_CRITERIA = [
+  { id: "technical-innovation", name: "Technical innovation and originality", weight: 25, description: "Official: how fresh the idea is and how creatively it uses Amplify and other AWS services, such as a new approach to a familiar problem, an unexpected mix of services, or a feature judges have not seen before." },
+  { id: "craft-execution", name: "Craft and execution", weight: 25, description: "Official: how well the app is built and how reliably it runs at its public URL: a clean, responsive UI, solid error handling, a well-organized repository, and a README that lets someone else run the code." },
+  { id: "usefulness-impact", name: "Usefulness and impact", weight: 25, description: "Official: how well the app solves a real problem for real people in its category. The strongest entries name a specific user, show the problem clearly, and prove the app makes their day faster, easier or better." },
+  { id: "creativity-storytelling", name: "Creativity and storytelling", weight: 25, description: "Official: how clearly and compellingly the article and demo video explain the idea, the build and what was learned. A strong entry opens with the problem, shows the app working in the video, and shares an honest 'aha' moment." },
+] as const;
+/**
+ * The five rows a model judges from the submission's text and repository. ReAmplify's rows, not AWS's. None needs independent evidence
+ * from the judge: the independent-confirmation row (search.ts) carries that.
+ */
 export function labRubric(): Rubric {
   return parseRubric({
-    id: "amplify-your-ideas-official",
-    name: "Amplify Your Ideas scoring criteria",
+    id: "amplify-lab-rows",
+    name: "ReAmplify Lab rows",
     version: 1,
-    totalWeight: 100,
+    totalWeight: 65,
     criteria: [
-      {
-        id: "technical-innovation",
-        name: "Technical innovation and originality",
-        weight: 25,
-        description:
-          "Official: how fresh the idea is and how creatively it uses Amplify and other AWS services, such as a new approach to a familiar problem, an unexpected mix of services, or a feature judges have not seen before.",
-      },
-      {
-        id: "craft-execution",
-        name: "Craft and execution",
-        weight: 25,
-        description:
-          "Official: how well the app is built and how reliably it runs at its public URL: a clean, responsive UI, solid error handling, a well-organized repository, and a README that lets someone else run the code.",
-      },
-      {
-        id: "usefulness-impact",
-        name: "Usefulness and impact",
-        weight: 25,
-        requiresIndependentEvidence: true,
-        description:
-          "Official: how well the app solves a real problem for real people in its category. The strongest entries name a specific user, show the problem clearly, and prove the app makes their day faster, easier or better.",
-      },
-      {
-        id: "creativity-storytelling",
-        name: "Creativity and storytelling",
-        weight: 25,
-        description:
-          "Official: how clearly and compellingly the article and demo video explain the idea, the build and what was learned. A strong entry opens with the problem, shows the app working in the video, and shares an honest 'aha' moment.",
-      },
+      { id: "problem-severity", name: "Problem severity and reach", weight: 15, description: "How serious and widespread the problem is, by the entry's own account: who is affected, how badly, how often. A serious problem for a small group scores as high as one for a large group. Judge the problem, not the solution." },
+      { id: "solution-fit", name: "Solution fit", weight: 10, description: "How well what was built answers that problem for those people: whether the features address the stated pain, and whether the entry shows the build working for its user." },
+      { id: "code-aws", name: "Code quality and AWS use", weight: 15, description: "Quality of the repository (structure, tests, README that lets someone run it, error handling) and real use of AWS services in the code, from the repository files and ReAmplify's observations. A dependency that is listed but never used is not use." },
+      { id: "technical-depth", name: "Technical depth and originality", weight: 10, description: "How deep and original the engineering is, from the repository, the write-up and how the entry differs from existing solutions: a new approach, an unexpected mix of services, a hard part solved." },
+      { id: "presentation", name: "Presentation of the build", weight: 15, description: "How clearly the write-up explains the problem, the build and what was learned: it opens with the problem, shows the app, and shares an honest lesson. Judged from the write-up only; the video is not analysed." },
     ],
-    // ReAmplify assumptions. The official page publishes no thresholds.
-    thresholds: { qualify: 70, reject: 30, minCoverage: 0.75 },
+    // Required by the schema, unused: labScores drops the verdict, and the Lab's decision layer (rows.ts) does not use thresholds.
+    thresholds: { qualify: 45, reject: 20, minCoverage: 0.7 },
     mandatoryRejectionRules: [],
-    officialCriteria: true,
+    officialCriteria: false,
     notes:
-      "Criteria, weights and descriptions are official (hackathon page, read 2026-12-25). Thresholds (70 to qualify, 30 to reject, 75% coverage) are ReAmplify assumptions and are not published by AWS.",
+      "These rows are ReAmplify's, not AWS's. Weights are relative points that need not add up to 100. The thresholds in this rubric are required by the schema and are not used: the Lab produces no verdict.",
   });
 }
-
+export type LabRowSource = "judge" | "site" | "search" | "paused";
+/** All eight rows of the Lab decision, with their relative weights (owner's decision 2026-12-27). */
+export function labRows(): (RowDef & { source: LabRowSource })[] {
+  return [
+    { id: "problem-severity", label: "Problem severity and reach", weight: 15, source: "judge" },
+    { id: "independent-confirmation", label: "Independent confirmation of the problem", weight: 10, source: "search" },
+    { id: "solution-fit", label: "Solution fit", weight: 10, source: "judge" },
+    { id: "working-deployment", label: "Working deployment", weight: 15, source: "site" },
+    { id: "code-aws", label: "Code quality and AWS use", weight: 15, source: "judge" },
+    { id: "technical-depth", label: "Technical depth and originality", weight: 10, source: "judge" },
+    { id: "presentation", label: "Presentation of the build", weight: 15, source: "judge" },
+    { id: "demo-video", label: "Demo video", weight: 10, source: "paused", paused: true },
+  ];
+}
 export function labRound(): Round {
   return {
     id: "round_ayi_gate1",
@@ -97,3 +100,4 @@ export const LAB_REQUIREMENTS = [
   { id: "open-source-licence", label: "An open-source licence in the repository", official: false },
 ] as const;
 export type LabRequirementId = (typeof LAB_REQUIREMENTS)[number]["id"];
+

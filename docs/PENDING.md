@@ -61,3 +61,7 @@ Blocking decisions are in `docs/PLAN.md` section 1 (D1 to D4). This file lists t
 - [ ] Find the cause of the empty 504 on the first request after a production deploy.
 - [ ] Remove the three test topics from the production shared library (needs `aws amplifygen3 db query`, which needs Docker).
 - [ ] Run the AI agent review again with drop-down support and a second model, and see whether any agent finds `/llms.txt` or the demo API by itself.
+## Lab ranking (owner decisions, open)
+- [ ] YouTube download route for the demo video, paused for now: a PC worker you run, or a proxy service. Not decided.
+- [ ] Delete the unused eamplify_novamicro integration, or keep it. Not decided.
+- [ ] Which past competitions to backtest the Lab's scores against. Not decided. Until then the weights, the floor of 2 and the 70% rule are untested proposals.

@@ -19,13 +19,18 @@ export interface LabRepo {
   findActive(submissionId: string): Promise<LabEvaluation | undefined>;
   stats(): Promise<{ submissions: number; removed: number; byCategory: Record<string, number>; withRepo: number; withLive: number; withVideo: number; evaluated: number; evaluations: number; running: number }>;
   latestDoneReports(limit: number): Promise<LabEvaluation[]>;
+  /** The newest finished evaluation of every non-removed submission that has one. Feeds the public ranking and the rescore. */
+  rankingRows(): Promise<{ submission: LabSubmission; evaluation: LabEvaluation }[]>;
   putSyncRun(r: LabSyncRun): Promise<void>;
   latestSyncRun(): Promise<LabSyncRun | undefined>;
 }
 
-/** The newest evaluation of a submission as the list shows it: its status, and the score range once one has finished. */
-export type LatestEvaluation = Pick<LabEvaluation, "id" | "status" | "finishedAt"> & { range: { lower: number; upper: number; coverage: number } | null };
-const rangeOf = (e: LabEvaluation | undefined) => (e?.report ? { lower: e.report.scores.lowerBound, upper: e.report.scores.upperBound, coverage: e.report.scores.coverage } : null);
+/**
+ * The newest evaluation of a submission as the list shows it: its status, and the Lab score once one has finished.
+ * `lab` is null while nothing has finished or when the finished report predates lab-4 (no decision stored).
+ */
+export type LatestEvaluation = Pick<LabEvaluation, "id" | "status" | "finishedAt"> & { lab: { score: number | null; ranked: boolean } | null };
+const labOf = (e: LabEvaluation | undefined) => (e?.report?.decision ? { score: e.report.decision.score, ranked: e.report.decision.ranked } : null);
 const ACTIVE = new Set(["queued", "running"]);
 function matches(s: LabSubmission, q: SubmissionQuery, evaluated: boolean): boolean {
   if (!q.includeRemoved && s.removed) return false;
@@ -78,7 +83,7 @@ export class MemoryLabRepo implements LabRepo {
     const items = all.slice(start, start + q.pageSize).map((s) => {
       const e = this.latestFor(s.id);
       const done = this.latestDone(s.id);
-      return { ...this.clone(s), latestEvaluation: e ? { id: e.id, status: e.status, finishedAt: e.finishedAt, range: rangeOf(done) } : null };
+      return { ...this.clone(s), latestEvaluation: e ? { id: e.id, status: e.status, finishedAt: e.finishedAt, lab: labOf(done) } : null };
     });
     return { items, total: all.length };
   }
@@ -111,6 +116,15 @@ export class MemoryLabRepo implements LabRepo {
   }
   async latestDoneReports(limit: number) {
     return [...this.evals.values()].filter((e) => e.status === "done").sort((a, b) => (b.finishedAt ?? "").localeCompare(a.finishedAt ?? "")).slice(0, limit).map((e) => this.clone(e));
+  }
+  async rankingRows() {
+    const out: { submission: LabSubmission; evaluation: LabEvaluation }[] = [];
+    for (const s of this.subs.values()) {
+      if (s.removed) continue;
+      const e = this.latestDone(s.id);
+      if (e) out.push({ submission: this.clone(s), evaluation: this.clone(e) });
+    }
+    return out;
   }
   async putSyncRun(r: LabSyncRun) { this.runs.set(r.id, this.clone(r)); this.onChange?.(); }
   async latestSyncRun() {
@@ -162,13 +176,13 @@ export class PostgresLabRepo implements LabRepo {
     const total = Number((await this.q(`select count(*)::int as n from public.lab_submissions s ${w}`, p)).rows[0].n);
     p.push(q.pageSize, (q.page - 1) * q.pageSize);
     const rows = (await this.q(
-      `select s.data, l.id as e_id, l.status as e_status, l.finished_at as e_finished, d.lo, d.hi, d.cov from public.lab_submissions s
+      `select s.data, l.id as e_id, l.status as e_status, l.finished_at as e_finished, d.score, d.ranked, d.has_decision from public.lab_submissions s
        left join lateral (select id, status, finished_at from public.lab_evaluations e where e.submission_id = s.id order by requested_at desc limit 1) l on true
-       left join lateral (select (data->'report'->'scores'->>'lowerBound')::float as lo, (data->'report'->'scores'->>'upperBound')::float as hi, (data->'report'->'scores'->>'coverage')::float as cov from public.lab_evaluations e where e.submission_id = s.id and e.status = 'done' order by finished_at desc limit 1) d on true
+       left join lateral (select (data->'report'->'decision'->>'score')::float as score, (data->'report'->'decision'->>'ranked')::boolean as ranked, (data->'report'->'decision') is not null as has_decision from public.lab_evaluations e where e.submission_id = s.id and e.status = 'done' order by finished_at desc limit 1) d on true
        ${w} order by ${order} limit $${p.length - 1} offset $${p.length}`, p)).rows;
     return {
       total,
-      items: rows.map((r) => ({ ...(r.data as LabSubmission), latestEvaluation: r.e_id ? { id: r.e_id as string, status: r.e_status, finishedAt: r.e_finished ? new Date(r.e_finished).toISOString() : null, range: r.lo === null || r.lo === undefined ? null : { lower: Number(r.lo), upper: Number(r.hi), coverage: Number(r.cov) } } : null })),
+      items: rows.map((r) => ({ ...(r.data as LabSubmission), latestEvaluation: r.e_id ? { id: r.e_id as string, status: r.e_status, finishedAt: r.e_finished ? new Date(r.e_finished).toISOString() : null, lab: r.has_decision ? { score: r.score === null || r.score === undefined ? null : Number(r.score), ranked: r.ranked === true } : null } : null })),
     };
   }
   async putEvaluation(e: LabEvaluation) {
@@ -199,6 +213,14 @@ export class PostgresLabRepo implements LabRepo {
   }
   async latestDoneReports(limit: number) {
     return (await this.q("select data from public.lab_evaluations where status = 'done' order by finished_at desc limit $1", [limit])).rows.map((r) => r.data as LabEvaluation);
+  }
+  async rankingRows() {
+    const rows = (await this.q(
+      `select distinct on (e.submission_id) s.data as sub, e.data as ev from public.lab_evaluations e
+       join public.lab_submissions s on s.id = e.submission_id
+       where e.status = 'done' and s.removed = false
+       order by e.submission_id, e.finished_at desc nulls last`)).rows;
+    return rows.map((r) => ({ submission: r.sub as LabSubmission, evaluation: r.ev as LabEvaluation }));
   }
   async putSyncRun(r: LabSyncRun) {
     await this.q(`insert into public.lab_sync_runs (id, started_at, status, data) values ($1,$2,$3,$4::jsonb) on conflict (id) do update set status=excluded.status, data=excluded.data`,

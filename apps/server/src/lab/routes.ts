@@ -29,6 +29,7 @@ const QuerySchema = z.object({
   page: z.coerce.number().int().min(1).max(10_000).default(1),
   pageSize: z.coerce.number().int().min(1).max(50).default(20),
 });
+const RankingQuerySchema = z.object({ limit: z.coerce.number().int().min(1).max(100).default(100) });
 const IdSchema = z.string().regex(/^[A-Za-z0-9_-]{3,80}$/);
 const RefSchema = z.string().regex(/^[A-Za-z0-9_-]{3,80}$/);
 const EvaluateSchema = z.object({ force: z.boolean().default(false) }).default({ force: false });
@@ -78,6 +79,12 @@ export function registerLabRoutes(app: Hono, d: LabRouteDeps): void {
     return c.json({ ...(await svc.overview()), autoSync: d.autoSyncHours && d.autoSyncHours > 0 ? { everyHours: d.autoSyncHours } : null });
   }));
 
+  // Public, no token: the top list. Cached for a minute by shared caches.
+  app.get("/api/lab/ranking", route(async (c) => {
+    const { limit } = RankingQuerySchema.parse(c.req.query());
+    c.header("cache-control", "public, max-age=60");
+    return c.json(await svc.ranking(limit));
+  }));
   app.get("/api/lab/submissions", route(async (c) => {
     const q = QuerySchema.parse(c.req.query());
     const r = await svc.query(q);
@@ -90,7 +97,7 @@ export function registerLabRoutes(app: Hono, d: LabRouteDeps): void {
     const s = await svc.getSubmission(IdSchema.parse(c.req.param("id")));
     const history = await svc.history(s.id);
     const latest = history.find((e) => e.status === "done") ?? null;
-    return c.json({ submission: s, latestEvaluation: latest ? { id: latest.id, finishedAt: latest.finishedAt, range: latest.report ? { lower: latest.report.scores.lowerBound, upper: latest.report.scores.upperBound } : null } : null, activeJob: history.find((e) => e.status === "queued" || e.status === "running") ? jobView(history.find((e) => e.status === "queued" || e.status === "running")!, origin(c)) : null });
+    return c.json({ submission: s, latestEvaluation: latest ? { id: latest.id, finishedAt: latest.finishedAt, score: latest.report?.decision?.score ?? null, ranked: latest.report?.decision?.ranked ?? null } : null, activeJob: history.find((e) => e.status === "queued" || e.status === "running") ? jobView(history.find((e) => e.status === "queued" || e.status === "running")!, origin(c)) : null });
   }));
 
   app.post("/api/lab/submissions/:id/evaluate", route(async (c) => {
@@ -125,7 +132,7 @@ export function registerLabRoutes(app: Hono, d: LabRouteDeps): void {
 
   app.get("/api/lab/submissions/:id/history", route(async (c) => {
     const h = await svc.history(IdSchema.parse(c.req.param("id")));
-    return c.json({ items: h.map((e) => ({ id: e.id, status: e.status, requestedAt: e.requestedAt, finishedAt: e.finishedAt, inputs: e.inputs, cacheKey: e.cacheKey, reusedFrom: e.report?.reusedFrom ?? null, range: e.report ? { lower: e.report.scores.lowerBound, upper: e.report.scores.upperBound, coverage: e.report.scores.coverage } : null, error: e.error })) });
+    return c.json({ items: h.map((e) => ({ id: e.id, status: e.status, requestedAt: e.requestedAt, finishedAt: e.finishedAt, inputs: e.inputs, cacheKey: e.cacheKey, reusedFrom: e.report?.reusedFrom ?? null, score: e.report?.decision?.score ?? null, ranked: e.report?.decision?.ranked ?? null, error: e.error })) });
   }));
 
   app.post("/api/lab/compare", route(async (c) => {
@@ -138,6 +145,19 @@ export function registerLabRoutes(app: Hono, d: LabRouteDeps): void {
     return c.json(await svc.simulate(b.ref, b.weights));
   }));
 
+  const needToken = (c: Context) => {
+    if (!d.syncToken) throw new LabError(403, "sync_closed", "This action is closed: no lab token is configured on this server.");
+    if (!hasToken(c)) throw new LabError(403, "token_required", "This action needs the lab token in the x-lab-token header.");
+  };
+  app.post("/api/lab/rescore", route(async (c) => {
+    needToken(c);
+    const body = z.object({ submissionId: IdSchema.optional() }).default({}).parse(await jsonBody(c));
+    return c.json(await svc.rescore(body.submissionId));
+  }));
+  app.post("/api/lab/probes/enqueue", route(async (c) => {
+    needToken(c);
+    return c.json(await svc.enqueueSiteChecks());
+  }));
   app.post("/api/lab/sync", route(async (c) => {
     if (!d.syncToken) throw new LabError(403, "sync_closed", "Synchronisation is closed: no lab token is configured on this server.");
     if (!hasToken(c)) throw new LabError(403, "token_required", "Synchronisation needs the lab token in the x-lab-token header.");

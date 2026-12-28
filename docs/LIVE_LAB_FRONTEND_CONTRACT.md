@@ -7,11 +7,42 @@ All field structures below were taken from real responses of the running server 
 ## Rules the frontend must keep
 
 1. **Show the label.** Every page that shows a result shows `overview.label` or `report.label` in a clear banner: AI-based, independent, not an AWS ranking, not a prediction, not a criticism. Comparison shows `compare.note`.
-2. **No winner, no rank, no verdict.** Never sort by score, never order "best to worst", never say "would qualify", "rejected" or "winner". The API sends no verdict on purpose. The recommendation (`advance`, `hold_for_review`, `recommend_decline`) is shown with "a person decides" (`recommendation.humanDecisionRequired` is always true).
-3. **Unknown is not zero.** A criterion with `status: "unknown"` has no `score`. Show it as Unknown, with `unknownReason` and `neededEvidence`, and draw the score range from `lowerBound` to `upperBound`.
+2. **No verdict.** Never say "would qualify", "rejected" or "winner". The API sends no threshold verdict on purpose. The Lab does order ranked entries by score (see lab-4 below); that order is a recommendation. The recommendation (dvance, hold_for_review, ecommend_decline) is shown with "a person decides" (ecommendation.humanDecisionRequired is always true).
+3. **Unknown is not zero.** In the engine's eport.scores, a criterion with status: "unknown" has no score. In the Lab's eport.decision there is no Unknown score: each row is scored, floor or dropped (see lab-4 below).
 4. **Link to the original.** Every submission view links `projectUrl` (the Builder Center project page).
-5. **Assumptions are labelled.** Show `competition.thresholdsNote` near any range bar, and mark requirements with `official: false` as a ReAmplify check.
+5. **Assumptions are labelled.** Mark requirements with official: false as a ReAmplify check, and mark the working-deployment weights as a ReAmplify proposal.
 6. **No engagement figures.** The API has none. Do not add any from another source.
+
+## Changes in engine lab-4 (these override the older text below where they differ)
+
+The Lab now gives one whole-number score and a public top 100. List, detail, history, compare and ranking responses carry no score range. `report.scores` (the engine's output, with `lowerBound` and `upperBound`) is still stored for audit. Do not display it as a result.
+
+**Fields**
+
+| Where | Field | Meaning |
+|---|---|---|
+| list item `latestEvaluation` | `{ id, status, finishedAt, lab }` | `lab` is `{ score: number or null, ranked: boolean }` from the newest finished evaluation, or `null` when it was made before lab-4 (show "Not scored") |
+| detail `latestEvaluation` | `{ id, finishedAt, score, ranked }` | the same numbers, flat |
+| history item | `score`, `ranked` | replace `range` |
+| compare side | `score`, `ranked` | replace `range`; `criteria` still lists the five model-judged rows |
+| `report.decision` | `{ score, points, examinedWeight, appliedWeight, share, ranked, notExamined[], rows[] }` | absent on lab-3 reports. `score` is a whole number 0 to 100 or `null` when no row was examined |
+| `report.decision.rows[]` | `{ id, label, weight, kind, score, points, reason, why? }` | `kind` is `scored`, `floor` or `dropped`. `why` (dropped only) is `ours`, `not_provided` or `paused` |
+| `report.rows` | `{ judged, search, repoAccessStatus }` | stored row outcomes; `search.sources[]` holds `{ url, group, stance, quote }` for the independent-confirmation row |
+| `overview.competition.criteria[]` | `{ id, name, weight, official: false, paused }` | the 8 rows; `officialCriteriaReference` lists the four official criteria for reading only |
+
+**New endpoints**
+
+- `GET /api/lab/ranking?limit=1..100` (public, `cache-control: public, max-age=60`; default 100). Returns `{ label, asOf, ranked[], rankedTotal, thin, notScored, method }`. Each ranked item: `{ position, submissionId, title, author, categories, projectUrl, score, sharePercent, rows[{ id, label, kind, score }] }`. `thin` counts entries with a score that are not ranked; `notScored` counts entries whose newest evaluation has no decision. Reasons are not in this response; read `report.decision.rows` from the evaluation. 400 on a bad `limit`.
+- `POST /api/lab/rescore` body `{ "submissionId"?: string }` (needs `x-lab-token`; 403 `token_required`, or `sync_closed` when sync is closed). Returns `{ rescored, skippedNoRows }`. No model call.
+- `POST /api/lab/probes/enqueue` (needs `x-lab-token`, same 403s). Returns `{ queued, alreadyRunning, reused, noLiveUrl }`; 503 `probes_unavailable` when no queue is configured.
+
+**Display rules for lab-4**
+
+1. Show the score as a whole number. Show `Thin` next to a score when `ranked` is false, and keep that entry out of the top 100. Show `Not scored` when `lab` is `null` or `score` is `null`, and `Reviewing…` while a job is queued or running.
+2. Rows with `why: "paused"` are the same for everyone: explain them once, do not chart them as a row against the entry. Rows with `kind: "floor"` say nothing was shown on the team's side. Rows with `why: "ours"` say our check failed; `why: "not_provided"` says the optional item was not given. Never describe a dropped row as a weakness of the team.
+3. Top 100 pages show the banner "AI result, not criticism of any team. Not an AWS ranking." and a collapsed method note built from `method` and `overview.competition.criteria`.
+4. Treat `reason`, `quote` and `url` as untrusted text. Link only `http` and `https` URLs.
+5. Errors: ranking load failure shows the message with a Retry; a missing report shows "Run again". Lab-3 reports with no `decision` show "Reviewed with an older method (lab-3). Run again for a score."
 
 ## Conventions
 
@@ -69,7 +100,7 @@ Competition, statistics, last sync. Loading state while it fetches; it never ret
   "stats": { "submissions": 245, "removed": 0, "byCategory": { "social-good": 46, "workplace-efficiency": 39, "commercial-potential": 39, "daily-life-enhancement": 38, "personal-expression": 21 }, "withRepo": 212, "withLive": 190, "withVideo": 136, "evaluated": 2, "evaluations": 2, "running": 0 },
   "requirementsAcrossEvaluated": { "basedOn": 2, "items": [{ "id": "live-app", "label": "Live app reachable at a public URL (ship gate)", "official": true, "met": 2, "not_met": 0, "unknown": 0, "not_checked": 0 }] },
   "lastSync": { "id": "sync_…", "startedAt": "2026-12-26T06:30:01.000Z", "finishedAt": "2026-12-26T06:30:17.000Z", "status": "done", "trigger": "manual", "fetched": 244, "added": 2, "updated": 0, "unchanged": 242, "removed": 0, "error": null },
-  "recentEvaluations": [{ "evaluationId": "lev_…", "submissionId": "<id>", "finishedAt": "2026-12-26T06:31:40.000Z", "range": { "lower": 52.5, "upper": 77.5 } }],
+  "recentEvaluations": [{ "evaluationId": "lev_…", "submissionId": "<id>", "finishedAt": "2026-12-26T06:31:40.000Z", "lab": { "score": 78, "ranked": true } }],
   "engagementNote": "Likes, comments and views are not collected and play no part in any evaluation.",
   "autoSync": null
 }
@@ -99,14 +130,14 @@ Pagination is by page number: use `page`, `pageSize`, `total`, `totalPages`. An 
     "categories": ["daily-life-enhancement"], "githubUrl": "https://github.com/<owner>/<repo>", "liveUrl": "https://<app>.amplify.app", "videoUrl": "https://youtu.be/<id>",
     "projectUrl": "https://builder.aws.com/project/<id>/<slug>", "publishedAt": "2026-12-24T09:12:57.237Z", "updatedAt": "2026-12-24T09:12:57.237Z",
     "source": "builder-center", "contentHash": "<32 hex>", "firstSeenAt": "2026-12-26T06:27:56.699Z", "lastSeenAt": "2026-12-26T06:30:01.000Z", "contentChangedAt": "2026-12-26T06:27:56.699Z", "removed": false,
-    "latestEvaluation": { "id": "lev_…", "status": "done", "finishedAt": "2026-12-26T06:31:40.000Z", "range": { "lower": 52.5, "upper": 77.5, "coverage": 0.75 } },
+    "latestEvaluation": { "id": "lev_…", "status": "done", "finishedAt": "2026-12-26T06:31:40.000Z", "lab": { "score": 78, "ranked": true } },
     "descriptionExcerpt": "<first 240 characters of the write-up>"
   }],
   "page": 1, "pageSize": 20, "total": 188, "totalPages": 10
 }
 ```
 
-`latestEvaluation` is `null` when nothing was requested; its `status` can be any evaluation status; `range` is the score range of the newest finished evaluation, or `null` when none has finished (it can be set while a newer run is in progress). `githubUrl`, `liveUrl`, `videoUrl`, `publishedAt`, `updatedAt`, `authorAlias` can be `null`. `source` is `self` for ReAmplify's own entry (`id: "reamplify-self"`).
+`latestEvaluation` is `null` when nothing was requested; its `status` can be any evaluation status; `lab` is `{ score, ranked }` of the newest finished evaluation, or `null` when none has finished or it was made before lab-4 (it can be set while a newer run is in progress). `githubUrl`, `liveUrl`, `videoUrl`, `publishedAt`, `updatedAt`, `authorAlias` can be `null`. `source` is `self` for ReAmplify's own entry (`id: "reamplify-self"`).
 
 ### GET /api/lab/submissions/:id
 
@@ -115,7 +146,7 @@ One submission with its full write-up (`description`, markdown from the team: re
 ```json
 {
   "submission": { "id": "<id>", "title": "<title>", "…": "every list field", "tags": ["daily-life-enhancement", "<other tags>"], "description": "<markdown write-up>" },
-  "latestEvaluation": { "id": "lev_…", "finishedAt": "2026-12-26T06:31:40.000Z", "range": { "lower": 52.5, "upper": 77.5 } },
+  "latestEvaluation": { "id": "lev_…", "finishedAt": "2026-12-26T06:31:40.000Z", "score": 78, "ranked": true },
   "activeJob": null
 }
 ```
@@ -199,20 +230,20 @@ Field types: `repoAccess.status` is `read`, `not_supplied`, `not_found_or_privat
 
 ### GET /api/lab/submissions/:id/history
 
-Every evaluation of a submission, newest first, up to 50. Each item says which inputs it used, so a reader can see why a new run happened. `range` is `null` for an unfinished run; `reusedFrom` is set when the report was copied from an identical earlier run.
+Every evaluation of a submission, newest first, up to 50. Each item says which inputs it used, so a reader can see why a new run happened. `score` and `ranked` are `null` for an unfinished run; `reusedFrom` is set when the report was copied from an identical earlier run.
 
 ```json
-{ "items": [{ "id": "lev_…", "status": "done", "requestedAt": "…", "finishedAt": "…", "inputs": { "contentHash": "…", "repoHash": "…", "rubricId": "amplify-your-ideas-official", "rubricVersion": 1, "engineVersion": "lab-2" }, "cacheKey": "…", "reusedFrom": null, "range": { "lower": 52.5, "upper": 77.5, "coverage": 0.75 }, "error": null }] }
+{ "items": [{ "id": "lev_…", "status": "done", "requestedAt": "…", "finishedAt": "…", "inputs": { "contentHash": "…", "repoHash": "…", "rubricId": "amplify-your-ideas-official", "rubricVersion": 1, "engineVersion": "lab-4" }, "cacheKey": "…", "reusedFrom": null, "score": 78, "ranked": true, "error": null }] }
 ```
 
 ### POST /api/lab/compare
 
-Body `{ "a": "<submission id or evaluation id>", "b": "<…>" }`; the two must differ. A submission id uses its newest finished evaluation (409 `not_evaluated` if none); an evaluation id must be `done` (409 `not_finished`). The response has no winner, rank or difference score by design.
+Body `{ "a": "<submission id or evaluation id>", "b": "<…>" }`; the two must differ. A submission id uses its newest finished evaluation (409 `not_evaluated` if none); an evaluation id must be `done` (409 `not_finished`). The response has no winner and no difference score by design (`score` and `ranked` per side are each entry's own).
 
 ```json
 {
   "label": "<report label>", "note": "Shown side by side for a person to compare. ReAmplify does not pick a winner.",
-  "a": { "evaluationId": "lev_…", "submissionId": "<id>", "title": "<title>", "author": "<team>", "projectUrl": "https://builder.aws.com/project/…", "finishedAt": "…", "range": { "lower": 52.5, "upper": 77.5, "coverage": 0.75 }, "recommendation": "hold_for_review", "claims": { "supported": 0, "partially_supported": 1, "contradicted": 0, "unverifiable": 3 } },
+  "a": { "evaluationId": "lev_…", "submissionId": "<id>", "title": "<title>", "author": "<team>", "projectUrl": "https://builder.aws.com/project/…", "finishedAt": "…", "score": 78, "ranked": true, "recommendation": "hold_for_review", "claims": { "supported": 0, "partially_supported": 1, "contradicted": 0, "unverifiable": 3 } },
   "b": { "…": "same shape" },
   "criteria": [{ "criterionId": "craft-execution", "name": "Craft and execution", "weight": 25, "a": { "status": "scored", "score": 6, "points": 15 }, "b": { "status": "unknown", "score": null, "points": null } }],
   "requirements": [{ "id": "article", "label": "Article of 500+ words covering the required topics", "official": true, "a": "unknown", "b": "met" }]

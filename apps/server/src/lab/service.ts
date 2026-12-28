@@ -1,12 +1,16 @@
 import { canonicalJson, evaluateRubric, parseRubric, sha256Hex, type ProblemRecord } from "@reamplify/core";
-import type { ModelPort } from "@reamplify/agents";
-import type { BuilderSubmission } from "@reamplify/ingest";
+import type { ModelPort, WebSearchPort } from "@reamplify/agents";
+import type { BuilderSubmission, RawRecord } from "@reamplify/ingest";
 import type { RepoHandle } from "../evaluate.js";
-import { LAB_COMPETITION, LAB_ENGINE_VERSION, LAB_REQUIREMENTS, labRubric } from "./competition.js";
+import type { Job, JobQueue } from "@reamplify/probes/jobs";
+import { siteDedupeKey, type ProbeFact, type ProbeRun } from "@reamplify/probes/run";
+import { LAB_COMPETITION, LAB_ENGINE_VERSION, LAB_REQUIREMENTS, OFFICIAL_CRITERIA, labRows, labRubric } from "./competition.js";
+import { composeLabDecision, SITE_WEIGHTS } from "./decision.js";
+import { FLOOR, MIN_SHARE, rank } from "./rows.js";
 import { readRepository, runLabEvaluation } from "./pipeline.js";
 import type { ProbeFn } from "./requirements.js";
 import type { LabRepo } from "./repo.js";
-import { labScores, type LabEvaluation, type LabScores, type LabSubmission, type LabSyncRun, type SubmissionQuery } from "./types.js";
+import { labScores, type LabReport, type LabEvaluation, type LabScores, type LabSubmission, type LabSyncRun, type SubmissionQuery } from "./types.js";
 
 export interface LabServiceDeps {
   repo: LabRepo;
@@ -21,6 +25,11 @@ export interface LabServiceDeps {
   probe?: ProbeFn;
   now?: () => Date;
   maxModelCalls?: number;
+  /** Web search for the independent-confirmation row. Absent or null: that row is left out as our limit. */
+  search?: WebSearchPort | null;
+  fetchPage?: (url: string) => Promise<RawRecord>;
+  /** The check queue. Its site-check history feeds the working-deployment row. Absent: that row is left out as our limit. */
+  probes?: JobQueue;
   /** A finished evaluation with the same submission content, rubric and engine is reused for this long without even re-reading the repository. */
   freshForMs?: number;
 }
@@ -42,6 +51,8 @@ async function contentHash(s: BuilderSubmission): Promise<string> {
 export class LabService {
   private syncing: Promise<LabSyncRun> | null = null;
   private readonly running = new Map<string, Promise<void>>();
+  /** Ranking built from every newest report is kept 60 s in this process; any save or rescore here clears it. */
+  private rankingCache: { at: number; value: Awaited<ReturnType<LabService["buildRanking"]>> } | null = null;
   constructor(private readonly d: LabServiceDeps) {}
   private now() { return (this.d.now ?? (() => new Date()))(); }
 
@@ -124,6 +135,90 @@ export class LabService {
     return s;
   }
 
+  // ---------------- site checks and decisions
+  /** Every site check of this live URL, oldest first. A failed read never fails the caller: no history means the row is left out as ours. */
+  private async siteHistory(liveUrl: string | null): Promise<Job[]> {
+    if (!liveUrl || !this.d.probes) return [];
+    try { return await this.d.probes.history("site", siteDedupeKey(liveUrl)); } catch { return []; }
+  }
+  private latestSiteFacts(history: readonly Job[]): ProbeFact[] | undefined {
+    const done = history.filter((j) => j.status === "done").map((j) => (j.result as { run?: ProbeRun } | null)?.run).filter((r): r is ProbeRun => Boolean(r?.facts));
+    return done.length ? done[done.length - 1]!.facts : undefined;
+  }
+  private async decisionFor(report: LabReport, s: LabSubmission) {
+    return composeLabDecision(report, s, await this.siteHistory(s.liveUrl), this.now());
+  }
+  /**
+   * Recomputes the decision of the newest finished evaluation (of one submission, or of every one) from the stored rows and the CURRENT
+   * site-check history. No model is called, nothing is downloaded. Reports without stored rows (before lab-4) are counted and skipped.
+   */
+  async rescore(submissionId?: string): Promise<{ rescored: number; skippedNoRows: number }> {
+    if (submissionId) await this.getSubmission(submissionId);
+    let rescored = 0, skippedNoRows = 0;
+    for (const { submission, evaluation } of await this.d.repo.rankingRows()) {
+      if (submissionId && submission.id !== submissionId) continue;
+      const report = evaluation.report;
+      const decision = report ? await this.decisionFor(report, submission) : null;
+      if (!report || !decision) { skippedNoRows++; continue; }
+      await this.d.repo.putEvaluation({ ...evaluation, report: { ...report, decision } });
+      this.rankingCache = null;
+      rescored++;
+    }
+    return { rescored, skippedNoRows };
+  }
+  /** The public top list: ranked entries by score, then share examined, then earlier publication. No engagement figures anywhere. */
+  async ranking(limit = 100) {
+    const t = this.now().getTime();
+    if (!this.rankingCache || t - this.rankingCache.at >= 60_000 || t < this.rankingCache.at) this.rankingCache = { at: t, value: await this.buildRanking() };
+    const v = this.rankingCache.value;
+    return { ...v, ranked: v.ranked.slice(0, limit) };
+  }
+  private async buildRanking() {
+    const limit = 100;
+    const rows = await this.d.repo.rankingRows();
+    const scored = rows.flatMap(({ submission: s, evaluation: e }) => (e.report?.decision ? [{ id: s.id, s, decision: e.report.decision, publishedAt: s.publishedAt }] : []));
+    const { ranked, unranked } = rank(scored);
+    return {
+      label: "AI result, not criticism of any team; not an AWS ranking",
+      asOf: this.now().toISOString(),
+      ranked: ranked.slice(0, limit).map((r) => ({
+        position: r.position, submissionId: r.s.id, title: r.s.title, author: r.s.authorName, categories: r.s.categories, projectUrl: r.s.projectUrl,
+        score: r.decision.score, sharePercent: Math.round(r.decision.share * 100),
+        rows: r.decision.rows.map((x) => ({ id: x.id, label: x.label, kind: x.kind, score: x.score })),
+      })),
+      rankedTotal: ranked.length,
+      thin: unranked.length,
+      notScored: rows.length - scored.length,
+      method: {
+        floor: FLOOR, minShare: MIN_SHARE,
+        order: "Higher score first. On a tie, the entry with more of its rows examined. Then the earlier publication.",
+        score: "Points earned divided by the weight of the rows examined, times 100, rounded to a whole number.",
+        floorRule: `A row the team left empty (a private repository, a dead deployed link after two checks 1 hour apart) counts ${FLOOR} out of 10. A row our own check could not finish is left out, not charged.`,
+        siteWeights: { status: "proposal, not agreed by anyone", weights: { ...SITE_WEIGHTS } },
+        thinRule: `An entry is ranked only when its examined rows cover at least ${Math.round(MIN_SHARE * 100)}% of the weight that applies now.`,
+      },
+    };
+  }
+  /**
+   * Asks the check queue for a site check of every live URL. A result younger than 1 hour is reused; otherwise a fresh check is requested,
+   * so the history gets a second result at least 1 hour after the first (a dead link needs two failures that far apart).
+   */
+  async enqueueSiteChecks(): Promise<{ queued: number; alreadyRunning: number; reused: number; noLiveUrl: number }> {
+    const q = this.d.probes;
+    if (!q) throw new LabError(503, "probes_unavailable", "No check queue is configured on this server.", true);
+    const out = { queued: 0, alreadyRunning: 0, reused: 0, noLiveUrl: 0 };
+    for (const id of await this.d.repo.allSubmissionIds()) {
+      const s = await this.d.repo.getSubmission(id);
+      if (!s || s.removed) continue;
+      if (!s.liveUrl) { out.noLiveUrl++; continue; }
+      const key = siteDedupeKey(s.liveUrl);
+      const newest = (await q.history("site", key)).filter((j) => j.status === "done").pop();
+      const fresh = newest !== undefined && this.now().getTime() - new Date(newest.updatedAt).getTime() < 60 * 60_000;
+      const r = await q.enqueue("site", key, { url: s.liveUrl }, { reuseDone: fresh });
+      if (r.reused === "running") out.alreadyRunning++; else if (r.reused === "done") out.reused++; else out.queued++;
+    }
+    return out;
+  }
   // ---------------- evaluations
   private quickKey(s: LabSubmission) { return `${s.contentHash}|${labRubric().id}@${labRubric().version}|${LAB_ENGINE_VERSION}`; }
   private async fullKey(s: LabSubmission, repoHash: string | null) { return (await sha256Hex(`${this.quickKey(s)}|${repoHash ?? "no-repo"}`)).slice(0, 32); }
@@ -174,7 +269,7 @@ export class LabService {
 
   private async execute(s: LabSubmission, ev: LabEvaluation): Promise<void> {
     let cur: LabEvaluation = { ...ev, status: "running", startedAt: this.now().toISOString(), stage: "Reading the repository" };
-    const save = async (patch: Partial<LabEvaluation>) => { cur = { ...cur, ...patch }; await this.d.repo.putEvaluation(cur).catch(() => undefined); };
+    const save = async (patch: Partial<LabEvaluation>) => { cur = { ...cur, ...patch }; this.rankingCache = null; await this.d.repo.putEvaluation(cur).catch(() => undefined); };
     await save({});
     const repo = await readRepository(s.githubUrl, this.d.repoProvider);
     try {
@@ -183,16 +278,21 @@ export class LabService {
       const same = await this.d.repo.findDone(key);
       if (same?.report) {
         // identical inputs were evaluated before: reuse the report, no model calls
-        await save({ status: "done", stage: null, finishedAt: this.now().toISOString(), report: { ...same.report, reusedFrom: same.id } });
+        const reused: LabReport = { ...same.report, reusedFrom: same.id };
+        const dec = await this.decisionFor(reused, s);
+        await save({ status: "done", stage: null, finishedAt: this.now().toISOString(), report: dec ? { ...reused, decision: dec } : reused });
         return;
       }
       const model = this.d.model();
       if (!model) throw new LabError(503, "model_unavailable", "No language model is configured.", true);
+      const history = await this.siteHistory(s.liveUrl);
+      const siteFacts = this.latestSiteFacts(history);
       const report = await runLabEvaluation(
-        { model, independentRecords: await this.d.independentRecords(`${s.title}\n${s.description.slice(0, 600)}`).catch(() => []), ...(this.d.probe ? { probe: this.d.probe } : {}), ...(this.d.linkedArticle ? { linkedArticle: this.d.linkedArticle } : {}), maxModelCalls: this.d.maxModelCalls ?? 60, now: this.now(), onStage: (stage) => void save({ stage }) },
+        { model, ...(siteFacts ? { siteFacts } : {}), independentRecords: await this.d.independentRecords(`${s.title}\n${s.description.slice(0, 600)}`).catch(() => []), ...(this.d.probe ? { probe: this.d.probe } : {}), ...(this.d.linkedArticle ? { linkedArticle: this.d.linkedArticle } : {}), ...(this.d.search !== undefined ? { search: this.d.search } : {}), ...(this.d.fetchPage ? { fetchPage: this.d.fetchPage } : {}), maxModelCalls: this.d.maxModelCalls ?? 60, now: this.now(), onStage: (stage) => void save({ stage }) },
         s, repo,
       );
-      await save({ status: "done", stage: null, finishedAt: this.now().toISOString(), report });
+      const decision = composeLabDecision(report, s, history, this.now());
+      await save({ status: "done", stage: null, finishedAt: this.now().toISOString(), report: decision ? { ...report, decision } : report });
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       const code = e instanceof LabError ? e.code : /All models failed|Budget/i.test(msg) ? "model_unavailable" : "run_failed";
@@ -235,11 +335,11 @@ export class LabService {
     if (crit.length === 0) throw new LabError(400, "no_weight", "At least one criterion needs a weight above zero.");
     const total = crit.reduce((a, c) => a + c.weight, 0);
     const scale = total / base.totalWeight;
-    const rubric = parseRubric({ ...base, version: base.version, totalWeight: total, criteria: crit, thresholds: { ...base.thresholds, qualify: base.thresholds.qualify * scale, reject: base.thresholds.reject * scale }, notes: "What-if weights set by a visitor. Not the official weights." });
+    const rubric = parseRubric({ ...base, version: base.version, totalWeight: total, criteria: crit, thresholds: { ...base.thresholds, qualify: base.thresholds.qualify * scale, reject: base.thresholds.reject * scale }, notes: "What-if weights set by a visitor. Not the Lab's own weights." });
     const kept = new Set(crit.map((c) => c.id));
     const evidence = e.report!.evidence.map((x) => x.evidence);
     const simulated = labScores(await evaluateRubric(rubric, e.report!.assessments.filter((a) => kept.has(a.criterionId)), evidence));
-    return { evaluationId: e.id, original: e.report!.scores, simulated, weights: Object.fromEntries(crit.map((c) => [c.id, c.weight])), note: "Recomputed from the same evidence under the weights given. The official weights are 25% each. Nothing was stored." };
+    return { evaluationId: e.id, original: e.report!.scores, simulated, weights: Object.fromEntries(crit.map((c) => [c.id, c.weight])), note: "Recomputed from the same evidence under the weights given. The Lab rows and their weights are ReAmplify's, not AWS's. Nothing was stored." };
   }
 
   /** Side by side. Deliberately no winner: the two reports are shown together, and a person compares them. */
@@ -248,7 +348,7 @@ export class LabService {
     const [sa, sb] = [await this.getSubmission(ea.submissionId), await this.getSubmission(eb.submissionId)];
     const side = (e: LabEvaluation, s: LabSubmission) => ({
       evaluationId: e.id, submissionId: s.id, title: s.title, author: s.authorName, projectUrl: s.projectUrl, finishedAt: e.finishedAt,
-      range: { lower: e.report!.scores.lowerBound, upper: e.report!.scores.upperBound, coverage: e.report!.scores.coverage },
+      score: e.report!.decision?.score ?? null, ranked: e.report!.decision?.ranked ?? null,
       recommendation: e.report!.recommendation.recommendation,
       claims: Object.fromEntries((["supported", "partially_supported", "contradicted", "unverifiable"] as const).map((k) => [k, e.report!.claims.filter((c) => c.status === k).length])),
     });
@@ -272,11 +372,11 @@ export class LabService {
     });
     return {
       label: "Independent ReAmplify evaluations made by AI from public material. Not an AWS ranking, not a prediction of results, and not a criticism of any team.",
-      competition: { ...LAB_COMPETITION, criteria: labRubric().criteria.map((c) => ({ id: c.id, name: c.name, weight: c.weight, official: true })), thresholdsNote: labRubric().notes },
+      competition: { ...LAB_COMPETITION, criteria: labRows().map((r) => ({ id: r.id, name: r.label, weight: r.weight, official: false, paused: r.paused === true })), officialCriteriaReference: OFFICIAL_CRITERIA.map((c) => ({ id: c.id, name: c.name, weight: c.weight })), thresholdsNote: labRubric().notes },
       stats,
       requirementsAcrossEvaluated: { basedOn: latestBySub.size, items: requirements },
       lastSync: sync ?? null,
-      recentEvaluations: [...latestBySub.values()].slice(0, 10).map((e) => ({ evaluationId: e.id, submissionId: e.submissionId, finishedAt: e.finishedAt, range: e.report ? { lower: e.report.scores.lowerBound, upper: e.report.scores.upperBound } : null })),
+      recentEvaluations: [...latestBySub.values()].slice(0, 10).map((e) => ({ evaluationId: e.id, submissionId: e.submissionId, finishedAt: e.finishedAt, score: e.report?.decision?.score ?? null, ranked: e.report?.decision?.ranked ?? null })),
       engagementNote: "Likes, comments and views are not collected and play no part in any evaluation.",
     };
   }

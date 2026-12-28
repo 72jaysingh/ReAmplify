@@ -1,7 +1,7 @@
 // Evaluates every Lab submission on a running server, a few at a time, with the owner token (no visitor limits).
 // Resumable: a submission with a finished evaluation for its current content is returned from cache at once.
 //   LAB_SYNC_TOKEN=... REAMPLIFY_URL=https://... node scripts/lab-batch.mjs [--concurrency 2] [--limit N]
-// Writes one JSON line per submission to stdout: id, outcome, seconds, range, error.
+// Writes one JSON line per submission to stdout: id, outcome, seconds, score, share, ranked, error.
 const base = process.env.REAMPLIFY_URL ?? "http://127.0.0.1:8787";
 const token = process.env.LAB_SYNC_TOKEN ?? "";
 const arg = (n, d) => { const i = process.argv.indexOf(n); return i > 0 ? Number(process.argv[i + 1]) : d; };
@@ -22,7 +22,7 @@ console.error(`${queue.length} submissions, concurrency ${concurrency}`);
 let done = 0;
 async function one(id) {
   const t = Date.now();
-  let outcome = "?", range = null, error = null, evalId = null;
+  let outcome = "?", decision = null, error = null, evalId = null;
   try {
     for (let attempt = 0; attempt < 3; attempt++) {
       const r = await fetch(`${base}/api/lab/submissions/${id}/evaluate`, { method: "POST", headers: H, body: "{}" });
@@ -45,12 +45,12 @@ async function one(id) {
     }
     if (evalId && (outcome === "done" || outcome === "cached")) {
       const e = await get(`/api/lab/evaluations/${evalId}`);
-      const s = e.evaluation?.report?.scores;
-      if (s) range = [s.lowerBound, s.upperBound, s.coverage];
+      const d = e.evaluation?.report?.decision;
+      if (d) decision = { score: d.score, share: Math.round(d.share * 100) / 100, ranked: d.ranked };
     }
   } catch (e) { outcome = "error"; error = String(e).slice(0, 200); }
   done++;
-  console.log(JSON.stringify({ n: done, id, outcome, seconds: Math.round((Date.now() - t) / 1000), range, error }));
+  console.log(JSON.stringify({ n: done, id, outcome, seconds: Math.round((Date.now() - t) / 1000), ...decision, error }));
 }
 const workers = Array.from({ length: concurrency }, async () => { while (queue.length) await one(queue.shift()); });
 await Promise.all(workers);

@@ -1,7 +1,9 @@
 import type { BuilderSubmission } from "@reamplify/ingest";
 import type { CriterionAssessment, Evidence, RubricResult, EvaluatorRecommendation } from "@reamplify/core";
-import type { Evaluation } from "../types.js";
+import type { Evaluation, RepoAccess } from "../types.js";
 import type { LabRequirementId } from "./competition.js";
+import type { Decision, RowOutcome } from "./rows.js";
+import type { SearchRecord } from "./search.js";
 
 /** A stored submission. Engagement figures (likes, comments, views) are never stored. */
 export interface LabSubmission extends BuilderSubmission {
@@ -95,6 +97,13 @@ export interface LabReport {
   limits: string[];
   /** Model calls and tokens this evaluation used, as counted by the budget wrapper. Tokens are 0 when a provider does not report them. */
   usage?: { modelCalls: number; inputTokens: number; outputTokens: number };
+  /**
+   * Row outcomes stored BEFORE the site row is added, so a rescore from new probe results needs no model. Absent on reports made before lab-4.
+   * judged: the five model-judged rows by id (repository gates already applied). search: the independent-confirmation record.
+   */
+  rows?: { judged: Record<string, RowOutcome>; search: SearchRecord; repoAccessStatus: RepoAccess["status"] };
+  /** The Lab decision at the time the report was written, composed with the site history then known. Recomputed on read when probes change. */
+  decision?: Decision;
 }
 
 export interface LabSyncRun {

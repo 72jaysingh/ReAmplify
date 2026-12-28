@@ -9,7 +9,12 @@ import { MemoryLabRepo } from "./repo.js";
 import { LabService } from "./service.js";
 import { registerLabRoutes } from "./routes.js";
 import { checkRequirements, wordCount, type LinkProbe } from "./requirements.js";
-import { labRubric } from "./competition.js";
+import { labRubric, labRows, OFFICIAL_CRITERIA } from "./competition.js";
+import type { RawRecord } from "@reamplify/ingest";
+import type { WebSearchPort } from "@reamplify/agents";
+import { MemoryJobQueue, type JobQueue } from "@reamplify/probes/jobs";
+import { siteDedupeKey, type ProbeRun } from "@reamplify/probes/run";
+import { decide } from "./rows.js";
 
 // ---------- fixtures (synthetic: written for these tests, not real submissions)
 const LONG = Array.from({ length: 560 }, (_, i) => `word${i}`).join(" ");
@@ -54,13 +59,20 @@ function labModel(log: ModelRequest[] = []) {
           { sourceId: "writeup", claim: "An invented passage", quote: "This passage was never written by the team anywhere.", stance: "supports" },
         ], injectionAttempts: [] });
       }
+      // search prompts: MOCK replies for the independent-confirmation row (queries, then quotes from the fake pages below)
+      if (/write web search queries/.test(req.system)) return JSON.stringify({ queries: ["volunteer coordinators retyping rota changes every evening", "how to handle shift swap requests for volunteers"] });
+      if (/find passages in web pages/.test(req.system)) {
+        const ids = [...req.user.matchAll(/id="(src_[a-f0-9]+)"/g)].map((m) => m[1]);
+        return JSON.stringify({ items: ids.map((sourceId) => ({ sourceId, quote: "Every week I spend my evening retyping rota changes by hand.", stance: "supports" })), injectionAttempts: [] });
+      }
       if (/You are the assessor/.test(req.system)) {
         const id = req.user.match(/id=(ev_[a-f0-9]+)/)?.[1];
         return JSON.stringify({ assessments: [
-          { status: "scored", criterionId: "technical-innovation", score: 7, evidenceIds: id ? [id] : [], rationale: "Combines Bedrock summaries with rota swaps." },
-          { status: "scored", criterionId: "usefulness-impact", score: 9, evidenceIds: id ? [id] : [], rationale: "Only the team's own words." },
-          { status: "unknown", criterionId: "craft-execution", reason: "Not enough evidence." },
-          { status: "unknown", criterionId: "creativity-storytelling", reason: "The video is not analysed." },
+          { status: "scored", criterionId: "technical-depth", score: 7, evidenceIds: id ? [id] : [], rationale: "Combines Bedrock summaries with rota swaps." },
+          { status: "scored", criterionId: "problem-severity", score: 9, evidenceIds: id ? [id] : [], rationale: "Judged from the team's own account of the problem." },
+          { status: "unknown", criterionId: "code-aws", reason: "Not enough evidence." },
+          { status: "unknown", criterionId: "solution-fit", reason: "Nothing shows the build working for its user." },
+          { status: "unknown", criterionId: "presentation", reason: "Not enough evidence." },
         ] });
       }
       return JSON.stringify({ findings: [], gaps: [], injectionAttempts: [], assessments: [], status: "not_found", explanation: "", quote: "", file: "" });
@@ -68,7 +80,13 @@ function labModel(log: ModelRequest[] = []) {
   ]);
 }
 
-function makeService(o: { list?: BuilderSubmission[]; model?: ScriptedModel | null; withLicence?: boolean; now?: () => Date } = {}) {
+/** MOCK web search and page fetch for tests: no network. Two pages on two different sites. */
+const fakeSearch: WebSearchPort = { search: async () => [{ title: "Forum thread", url: "https://forum.example.org/t/rota", snippet: "" }, { title: "Blog post", url: "https://blog.example.net/rota", snippet: "" }] };
+const fakePage = async (url: string): Promise<RawRecord> => ({
+  sourceId: `web:${url}`, sourceName: url, sourceUrl: url, accessMethod: "public-fetch", retrievedAt: "2026-12-27T10:00:00.000Z", contentHash: `hash-${url}`, fileHash: "f", rowIndex: 0,
+  fields: { title: "A volunteer talks", text: "Every week I spend my evening retyping rota changes by hand. Nobody else seems to mind." }, licenseNote: "test fixture", flags: [],
+});
+function makeService(o: { list?: BuilderSubmission[]; model?: ScriptedModel | null; withLicence?: boolean; now?: () => Date; search?: WebSearchPort | null; probes?: JobQueue } = {}) {
   const repo = new MemoryLabRepo();
   let list = o.list ?? [sub("AAAAAA1"), sub("BBBBBB2")];
   let downloads = 0;
@@ -79,7 +97,10 @@ function makeService(o: { list?: BuilderSubmission[]; model?: ScriptedModel | nu
     fetchSubmissions: async () => list,
     repoProvider: async () => { downloads++; return fakeRepo(o.withLicence ?? true); },
     probe: okProbe,
+    search: o.search === undefined ? fakeSearch : o.search,
+    fetchPage: fakePage,
     ...(o.now ? { now: o.now } : {}),
+    ...(o.probes ? { probes: o.probes } : {}),
   });
   return { svc, repo, setList: (l: BuilderSubmission[]) => { list = l; }, downloads: () => downloads };
 }
@@ -186,8 +207,8 @@ describe("evaluation lifecycle", () => {
     expect(done.status).toBe("done");
     const rep = done.report!;
     expect(rep.label).toMatch(/not an AWS ranking/);
-    expect(rep.rubric).toMatchObject({ id: "amplify-your-ideas-official", official: true });
-    expect(rep.scores.criteria.map((c) => c.weight)).toEqual([25, 25, 25, 25]);
+    expect(rep.rubric).toMatchObject({ id: "amplify-lab-rows", official: false });
+    expect(rep.scores.criteria.map((c) => c.weight)).toEqual([15, 10, 15, 10, 15]);
     // missing evidence stays unknown, never a zero
     for (const c of rep.scores.criteria) if (c.status === "unknown") expect(c.score).toBeUndefined();
     expect(rep.requirements.find((r) => r.id === "article")?.status).toBe("met");
@@ -197,12 +218,18 @@ describe("evaluation lifecycle", () => {
     expect(rep.claims.map((c) => c.claim)).toEqual(["Has automated tests for the swap logic"]);
     expect(rep.recommendation.recommendation).not.toBe("advance");
     // scored from a verified quote; the invented one never became evidence
-    const innovation = rep.scores.criteria.find((c) => c.criterionId === "technical-innovation")!;
-    expect(innovation.status).toBe("scored");
-    expect(innovation.score).toBe(7);
+    const depth = rep.scores.criteria.find((c) => c.criterionId === "technical-depth")!;
+    expect(depth.status).toBe("scored");
+    expect(depth.score).toBe(7);
     expect(rep.evidence.every((e) => !/never written/.test(e.evidence.quote ?? ""))).toBe(true);
-    // usefulness needs independent evidence: the team's own words alone cannot score it
-    expect(rep.scores.criteria.find((c) => c.criterionId === "usefulness-impact")!.status).toBe("unknown");
+    // the severity row is judged from the entry's own account and may be scored from it; outside confirmation is a separate row, found by search
+    expect(rep.scores.criteria.find((c) => c.criterionId === "problem-severity")!.status).toBe("scored");
+    expect(rep.rows?.search).toMatchObject({ status: "ok", supportingGroups: 2, contradictingGroups: 0 });
+    expect(rep.rows?.search.sources.map((s) => s.group).sort()).toEqual(["example.net", "example.org"]);
+    // an unknown with no failure is the team's side (floor); the repository was read, so code-aws is not gated
+    expect(rep.rows?.judged["code-aws"]).toMatchObject({ kind: "floor" });
+    expect(rep.rows?.judged["problem-severity"]).toMatchObject({ kind: "scored", score: 9 });
+    expect(rep.rows?.repoAccessStatus).toBe("read");
     expect(rep.usage?.modelCalls).toBeGreaterThan(0);
     // no threshold verdict about another team's entry
     expect(rep.scores).not.toHaveProperty("verdict");
@@ -274,7 +301,7 @@ describe("what-if weights and comparison", () => {
     await t.svc.sync("manual");
     const a = await t.svc.requestEvaluation("AAAAAA1");
     await t.svc.whenSettled(a.evaluation.id);
-    const sim = await t.svc.simulate(a.evaluation.id, { "technical-innovation": 50, "craft-execution": 50, "usefulness-impact": 0, "creativity-storytelling": 0 });
+    const sim = await t.svc.simulate(a.evaluation.id, { "technical-depth": 50, "problem-severity": 50, "code-aws": 0, "solution-fit": 0, "presentation": 0 });
     expect(sim.simulated.totalWeight).toBe(100);
     expect(sim.simulated.criteria).toHaveLength(2);
     await expect(t.svc.simulate(a.evaluation.id, { "not-a-criterion": 10 })).rejects.toMatchObject({ code: "unknown_criterion" });
@@ -284,7 +311,7 @@ describe("what-if weights and comparison", () => {
     await t.svc.sync("manual");
     for (const id of ["AAAAAA1", "BBBBBB2"]) { const r = await t.svc.requestEvaluation(id); await t.svc.whenSettled(r.evaluation.id); }
     const c = await t.svc.compare("AAAAAA1", "BBBBBB2");
-    expect(c.criteria).toHaveLength(4);
+    expect(c.criteria).toHaveLength(5);
     expect(JSON.stringify(c)).not.toMatch(/"winner"|"rank"/);
     expect(c.note).toMatch(/does not pick a winner/);
   });
@@ -333,9 +360,9 @@ describe("HTTP routes", () => {
     const again = await req(a, "POST", "/api/lab/submissions/AAAAAA1/evaluate", {});
     expect(again.status).toBe(200);
     expect(((await again.json()) as { reused: string }).reused).toBe("cached");
-    const listed = (await (await req(a, "GET", "/api/lab/submissions?q=Project%20AAAAAA1")).json()) as { items: { latestEvaluation: { status: string; range: { lower: number; upper: number } | null } }[] };
+    const listed = (await (await req(a, "GET", "/api/lab/submissions?q=Project%20AAAAAA1")).json()) as { items: { latestEvaluation: { status: string; lab: { score: number | null; ranked: boolean } | null } }[] };
     expect(listed.items[0]?.latestEvaluation.status).toBe("done");
-    expect(listed.items[0]?.latestEvaluation.range?.upper).toBeGreaterThan(0);
+    expect(listed.items[0]?.latestEvaluation.lab?.score).toBeGreaterThan(0);
     const hist = (await (await req(a, "GET", "/api/lab/submissions/AAAAAA1/history")).json()) as { items: unknown[] };
     expect(hist.items).toHaveLength(1);
   });
@@ -353,16 +380,202 @@ describe("HTTP routes", () => {
     const ov = (await (await req(a, "GET", "/api/lab/overview")).json()) as { label: string; stats: { submissions: number }; competition: { criteria: { weight: number }[] }; engagementNote: string };
     expect(ov.label).toMatch(/not a criticism of any team/);
     expect(ov.stats.submissions).toBe(2);
-    expect(ov.competition.criteria.map((c) => c.weight)).toEqual([25, 25, 25, 25]);
+    expect(ov.competition.criteria.map((c) => c.weight)).toEqual([15, 10, 10, 15, 15, 10, 15, 10]);
     expect(ov.engagementNote).toMatch(/not collected/);
   });
 });
 
 describe("competition configuration", () => {
-  it("uses the four official criteria at 25% and labels the thresholds as assumptions", () => {
+  it("judges five ReAmplify rows, none needing independent evidence, and says the thresholds are unused", () => {
     const r = labRubric();
-    expect(r.criteria.map((c) => [c.name, c.weight])).toEqual([["Technical innovation and originality", 25], ["Craft and execution", 25], ["Usefulness and impact", 25], ["Creativity and storytelling", 25]]);
-    expect(r.officialCriteria).toBe(true);
-    expect(r.notes).toMatch(/Thresholds .* are ReAmplify assumptions/);
+    expect(r.criteria.map((c) => [c.id, c.weight])).toEqual([["problem-severity", 15], ["solution-fit", 10], ["code-aws", 15], ["technical-depth", 10], ["presentation", 15]]);
+    expect(r.criteria.some((c) => c.requiresIndependentEvidence)).toBe(false);
+    expect(r.totalWeight).toBe(65);
+    expect(r.officialCriteria).toBe(false);
+    expect(r.notes).toMatch(/not AWS's/);
+    expect(r.notes).toMatch(/not used/);
+  });
+  it("lists the eight rows with the owner's weights, the video paused, and judged ids equal to the rubric's", () => {
+    const rows = labRows();
+    expect(rows.map((x) => [x.id, x.weight, x.source])).toEqual([
+      ["problem-severity", 15, "judge"], ["independent-confirmation", 10, "search"], ["solution-fit", 10, "judge"], ["working-deployment", 15, "site"],
+      ["code-aws", 15, "judge"], ["technical-depth", 10, "judge"], ["presentation", 15, "judge"], ["demo-video", 10, "paused"],
+    ]);
+    expect(rows.find((x) => x.id === "demo-video")?.paused).toBe(true);
+    expect(rows.filter((x) => x.source === "judge").map((x) => x.id).sort()).toEqual(labRubric().criteria.map((c) => c.id).sort());
+  });
+  it("keeps the four official criteria at 25% for the overview and docs only", () => {
+    expect(OFFICIAL_CRITERIA.map((c) => [c.name, c.weight])).toEqual([["Technical innovation and originality", 25], ["Craft and execution", 25], ["Usefulness and impact", 25], ["Creativity and storytelling", 25]]);
+  });
+});// ---------- ranking, rescore and site checks (FEAT-003)
+/** FIXTURE: a hand-built site-check result. Only the fields the Lab reads (status, finishedAt, facts) are real; this is not a Chromium run. */
+const fixtureRun = (finishedAt: string, loads: "pass" | "fail"): { run: ProbeRun } => ({
+  run: {
+    status: "ok", finishedAt, reason: null,
+    facts: [
+      { id: "loads", label: "Page loads", value: loads === "pass" ? "HTTP 200" : "HTTP 404", status: loads, evidenceIds: [] },
+      ...(loads === "pass" ? ["content", "errors", "phone", "a11y", "links"].map((id) => ({ id, label: id, value: "ok", status: "pass" as const, evidenceIds: [] })) : []),
+    ],
+  } as unknown as ProbeRun,
+});
+/** Puts a finished site check into the queue the way a worker would: enqueue, claim, complete. */
+async function recordSiteCheck(q: MemoryJobQueue, liveUrl: string, result: { run: ProbeRun }) {
+  const key = siteDedupeKey(liveUrl);
+  await q.enqueue("site", key, { url: liveUrl }, { reuseDone: false });
+  const job = await q.claim(["site"], "test-worker", 60_000);
+  expect(job).not.toBeNull();
+  expect(await q.complete(job!.id, "test-worker", result)).toBe(true);
+}
+describe("ranking, rescore and site checks", () => {
+  const T0 = new Date("2026-12-27T10:00:00.000Z");
+  const urlA = "https://main.d1.amplifyapp.com/AAAAAA1";
+  function rig(ids: string[] = ["AAAAAA1", "BBBBBB2"], token = "lab-token-value-123") {
+    let clock = new Date(T0);
+    const log: ModelRequest[] = [];
+    const queue = new MemoryJobQueue(() => clock);
+    const t = makeService({ list: ids.map((id, i) => sub(id, { publishedAt: `2026-12-2${i}T10:00:00Z` })), model: labModel(log), now: () => clock, probes: queue });
+    const a = new Hono();
+    registerLabRoutes(a, { service: t.svc, syncToken: token, waitMs: 0 });
+    const req = (m: string, p: string, h: Record<string, string> = {}, body?: unknown) => a.request(`http://localhost${p}`, { method: m, headers: { "content-type": "application/json", ...h }, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
+    const evaluate = async (id: string) => { const r = await t.svc.requestEvaluation(id, { force: true }); await t.svc.whenSettled(r.evaluation.id); return t.svc.getEvaluation(r.evaluation.id); };
+    return { t, log, queue, req, evaluate, token, advance: (min: number) => { clock = new Date(clock.getTime() + min * 60_000); } };
+  }
+  it("serves the ranking with no token: ordered by score, thin entries held out and counted, old reports counted as not scored", async () => {
+    const r = rig(["AAAAAA1", "BBBBBB2", "CCCCCC3", "DDDDDD4"]);
+    await r.t.svc.sync("manual");
+    await recordSiteCheck(r.queue, urlA, fixtureRun(T0.toISOString(), "pass"));
+    for (const id of ["AAAAAA1", "BBBBBB2", "CCCCCC3", "DDDDDD4"]) await r.evaluate(id);
+    // FIXTURE: C becomes a pre-lab-4 report (no rows, no decision); D gets a hand-built thin decision (one scored row, the rest dropped on our side)
+    const [c, d] = [await r.t.svc.history("CCCCCC3"), await r.t.svc.history("DDDDDD4")];
+    const repo = (r.t.repo as MemoryLabRepo);
+    const { rows: _rows, decision: _decision, ...oldReport } = c[0]!.report!;
+    await repo.putEvaluation({ ...c[0]!, report: oldReport });
+    const thin = decide(labRows().map((row, i) => ({ id: row.id, label: row.label, weight: row.weight, ...(row.paused ? { paused: true } : {}), outcome: i === 0 ? { kind: "scored" as const, score: 8, reason: "fixture" } : { kind: "dropped" as const, why: "ours" as const, reason: "fixture" } })));
+    await repo.putEvaluation({ ...d[0]!, report: { ...d[0]!.report!, decision: thin } });
+    const res = await r.req("GET", "/api/lab/ranking");
+    expect(res.status).toBe(200);
+    expect(res.headers.get("cache-control")).toBe("public, max-age=60");
+    const body = (await res.json()) as { ranked: { position: number; submissionId: string; score: number; sharePercent: number; rows: { id: string; kind: string; score: number | null }[] }[]; rankedTotal: number; thin: number; notScored: number; method: { floor: number; minShare: number }; label: string };
+    expect(body.rankedTotal).toBe(2);
+    expect(body.thin).toBe(1);
+    expect(body.notScored).toBe(1);
+    expect(body.ranked.map((e) => e.position)).toEqual([1, 2]);
+    expect(body.ranked[0]!.score).toBeGreaterThan(body.ranked[1]!.score);
+    // A has a passing site check, B has none (its site row is left out), so A leads
+    expect(body.ranked[0]!.submissionId).toBe("AAAAAA1");
+    expect(body.ranked.map((e) => e.submissionId)).not.toContain("DDDDDD4");
+    expect(body.ranked[0]!.rows).toHaveLength(8);
+    expect(body.ranked[0]!.rows.find((x) => x.id === "demo-video")).toMatchObject({ kind: "dropped", score: null });
+    expect(body.method).toMatchObject({ floor: 2, minShare: 0.7 });
+    expect(body.label).toMatch(/not criticism of any team/);
+    const text = JSON.stringify(body);
+    expect(text).not.toMatch(/likes|comments|views|"lower"|"upper"|lowerBound|upperBound/i);
+    expect(((await (await r.req("GET", "/api/lab/ranking?limit=1")).json()) as { ranked: unknown[]; rankedTotal: number })).toMatchObject({ rankedTotal: 2 });
+    expect(((await (await r.req("GET", "/api/lab/ranking?limit=1")).json()) as { ranked: unknown[] }).ranked).toHaveLength(1);
+    expect((await r.req("GET", "/api/lab/ranking?limit=0")).status).toBe(400);
+    expect((await r.req("GET", "/api/lab/ranking?limit=101")).status).toBe(400);
+  });
+  it("breaks a tie by share examined, then by the earlier publication", async () => {
+    const r = rig(["AAAAAA1", "BBBBBB2"]);
+    await r.t.svc.sync("manual");
+    await r.evaluate("AAAAAA1"); await r.evaluate("BBBBBB2");
+    const a = (await r.t.svc.ranking()).ranked;
+    // same model replies, no site checks: identical decisions, so the earlier publishedAt (A, 2026-12-20) comes first
+    expect(a[0]!.score).toBe(a[1]!.score);
+    expect(a.map((e) => e.submissionId)).toEqual(["AAAAAA1", "BBBBBB2"]);
+  });
+  it("the two token endpoints refuse a request without the token, and work with it", async () => {
+    const r = rig();
+    await r.t.svc.sync("manual");
+    for (const path of ["/api/lab/rescore", "/api/lab/probes/enqueue"]) {
+      expect((await r.req("POST", path, {}, {})).status).toBe(403);
+      expect((await r.req("POST", path, { "x-lab-token": "wrong-token-value!!" }, {})).status).toBe(403);
+      expect((await r.req("POST", path, { "x-lab-token": r.token }, {})).status).toBe(200);
+    }
+    // with no token configured on the server, both are closed
+    const t = makeService();
+    const a = new Hono();
+    registerLabRoutes(a, { service: t.svc, waitMs: 0 });
+    for (const path of ["/api/lab/rescore", "/api/lab/probes/enqueue"]) {
+      const res = await a.request(`http://localhost${path}`, { method: "POST", headers: { "x-lab-token": "anything-at-all-123" } });
+      expect(res.status).toBe(403);
+      expect(((await res.json()) as { code: string }).code).toBe("sync_closed");
+    }
+  });
+  it("stores report.rows and report.decision, and a rescore after a second failed check 61 minutes later changes the site row with no model call", async () => {
+    const r = rig(["AAAAAA1"]);
+    await r.t.svc.sync("manual");
+    await recordSiteCheck(r.queue, urlA, fixtureRun(T0.toISOString(), "fail"));
+    const ev = await r.evaluate("AAAAAA1");
+    const before = ev.report!.decision!;
+    expect(ev.report!.rows).toBeDefined();
+    expect(before.rows.find((x) => x.id === "working-deployment")).toMatchObject({ kind: "dropped", why: "ours" });
+    const calls = r.log.length;
+    r.advance(61);
+    await recordSiteCheck(r.queue, urlA, fixtureRun(new Date(T0.getTime() + 61 * 60_000).toISOString(), "fail"));
+    expect(await r.t.svc.rescore()).toEqual({ rescored: 1, skippedNoRows: 0 });
+    const after = (await r.t.svc.history("AAAAAA1"))[0]!;
+    expect(after.report!.decision!.rows.find((x) => x.id === "working-deployment")).toMatchObject({ kind: "floor", score: 2 });
+    expect(after.report!.decision!.score).not.toBe(before.score);
+    expect(after.finishedAt).toBe(ev.finishedAt);
+    expect(r.log.length).toBe(calls); // no model call
+    expect((await r.t.svc.history("AAAAAA1"))).toHaveLength(1);
+    // the same rescore through the route, for one submission
+    expect(await (await r.req("POST", "/api/lab/rescore", { "x-lab-token": r.token }, { submissionId: "AAAAAA1" })).json()).toEqual({ rescored: 1, skippedNoRows: 0 });
+    expect((await r.req("POST", "/api/lab/rescore", { "x-lab-token": r.token }, { submissionId: "NOPE999" })).status).toBe(404);
+  });
+  it("a rescore skips and counts reports made before lab-4", async () => {
+    const r = rig(["AAAAAA1"]);
+    await r.t.svc.sync("manual");
+    const ev = await r.evaluate("AAAAAA1");
+    const { rows: _r, decision: _d, ...old } = ev.report!;
+    await (r.t.repo as MemoryLabRepo).putEvaluation({ ...ev, report: old });
+    expect(await r.t.svc.rescore()).toEqual({ rescored: 0, skippedNoRows: 1 });
+  });
+  it("a failing site-history read does not fail the evaluation: the site row is left out as ours", async () => {
+    const queue = new MemoryJobQueue();
+    queue.history = async () => { throw new Error("history store down"); };
+    const t = makeService({ probes: queue });
+    await t.svc.sync("manual");
+    const r = await t.svc.requestEvaluation("AAAAAA1");
+    await t.svc.whenSettled(r.evaluation.id);
+    const done = await t.svc.getEvaluation(r.evaluation.id);
+    expect(done.status).toBe("done");
+    expect(done.report!.decision!.rows.find((x) => x.id === "working-deployment")).toMatchObject({ kind: "dropped", why: "ours" });
+  });
+  it("enqueues site checks: reuses a result younger than 1 hour, asks for a fresh one after that", async () => {
+    const r = rig(["AAAAAA1", "BBBBBB2"]);
+    await r.t.svc.sync("manual");
+    // B has no deployed link
+    await (r.t.repo as MemoryLabRepo).upsertSubmission({ ...(await r.t.repo.getSubmission("BBBBBB2"))!, liveUrl: null });
+    expect(await r.t.svc.enqueueSiteChecks()).toEqual({ queued: 1, alreadyRunning: 0, reused: 0, noLiveUrl: 1 });
+    expect(await r.t.svc.enqueueSiteChecks()).toEqual({ queued: 0, alreadyRunning: 1, reused: 0, noLiveUrl: 1 });
+    const job = await r.queue.claim(["site"], "test-worker", 600_000);
+    expect(job!.input).toEqual({ url: urlA });
+    await r.queue.complete(job!.id, "test-worker", fixtureRun(T0.toISOString(), "pass"));
+    r.advance(30);
+    expect(await r.t.svc.enqueueSiteChecks()).toEqual({ queued: 0, alreadyRunning: 0, reused: 1, noLiveUrl: 1 });
+    r.advance(31);
+    expect(await r.t.svc.enqueueSiteChecks()).toEqual({ queued: 1, alreadyRunning: 0, reused: 0, noLiveUrl: 1 });
+    expect(await r.queue.history("site", siteDedupeKey(urlA))).toHaveLength(2);
+    const res = await r.req("POST", "/api/lab/probes/enqueue", { "x-lab-token": r.token });
+    expect(await res.json()).toEqual({ queued: 0, alreadyRunning: 1, reused: 0, noLiveUrl: 1 });
+  });
+  it("no list, detail, history, compare or ranking view returns a range or engagement figures", async () => {
+    const r = rig();
+    await r.t.svc.sync("manual");
+    await r.evaluate("AAAAAA1"); await r.evaluate("BBBBBB2");
+    const bodies = [
+      await (await r.req("GET", "/api/lab/submissions")).text(),
+      await (await r.req("GET", "/api/lab/submissions/AAAAAA1")).text(),
+      await (await r.req("GET", "/api/lab/submissions/AAAAAA1/history")).text(),
+      await (await r.req("POST", "/api/lab/compare", {}, { a: "AAAAAA1", b: "BBBBBB2" })).text(),
+      await (await r.req("GET", "/api/lab/ranking")).text(),
+      await (await r.req("GET", "/api/lab/overview")).text(),
+    ];
+    for (const b of bodies) expect(b).not.toMatch(/"lower"|"upper"|lowerBound|upperBound|"range"|likesCount|commentsCount|viewsCount/);
+    expect(bodies[0]).toMatch(/"score":\d+/);
+    expect(JSON.parse(bodies[1]!).latestEvaluation).toMatchObject({ ranked: true });
+    expect(JSON.parse(bodies[5]!).competition.criteria).toHaveLength(8);
   });
 });

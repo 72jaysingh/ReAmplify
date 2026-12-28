@@ -42,6 +42,10 @@ export interface JudgeResult {
   warnings: string[];
   injection: string[];
   modelsUsed: string[];
+  /** Ids of criteria whose evidence gathering threw. An unknown there is our failure, not the team's. */
+  failed: string[];
+  /** True when the assessor call itself failed, so every criterion is unknown through no fault of the team. */
+  assessorFailed: boolean;
 }
 
 const SOURCE_CHARS = 9000;
@@ -63,6 +67,8 @@ export async function judgeSubmission(o: { model: ModelPort; rubric: Rubric; tit
 
   const evidence: Evidence[] = [];
   let dropped = 0;
+  const failed: string[] = [];
+  let assessorFailed = false;
   const seenQuote = new Set<string>();
   for (const c of o.rubric.criteria) {
     const prompt = buildPrompt({
@@ -84,6 +90,7 @@ export async function judgeSubmission(o: { model: ModelPort; rubric: Rubric; tit
       items = r.value.items;
       injection.push(...r.value.injectionAttempts);
     } catch (e) {
+      failed.push(c.id);
       warnings.push(`Evidence for '${c.name}' could not be gathered: ${e instanceof Error ? e.message.slice(0, 160) : String(e)}`);
       continue;
     }
@@ -109,11 +116,12 @@ export async function judgeSubmission(o: { model: ModelPort; rubric: Rubric; tit
   if (dropped) warnings.push(`${dropped} passage(s) were dropped because their quote is not in the cited source word for word.`);
 
   const proposed = await proposeAssessments(o.model, o.rubric, `Hackathon submission: ${o.title}`, evidence).catch((e: unknown) => {
+    assessorFailed = true;
     warnings.push(`The assessor did not answer: ${e instanceof Error ? e.message.slice(0, 160) : String(e)}`);
     return { assessments: [] as CriterionAssessment[], warnings: [] as string[], modelId: "" };
   });
   if (proposed.modelId) models.add(proposed.modelId);
   warnings.push(...proposed.warnings);
   const scores = await evaluateRubric(o.rubric, proposed.assessments, evidence);
-  return { scores, assessments: proposed.assessments, evidence, dropped, warnings, injection, modelsUsed: [...models] };
+  return { scores, assessments: proposed.assessments, evidence, dropped, warnings, injection, modelsUsed: [...models], failed, assessorFailed };
 }
