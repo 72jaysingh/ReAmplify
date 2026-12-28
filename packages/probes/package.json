@@ -7,7 +7,9 @@
   "types": "src/index.ts",
   "exports": {
     ".": "./src/index.ts",
-    "./jobs": "./src/jobs.ts"
+    "./jobs": "./src/jobs.ts",
+    "./run": "./src/run.ts",
+    "./cookies": "./src/cookies.ts"
   },
   "dependencies": {
     "@reamplify/agents": "*",

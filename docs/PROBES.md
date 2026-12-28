@@ -63,6 +63,13 @@ Headless Chromium, nothing clicked or submitted. Facts recorded (each pass, warn
 
 Measured 2026-12-27, one run each from this machine: reamplify.amplify.app 22.8 s (3.5 s to the first byte, probably a cold start: one run cannot tell), on-paper.amplify.app 15.6 s, scholarraah.amplify.app 6.5 s (one serious axe-core finding: color-contrast on 22 elements). Known gap: all three are single-page apps whose links are `#` routes, which the link check skips, so links come out "unknown".
 
+### site-2: backend calls, history and the Lab's deployment row
+
+- **Version.** The check is `site-2`. It adds the `backend` fact: the fetch and XHR calls the page made while loading, reduced to host, method, path (without query string) and status, at most 100 per page, deduplicated on host, method, path and status. Headers, bodies and query strings are stripped. A call to an AWS host is labelled by service (for example `execute-api`, `lambda-url`, `cognito-idp`, `dynamodb`, `s3`). The fact is never `fail`; it is `unknown` when no call was answered. A call seen is evidence of use at runtime, which a dependency listed in `package.json` is not.
+- **History.** `JobQueue.history(kind, dedupeKey)` returns every job of that key, oldest first, of any status. Each result is cut to `{ run }` (`slimResult`): the stored result also carries screenshots, which the Lab never needs, and the queue reads would otherwise move them. Over HTTP the worker-side route is `GET /api/probes/jobs?kind=&dedupeKey=` (needs `x-probes-token`; 403 without it, 400 on a bad query).
+- **Two checks an hour apart.** A dead link counts against an entry only when the load fact failed in two finished checks at least 1 hour apart. One failure leaves the row out, not charged. `POST /api/lab/probes/enqueue` (needs `x-lab-token`) queues a check for every live URL; a result younger than 1 hour is reused, otherwise a fresh one is queued, so the second check lands at least an hour after the first. `POST /api/lab/rescore` then recomputes the decisions from stored rows and the current history with no model call.
+- **Working-deployment weights (PROPOSAL, not owner-agreed).** loads 3, content 2, errors 2, phone layout 1, accessibility 1, links 1. A `warn` counts half, an `unknown` fact is left out of both sides. Code: `SITE_WEIGHTS` in `apps/server/src/lab/decision.ts`. Backend calls are shown but carry no weight.
+- **Not checked.** The `backend` fact has not been run through a real Chromium. Real Postgres `history` SQL has not been run; its test uses a stand-in for `jsonb_build_object` on pg-mem.
 ## AI testers (part of the live-site check)
 
 ```
@@ -104,6 +111,6 @@ Measured on the synthetic fixture (20 s, 3 known changes at 6, 12 and 14 s): 3 c
 
 - Tesseract is not installed on the owner's machine (its installer needs Windows admin approval). Until then screen text is reported as unavailable.
 - No real video run yet: the owner will supply one. No real Nova image call made yet.
-- Site check: one run per site, so a cold start is reported as slowness. The task for the AI testers is written by hand; deriving it from the submission is not built.
+- Site check: one run per site per request (history keeps earlier ones), so a cold start is reported as slowness. The task for the AI testers is written by hand; deriving it from the submission is not built.
 - Speech-to-text when there are no captions; fine inspection at 10–15 fps around spoken actions; claim extraction from speech.
 - Milestones 2 and 3 of Video-Engine.md: the job table, the cloud worker, the reviewer view, and the 10-video annotated benchmark.

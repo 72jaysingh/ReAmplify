@@ -77,7 +77,7 @@ No NAT gateway, no load balancer, no always-on service.`);
   if (!o) { console.error("Deploy the stack first."); process.exit(1); }
   await bundleWorker();
   const { zipSync } = await import("fflate");
-  const zip = zipSync({ "Dockerfile": readFileSync("infra/worker/Dockerfile"), "package.json": readFileSync("infra/worker/package.json"), "worker.mjs": readFileSync("data/infra/worker.mjs") });
+  const zip = zipSync({ "Dockerfile": readFileSync("infra/worker/Dockerfile"), "package.json": readFileSync("infra/worker/package.json"), "start.sh": Buffer.from(readFileSync("infra/worker/start.sh", "utf8").replace(/\r\n/g, "\n")), "worker.mjs": readFileSync("data/infra/worker.mjs") });
   writeFileSync("data/infra/worker-source.zip", zip);
   aws(["s3", "cp", "data/infra/worker-source.zip", `s3://${o.SourceBucket}/worker-source.zip`], { json: false });
   const id = aws(["codebuild", "start-build", "--project-name", o.BuildProject]).build.id;

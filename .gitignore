@@ -49,3 +49,7 @@ demo.mp4
 data/probes/
 data/infra/
 submission.txt
+
+# YouTube session cookies for the video worker: a credential, never committed
+*cookies*.txt
+data/lab-runs/

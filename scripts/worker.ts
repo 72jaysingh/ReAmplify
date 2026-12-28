@@ -1,7 +1,7 @@
 // The check worker. Takes site and video jobs from ReAmplify's worker API, runs them, and reports the results. It holds no AWS credentials:
 // the queue and the models are reached over HTTPS with the worker token. It stops after a quiet minute, so a cloud task costs nothing idle.
 //   PROBES_API=https://reamplify.amplify.app PROBES_WORKER_TOKEN=... npm run worker
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { hostname, tmpdir } from "node:os";
 import { join } from "node:path";
 import { HttpJobQueue, RemoteModel, packResult, runSiteProbe, runVideoProbe, runWorker, type VideoClaim } from "@reamplify/probes";
@@ -26,7 +26,13 @@ const stats = await runWorker({
     }),
     video: (input) => inTemp(async (dir) => {
       const i = input as { url: string; claims: VideoClaim[] };
-      const run = await runVideoProbe({ url: i.url, claims: i.claims, outDir: dir, judge: new RemoteModel(remote, "video") });
+      // The YouTube cookies, if the operator stored any: fetched for this job only, written to a private temp file, removed with the folder.
+      let cookiesFile: string | undefined;
+      if (/youtu\.?be/i.test(i.url)) {
+        const r = await fetch(`${baseUrl}/api/probes/secrets/youtube-cookies`, { headers: { "x-probes-token": token! } });
+        if (r.ok) { cookiesFile = join(dir, "yt-cookies.txt"); await writeFile(cookiesFile, ((await r.json()) as { text: string }).text, { mode: 0o600 }); }
+      }
+      const run = await runVideoProbe({ url: i.url, claims: i.claims, outDir: dir, judge: new RemoteModel(remote, "video"), ...(cookiesFile ? { cookiesFile } : {}) });
       const cited = [...new Set(run.findings.flatMap((f) => f.observations.flatMap((o) => o.evidenceIds)).filter((id) => id.startsWith("f")))];
       return packResult(run, dir, cited);
     }),
