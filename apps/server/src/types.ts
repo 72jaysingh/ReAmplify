@@ -71,7 +71,7 @@ export interface Evaluation {
   notAnalysed: { type: string; reason: string }[];
   dossier: Dossier | null;
   technology: TechnologyReport[];
-  implementation: (ImplementationFinding & { claim?: string; filesExamined?: string[] })[];
+  implementation: (ImplementationFinding & { claim?: string; filesExamined?: string[]; /** the check itself failed: a ReAmplify failure, not a finding about the code */ checkFailed?: boolean })[];
   repo: RepoSummary | null;
   repoAccess: RepoAccess;
   recommendation: EvaluatorRecommendation;

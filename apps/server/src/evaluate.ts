@@ -176,7 +176,7 @@ export async function evaluateSubmission(deps: EvaluateDeps, round: Round, submi
   let implementation: Evaluation["implementation"] = [];
   if (analysis && submission.claims.length > 0) {
     const found = await checkClaims(deps.model, submission.claims, analysis);
-    implementation = found.map((f) => ({ feature: f.feature, status: f.status, detail: f.detail, claim: f.claim, filesExamined: f.filesExamined }));
+    implementation = found.map((f) => ({ feature: f.feature, status: f.status, detail: f.detail, claim: f.claim, filesExamined: f.filesExamined, ...(f.checkFailed ? { checkFailed: true } : {}) }));
     const attempts = found.flatMap((f) => f.injectionAttempts);
     if (attempts.length > 0) warnings.push(`${attempts.length} instruction-like text(s) were found inside repository files and treated as data.`);
   } else if (submission.claims.length > 0) {

@@ -4,7 +4,7 @@ import type { ModelPort } from "./model.js";
 import { buildPrompt } from "./prompt.js";
 import { verifyQuote } from "./quotes.js";
 import type { SourceDocument } from "./sources.js";
-import { generateStructured } from "./structured.js";
+import { generateStructured, optionalText } from "./structured.js";
 
 /** Id of the data block that holds the problem under review. */
 export const PROBLEM_BLOCK_ID = "problem";
@@ -27,8 +27,8 @@ export const FindingSchema = z.object({
   claim: z.string().min(1),
   /** observation: backed by a verbatim quote from a source block. inference: your own reasoning, with no quote. */
   type: z.enum(["observation", "inference"]),
-  sourceId: z.string().optional(),
-  quote: z.string().optional(),
+  sourceId: optionalText(),
+  quote: optionalText(),
   stance: z.enum(["supports", "contradicts", "neutral"]),
   criteria: z.array(z.string()).default([]),
   /** What the quote demonstrates. A model that leaves it out, or answers something else, gets "other", which never satisfies a criterion that needs a specific kind. */

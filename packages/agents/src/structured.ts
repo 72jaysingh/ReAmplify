@@ -1,4 +1,4 @@
-import type { z } from "zod";
+import { z } from "zod";
 import type { ModelPort, ModelRequest } from "./model.js";
 
 export class StructuredOutputError extends Error {
@@ -17,8 +17,10 @@ export function escapeControlCharsInStrings(text: string): string {
   let escape = false;
   for (const ch of text) {
     if (inString) {
-      if (escape) { escape = false; out += ch; continue; }
-      if (ch === "\\") { escape = true; out += ch; continue; }
+      // A backslash followed by anything JSON does not define (a regex such as \d, a Windows path) is a literal backslash: models quote code
+      // like this inside a reply, and one such quote used to fail a whole claim check ("Bad escaped character", seen 2026-12-27).
+      if (escape) { escape = false; out += "\"\\/bfnrtu".includes(ch) ? `\\${ch}` : `\\\\${ch}`; continue; }
+      if (ch === "\\") { escape = true; continue; }
       if (ch === '"') { inString = false; out += ch; continue; }
       const code = ch.charCodeAt(0);
       if (code < 0x20) { out += ch === "\n" ? "\\n" : ch === "\r" ? "\\r" : ch === "\t" ? "\\t" : `\\u${code.toString(16).padStart(4, "0")}`; continue; }
@@ -61,6 +63,13 @@ export function extractJson(text: string): unknown {
   }
   throw new Error("Unbalanced JSON object.");
 }
+
+/**
+ * An optional text field in a model's reply. Models write `null` for a field they have nothing to put in (a feature that is not found has
+ * no file to cite), and `null` means "absent" here. A plain `z.string().optional()` rejects null, and every retry then repeats the same
+ * reply (seen 2026-12-27: "fileId: expected string, received null" failed a claim check three times in a row).
+ */
+export const optionalText = () => z.string().nullish().transform((v) => v ?? undefined);
 
 export interface StructuredResult<T> {
   value: T;

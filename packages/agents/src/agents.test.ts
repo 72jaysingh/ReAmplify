@@ -52,7 +52,15 @@ describe("structured output", () => {
   const Schema = z.object({ n: z.number() });
   const req: ModelRequest = { system: "s", user: "u" };
 
-  it("extracts JSON from fences and surrounding text", () => {
+  it("a backslash JSON does not define is a literal backslash: quoted code with a regex or a path still parses", () => {
+    // the real failure of 2026-12-27: "Bad escaped character in JSON", which failed a claim check three times in a row
+    const quote = String.raw`const re = /^\d{3}\.\w+$/; const p = C:\Users\x`;
+    const reply = String.raw`{"status":"implemented","quote":"const re = /^\d{3}\.\w+$/; const p = C:\Users\x","explanation":"Matches digits."}`;
+    expect((extractJson(reply) as { quote: string }).quote).toBe(quote);
+    // escapes JSON does define are untouched
+    expect(extractJson(String.raw`{"a":"line1\nline2 \"q\" \u00e9 \/"}`)).toEqual({ a: 'line1\nline2 "q" é /' });
+  });
+ it("extracts JSON from fences and surrounding text", () => {
     expect(extractJson('```json\n{"a":1}\n```')).toEqual({ a: 1 });
     expect(extractJson('Sure! {"a":{"b":"}"}} done')).toEqual({ a: { b: "}" } });
     expect(() => extractJson("no json here")).toThrow();
