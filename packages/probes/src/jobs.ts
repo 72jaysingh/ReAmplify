@@ -40,7 +40,14 @@ export interface JobQueue {
   /** Records a failed attempt: back to queued after `retryInMs`, or dead when attempts are used up. */
   fail(id: string, owner: string, error: string, retryInMs: number): Promise<boolean>;
   get(id: string): Promise<Job | null>;
+  /**
+   * Every job for this (kind, dedupeKey), oldest first by createdAt. `result` is reduced to `{run}` (images are dropped: they are megabytes).
+   * A finished result is reused unless enqueue(..., {reuseDone:false}), so a second result exists only if someone asks for a fresh run.
+   */
+  history(kind: ProbeKind, dedupeKey: string): Promise<Job[]>;
 }
+/** The history view of a result: only its `run` property. */
+export const slimResult = (r: unknown): unknown => (r === null || r === undefined ? null : { run: (r as { run?: unknown }).run });
 export const jobId = (kind: ProbeKind, dedupeKey: string, n = 0) => `job_${sha256(`${kind}|${dedupeKey}|${n}`).slice(0, 20)}`;
 /** Retry delay: 30 s, 2 min, 8 min, capped at 30 min. */
 export const backoffMs = (attempt: number) => Math.min(30 * 60_000, 30_000 * 4 ** Math.max(0, attempt - 1));
@@ -80,6 +87,9 @@ export class MemoryJobQueue implements JobQueue {
     return true;
   }
   async get(id: string) { const j = this.jobs.get(id); return j ? { ...j } : null; }
+  async history(kind: ProbeKind, dedupeKey: string) {
+    return [...this.jobs.values()].filter((j) => j.kind === kind && j.dedupeKey === dedupeKey).sort((a, b) => a.createdAt.localeCompare(b.createdAt)).map((j) => ({ ...j, result: slimResult(j.result) }));
+  }
 }
 export type { ProbeKind } from "./run.js";
 export { PROBE_KINDS } from "./run.js";

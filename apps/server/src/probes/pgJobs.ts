@@ -62,4 +62,8 @@ export class PostgresJobQueue implements JobQueue {
     const r = (await this.q("select * from public.probe_jobs where id = $1", [id])).rows[0] as Row | undefined;
     return r ? toJob(r) : null;
   }
+  async history(kind: ProbeKind, dedupeKey: string) {
+    const r = await this.q("select id, kind, dedupe_key, status, attempts, max_attempts, available_at, lease_owner, lease_until, input, case when result is null then null else jsonb_build_object('run', result->'run') end as result, last_error, created_at, updated_at from public.probe_jobs where kind = $1 and dedupe_key = $2 order by created_at", [kind, dedupeKey]);
+    return (r.rows as Row[]).map(toJob);
+  }
 }

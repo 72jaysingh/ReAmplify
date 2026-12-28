@@ -89,3 +89,11 @@ export function sha256(data: Uint8Array | string): string {
 export function runKey(probe: ProbeKind, probeVersion: string, inputSha: string, settings: unknown): string {
   return `${probe}_${sha256(`${probeVersion}|${inputSha}|${JSON.stringify(settings)}`).slice(0, 24)}`;
 }
+
+/** The key the Lab uses to queue and look up a site check: lower-cased host, no hash, no query, no trailing slash. */
+export const siteDedupeKey = (url: string): string => {
+  try {
+    const u = new URL(url);
+    return `${u.protocol}//${u.host.toLowerCase()}${u.pathname.replace(/\/+$/, "")}`;
+  } catch { return url.trim().toLowerCase().replace(/[?#].*$/, "").replace(/\/+$/, ""); }
+};

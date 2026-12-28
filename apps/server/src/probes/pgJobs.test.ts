@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { newDb } from "pg-mem";
+import { DataType, newDb } from "pg-mem";
 import { backoffMs } from "@reamplify/probes/jobs";
 import { PostgresJobQueue } from "./pgJobs.js";
 // The real migration, run on an in-memory Postgres (pg-mem, a test double). Row level security is not modelled by pg-mem, so that line is dropped.
@@ -8,6 +8,8 @@ const MIGRATION = readFileSync(new URL("../../../../migrations/20261227120000_cr
 function setup() {
   let clock = Date.parse("2027-01-01T00:00:00Z");
   const db = newDb();
+  // Test double: pg-mem has no jsonb_build_object, so this one-pair stand-in is registered (history() only calls it with one key).
+  db.public.registerFunction({ name: "jsonb_build_object", args: [DataType.text, DataType.jsonb], returns: DataType.jsonb, implementation: (k: string, v: unknown) => ({ [k]: v }) });
   db.public.none(MIGRATION);
   const { Pool } = db.adapters.createPg();
   const pool = new Pool();
@@ -58,5 +60,22 @@ describe("PostgresJobQueue", () => {
     tick(2000);
     expect(await q.claim(["site"], "w2", 1000)).toBeNull();
     expect(await q.get(j.id)).toMatchObject({ status: "dead" });
+  });
+  it("history lists every job for the key oldest first with only {run} in the result", async () => {
+    const { q, tick } = setup();
+    await q.enqueue("site", "h", {});
+    const a = (await q.claim(["site"], "w", 60_000))!;
+    await q.complete(a.id, "w", { run: { n: 1 }, images: { x: "AAAA" } });
+    tick(5000);
+    await q.enqueue("site", "h", {}, { reuseDone: false });
+    const b = (await q.claim(["site"], "w", 60_000))!;
+    tick(5000);
+    expect(await q.fail(b.id, "w", "boom", 0)).toBe(true);
+    const h = await q.history("site", "h");
+    expect(h.map((j) => j.id)).toEqual([a.id, b.id]);
+    expect(h[0]!.result).toEqual({ run: { n: 1 } });
+    expect(h[1]!.result).toBeNull();
+    expect(JSON.stringify(h)).not.toContain("AAAA");
+    expect(await q.history("site", "nope")).toEqual([]);
   });
 });

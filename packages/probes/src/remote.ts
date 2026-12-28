@@ -34,6 +34,7 @@ export class HttpJobQueue implements JobQueue {
   async renew(id: string, owner: string, leaseMs: number) { return (await call<{ ok: boolean }>(this.o, "POST", `/api/probes/jobs/${encodeURIComponent(id)}/renew`, { owner, leaseMs })).ok; }
   async complete(id: string, owner: string, result: unknown) { return (await call<{ ok: boolean }>(this.o, "POST", `/api/probes/jobs/${encodeURIComponent(id)}/complete`, { owner, result })).ok; }
   async fail(id: string, owner: string, error: string, retryInMs: number) { return (await call<{ ok: boolean }>(this.o, "POST", `/api/probes/jobs/${encodeURIComponent(id)}/fail`, { owner, error, retryInMs })).ok; }
+  async history(kind: ProbeKind, dedupeKey: string) { return (await call<{ jobs: Job[] }>(this.o, "GET", `/api/probes/jobs?kind=${encodeURIComponent(kind)}&dedupeKey=${encodeURIComponent(dedupeKey)}`)).jobs; }
   async get(id: string) { try { return await call<Job>(this.o, "GET", `/api/probes/jobs/${encodeURIComponent(id)}`); } catch (e) { if ((e as { status?: number }).status === 404) return null; throw e; } }
 }
 /** A model reached through the worker API by role. The server decides which model a role means. */

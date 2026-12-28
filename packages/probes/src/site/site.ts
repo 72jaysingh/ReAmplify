@@ -2,15 +2,39 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
 import { chromium, type Browser, type BrowserContext, type Page } from "playwright";
-import { runKey, sha256, type ProbeArtifact, type ProbeFact, type ProbeRun } from "../run.js";
+import { runKey, sha256, siteDedupeKey, type ProbeArtifact, type ProbeFact, type ProbeRun } from "../run.js";
 import type { ModelPort } from "@reamplify/agents";
 import { BlockedAddressError, checkPublicUrl, hostIsPublic } from "./guard.js";
 import { runTester, testerFacts } from "./tester.js";
 
 /** Bump when what the site check measures or how it reads it changes. */
-export const SITE_PROBE_VERSION = "site-1";
+export const SITE_PROBE_VERSION = "site-2";
 const require_ = createRequire(import.meta.url);
-
+/** One runtime backend call, reduced to what is safe to keep: no query string, no headers, no body. */
+export interface BackendCall { host: string; method: string; status: number; path: string }
+/**
+ * The AWS service a host belongs to, or null. Matches by exact suffix on a dot boundary, so "notamazonaws.com" is not AWS.
+ * Seeing a call to such a host shows the page talks to AWS at runtime; it says nothing about who owns the account.
+ */
+export function awsServiceHost(host: string): string | null {
+  const h = host.toLowerCase().replace(/\.$/, "");
+  const is = (suffix: string) => h === suffix || h.endsWith(`.${suffix}`);
+  if (is("amazonaws.com") || is("on.aws")) {
+    const labels = h.split(".");
+    if (is("on.aws")) return labels.includes("lambda-url") ? "lambda-url" : "on.aws";
+    const known = ["execute-api", "lambda", "appsync-api", "appsync", "cognito-idp", "cognito-identity", "s3", "dynamodb", "bedrock-runtime", "bedrock-agent-runtime", "bedrock"];
+    const hit = labels.find((l) => known.includes(l) || l.startsWith("s3-") || l.startsWith("lambda-url"));
+    return hit ?? "amazonaws.com";
+  }
+  if (is("awsapprunner.com")) return "apprunner";
+  if (is("amplifyapp.com")) return "amplify";
+  return null;
+}
+export function summariseBackendCalls(entries: BackendCall[]): { total: number; hosts: string[]; awsHosts: string[]; failedCount: number } {
+  const hosts = [...new Set(entries.map((e) => e.host))];
+  return { total: entries.length, hosts, awsHosts: hosts.filter((h) => awsServiceHost(h) !== null), failedCount: entries.filter((e) => e.status >= 400 || e.status === 0).length };
+}
+export { siteDedupeKey };
 export interface SiteProbeInput {
   url: string; outDir: string; now?: () => Date;
   /** The main task a first-time visitor should be able to do, from the submission's own description. Needed for the AI testers. */
@@ -56,8 +80,18 @@ export async function runSiteProbe(inp: SiteProbeInput): Promise<ProbeRun> {
     page.on("console", (m) => { if (m.type() === "error" && consoleErrors.length < 50) consoleErrors.push(m.text().slice(0, 300)); });
     page.on("pageerror", (e) => { if (pageErrors.length < 50) pageErrors.push(String(e.message ?? e).slice(0, 300)); });
     page.on("requestfailed", (r) => { const why = r.failure()?.errorText ?? ""; if (!why.includes("ERR_BLOCKED_BY_CLIENT") && failed.length < 50) failed.push(`${r.url().slice(0, 200)} (${why})`); });
-    const bad: string[] = [];
-    page.on("response", (r) => { if (r.status() >= 400 && bad.length < 50) bad.push(`${r.status()} ${r.url().slice(0, 200)}`); });
+    const bad: string[] = [], calls: BackendCall[] = [];
+    page.on("response", (r) => {
+      if (r.status() >= 400 && bad.length < 50) bad.push(`${r.status()} ${r.url().slice(0, 200)}`);
+      const rt = r.request().resourceType();
+      if ((rt === "fetch" || rt === "xhr") && calls.length < 100) {
+        try {
+          const u = new URL(r.url());
+          const e: BackendCall = { host: u.hostname.toLowerCase(), method: r.request().method(), status: r.status(), path: u.pathname.slice(0, 200) };
+          if (!calls.some((c) => c.host === e.host && c.method === e.method && c.path === e.path && c.status === e.status)) calls.push(e);
+        } catch { /* a response whose address does not parse is not recorded */ }
+      }
+    });
     let response;
     const nav0 = performance.now();
     try {
@@ -88,7 +122,11 @@ export async function runSiteProbe(inp: SiteProbeInput): Promise<ProbeRun> {
     fact("requests", "Failed requests", `${failed.length} failed, ${bad.length} answered with an error status, ${blocked.length} blocked (private address)`, failed.length + bad.length ? "warn" : "pass", ["log-requests"]);
     artifacts.push({ id: "log-errors", kind: "log", text: [...pageErrors.map((e) => `page error: ${e}`), ...consoleErrors.map((e) => `console: ${e}`)].join("\n") || "none" });
     artifacts.push({ id: "log-requests", kind: "log", text: [...failed.map((f) => `failed: ${f}`), ...bad.map((b) => `status: ${b}`), ...blocked.map((b) => `blocked: ${b}`)].join("\n") || "none" });
-    // ---- accessibility
+    {
+      const sum = summariseBackendCalls(calls);
+      fact("backend", "Backend calls at runtime", sum.total ? `${sum.total} call(s) to ${sum.hosts.length} host(s)${sum.awsHosts.length ? `; AWS: ${sum.awsHosts.join(", ")}` : ""}` : "no fetch or XHR calls seen while the first screen loaded", calls.some((c) => c.status > 0 && c.status < 600) ? "pass" : "unknown", ["log-backend"]);
+      artifacts.push({ id: "log-backend", kind: "log", text: calls.map((c) => `${c.method} ${c.host}${c.path} ${c.status} aws:${awsServiceHost(c.host) ?? "-"}`).join("\n") || "none" });
+    }    // ---- accessibility
     try {
       await page.addScriptTag({ content: await readFile(require_.resolve("axe-core/axe.min.js"), "utf8") });
       const axe = await page.evaluate(async () => {

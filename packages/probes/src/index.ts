@@ -13,3 +13,5 @@ export * from "./site/guard.js";
 export * from "./site/site.js";
 export * from "./site/tester.js";
 export * from "./remote.js";
+export * from "./cookies.js";
+export * from "./video/storyboard.js";

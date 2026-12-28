@@ -57,6 +57,30 @@ describe("job queue", () => {
   });
 });
 
+describe("job history", () => {
+  it("lists every attempt oldest first, keeps only {run} of a result, and is empty for an unknown key", async () => {
+    let clock = Date.parse("2027-01-01T00:00:00Z");
+    const queue = new MemoryJobQueue(() => new Date(clock));
+    await queue.enqueue("site", "k", {});
+    const a = (await queue.claim(["site"], "w", 60_000))!;
+    await queue.complete(a.id, "w", { run: { status: "ok", n: 1 }, images: { shot: "AAAA" }, imagesLeftOut: 0 });
+    clock += 1000;
+    expect((await queue.enqueue("site", "k", {})).reused).toBe("done"); // reused: no second job
+    expect(await queue.history("site", "k")).toHaveLength(1);
+    clock += 1000;
+    await queue.enqueue("site", "k", {}, { reuseDone: false }); // fresh run
+    clock += 1000;
+    const b = (await queue.claim(["site"], "w", 60_000))!;
+    await queue.complete(b.id, "w", { run: { status: "ok", n: 2 }, images: { shot: "BBBB" } });
+    const h = await queue.history("site", "k");
+    expect(h.map((j) => j.id)).toEqual([a.id, b.id]);
+    expect(h.map((j) => j.result)).toEqual([{ run: { status: "ok", n: 1 } }, { run: { status: "ok", n: 2 } }]);
+    expect(JSON.stringify(h)).not.toContain("AAAA");
+    expect(await queue.history("site", "unknown")).toEqual([]);
+    expect(await queue.history("video", "k")).toEqual([]);
+  });
+});
+
 describe("worker", () => {
   it("runs jobs of its kinds, records failures for retry, and stops when idle", async () => {
     let t = 0;
