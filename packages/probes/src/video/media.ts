@@ -1,6 +1,6 @@
 import { readFile, readdir, stat } from "node:fs/promises";
 import { join } from "node:path";
-import { runTool, TOOLS } from "../exec.js";
+import { runTool, ToolError, TOOLS } from "../exec.js";
 import { sha256, type ProbeSubject } from "../run.js";
 
 export interface MediaInfo {
@@ -62,26 +62,53 @@ export function allowedVideoUrl(url: string): URL | null {
     return null;
   }
 }
-export interface Downloaded { file: string; captions: string | null; videoId: string | null; title: string | null }
+export interface Downloaded { file: string; captions: string | null; videoId: string | null; title: string | null; /** which download attempt worked */ attempt?: string }
 /** Downloads a linked video (at most 720p, MP4) and its captions, uploaded or automatic, into `dir`. */
-export async function downloadVideo(url: string, dir: string, limits: MediaLimits = DEFAULT_LIMITS): Promise<Downloaded> {
+/** `cookiesFile`: a YouTube cookies.txt (signed in), for hosts that refuse anonymous downloads from cloud addresses. */
+export async function downloadVideo(url: string, dir: string, limits: MediaLimits = DEFAULT_LIMITS, cookiesFile?: string): Promise<Downloaded> {
   const u = allowedVideoUrl(url);
   if (!u) throw new MediaError("Only https links to YouTube or Vimeo are downloaded.");
-  const { stdout } = await runTool(TOOLS.ytdlp, [
-    "--no-playlist", "--no-progress", "--restrict-filenames",
-    "-f", "bv*[height<=720][ext=mp4]+ba[ext=m4a]/b[height<=720][ext=mp4]/b[height<=720]/b",
-    "--merge-output-format", "mp4", "--max-filesize", String(limits.maxBytes),
+  // YouTube requires a JavaScript challenge; Node (already present wherever this runs) is yt-dlp's runtime for it (checked 2026-12-27:
+  // without it, a public video answered "This video is not available").
+  // From a cloud address YouTube may offer fewer formats ("Requested format is not available", seen 2026-12-27 with cookies), so a
+  // second attempt widens the format choice and asks through yt-dlp's other YouTube clients. Which attempt worked is recorded.
+  const attempts: { label: string; args: string[] }[] = [
+    { label: "default", args: ["-f", "bv*[height<=720][ext=mp4]+ba[ext=m4a]/b[height<=720][ext=mp4]/b[height<=720]/b"] },
+    { label: "wider formats, other clients", args: ["-f", "bv*[height<=720]+ba/b[height<=720]/bv*+ba/b/bv*", "--extractor-args", "youtube:player_client=default,tv,mweb,web_safari"] },
+  ];
+  const common = (fmt: string[]) => [
+    "--js-runtimes", "node", "-v", ...(cookiesFile ? ["--cookies", cookiesFile] : []), "--no-playlist", "--no-progress", "--restrict-filenames",
+    ...fmt, "--merge-output-format", "mp4", "--max-filesize", String(limits.maxBytes),
     "--match-filter", `duration <= ${Math.round(limits.maxDurationMs / 1000)}`,
     "--write-subs", "--write-auto-subs", "--sub-langs", "en.*,en", "--sub-format", "vtt",
     "--print", "after_move:%(id)s\t%(title)s",
     "-o", join(dir, "source.%(ext)s"), "--", u.toString(),
-  ], { timeoutMs: 15 * 60_000 });
-  const [videoId, title] = (stdout.toString().trim().split(/\r?\n/).pop() ?? "").split("\t");
+  ];
+  let stdout: Buffer | null = null, usedAttempt = "", lastWhy = "", lastWarn: string[] = [], potLines: string[] = [];
+  for (const a of attempts) {
+    try { stdout = (await runTool(TOOLS.ytdlp, common(a.args), { timeoutMs: 15 * 60_000 })).stdout; usedAttempt = a.label; break; }
+    catch (e: unknown) {
+      if (!(e instanceof ToolError)) throw e;
+      const lines = e.stderr.split(/\r?\n/);
+      lastWhy = lines.filter((l) => l.startsWith("ERROR:")).pop()?.replace(/^ERROR:\s*/, "").slice(0, 300) ?? e.message;
+      lastWarn = lines.filter((l) => l.startsWith("WARNING:")).map((l) => l.replace(/^WARNING:\s*/, "").slice(0, 200)).slice(-3);
+      // whether YouTube's proof-of-origin token provider was loaded and used (yt-dlp -v); kept so a failure says which step it reached
+      potLines = [...new Set(lines.filter((l) => /PO Token Providers|Generating a .*PO Token|\[pot/i.test(l)).map((l) => l.replace(/^\[debug\]\s*/, "").slice(0, 200)))].slice(0, 4);
+      // a refused session or a missing video will not change with other formats
+      if (/sign in to confirm|private video|video unavailable|not available$/i.test(lastWhy) && !/format/i.test(lastWhy)) break;
+    }
+  }
+  if (!stdout) {
+    const warn = (lastWarn.length ? ` yt-dlp warnings: ${lastWarn.join(" | ")}` : "") + (potLines.length ? ` Token provider: ${potLines.join(" | ")}` : " Token provider: no PO token activity was logged.");
+    // YouTube refusing a cloud address ("Sign in to confirm you're not a bot") with cookies given means the cookies were refused or expired.
+    if (cookiesFile && /sign in to confirm|cookies/i.test(lastWhy)) throw new MediaError(`YouTube refused the stored cookies (they may have expired or been signed out). Replace them on the Operator page. YouTube said: ${lastWhy}`);
+    throw new MediaError(`The video could not be downloaded: ${lastWhy}.${warn}`);
+  }  const [videoId, title] = (stdout.toString().trim().split(/\r?\n/).pop() ?? "").split("\t");
   const names = await readdir(dir);
   const video = names.find((n) => /^source\.(mp4|mkv|webm|mov)$/i.test(n));
   if (!video) throw new MediaError("The video could not be downloaded (it may be private, removed or longer than the limit).");
   const vtt = names.filter((n) => n.startsWith("source.") && n.endsWith(".vtt"));
   // Uploaded captions are preferred over automatic ones: yt-dlp names automatic English "en" too, so prefer a non-"orig" exact match.
   const caption = vtt.find((n) => /\.en\.vtt$/.test(n)) ?? vtt[0] ?? null;
-  return { file: join(dir, video), captions: caption ? join(dir, caption) : null, videoId: videoId || null, title: title || null };
+  return { file: join(dir, video), captions: caption ? join(dir, caption) : null, videoId: videoId || null, title: title || null, attempt: usedAttempt };
 }

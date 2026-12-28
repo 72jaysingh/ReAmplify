@@ -39,14 +39,17 @@ export function retrieve(index: EvidenceIndex, claims: VideoClaim[], frames: Sto
     if (change.length) method.push("visual change");
     let ranked = [...fuse([ocr, temporal, change]).entries()].sort((a, b) => b[1] - a[1]);
     if (!ranked.length) {
-      // Nothing matched the claim's words (a silent demo, or different wording): fall back to the largest changes in the video.
-      method.push("largest changes (no text matched)");
-      const big = [...events].sort((a, b) => b.magnitude - a.magnitude).slice(0, 3).flatMap((e) => frames.filter((f) => f.eventIds.includes(e.id)).map((f) => f.id));
-      ranked = big.map((id, i) => [id, 1 / (60 + i + 1)] as [string, number]);
+      // Nothing matched the claim's words (a silent demo, or different wording): look across the whole video instead, one distinct
+      // screen at even steps through the timeline, so the judge sees the demo's course rather than only its biggest cuts.
+      method.push("spread across the video (no text matched)");
+      const distinct = frames.filter((f) => !f.sameAs);
+      const step = distinct.length / Math.min(cap, distinct.length || 1);
+      const spread = Array.from({ length: Math.min(cap, distinct.length) }, (_, i) => distinct[Math.floor(i * step)]!.id);
+      ranked = spread.map((id, i) => [id, 1 / (60 + i + 1)] as [string, number]);
     }
     const picked: string[] = [];
     for (const [id] of ranked) {
-      if (picked.length >= perClaim) break;
+      if (picked.length >= (method.includes("spread across the video (no text matched)") ? cap : perClaim)) break;
       if (picked.includes(id)) continue;
       picked.push(id);
       // keep the frame before a change next to the frame after it

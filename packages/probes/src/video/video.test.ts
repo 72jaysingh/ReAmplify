@@ -97,10 +97,10 @@ describe("retrieval", () => {
     expect(() => ix.search(['say" OR', "NEAR(", "instructions"])).not.toThrow();
     expect(ix.search(["instructions"]).map((h) => h.spanId)).toEqual(["o2"]);
   });
-  it("falls back to the largest changes when no word of the claim appears", () => {
+  it("looks across the whole video when no word of the claim appears", () => {
     const r = retrieve(index(), CLAIMS, FRAMES, SPANS, EVENTS);
-    expect(r[1]!.method).toContain("largest changes (no text matched)");
-    expect(r[1]!.frameIds.length).toBeGreaterThan(0);
+    expect(r[1]!.method).toContain("spread across the video (no text matched)");
+    expect(r[1]!.frameIds).toEqual(["f1", "f2", "f3", "f4"]);
   });
 });
 
@@ -116,13 +116,20 @@ describe("judging", () => {
     const i = inp();
     const sent = new Set(i.retrieved.flatMap((r) => r.frameIds));
     const v = validateFindings({ findings: [
-      { claim_id: "c1", status: "demonstrated", observations: [{ text: "An invoice is chosen and a total appears.", evidence_ids: ["f2", "f3", "f99"] }] },
+      { claim_id: "c1", status: "demonstrated", observations: [{ kind: "action", text: "An invoice is chosen and a total appears.", evidence_ids: ["f2", "f3", "f99"] }] },
       { claim_id: "c2", status: "demonstrated", observations: [{ text: "PDF export works.", evidence_ids: ["f77"] }] },
     ] }, i, sent, "m");
     expect(v.invalid).toBe(2);
     expect(v.findings[0]).toMatchObject({ detail: "demonstrated", status: "partially_verified" });
     expect(v.findings[0]!.observations[0]!.evidenceIds).toEqual(["f2", "f3"]);
+    expect(v.findings[0]!.observations[0]!.text).toMatch(/\[action\]$/);
     expect(v.findings[1]).toMatchObject({ detail: "inconclusive", status: "unverified" });
+  });
+  it("text, slides and narration document a claim but never demonstrate it", () => {
+    const i = inp();
+    const v = validateFindings({ findings: [{ claim_id: "c1", status: "demonstrated", observations: [{ kind: "screen_text", text: "The page says invoices are totalled.", evidence_ids: ["f3"] }] }] }, i, new Set(["f2", "f3"]), "m");
+    expect(v.findings[0]).toMatchObject({ detail: "claimed_only", status: "unverified" });
+    expect(v.findings[0]!.limitations.join(" ")).toMatch(/nothing was seen happening/);
   });
   it("holds a contradiction for a person and never turns it into an automatic fail", () => {
     const i = inp();
@@ -136,7 +143,7 @@ describe("judging", () => {
     const dir = mkdtempSync(join(tmpdir(), "vj-"));
     const { writeFileSync } = await import("node:fs");
     const frames = i.frames.map((f) => { const p = join(dir, `${f.id}.jpg`); writeFileSync(p, Buffer.from([0xff, 0xd8, 0xff])); return { ...f, path: p }; });
-    const model = new ScriptedModel(["not json", JSON.stringify({ findings: [{ claim_id: "c1", status: "partial", observations: [{ text: "A total is visible.", evidence_ids: ["f3"] }], limitations: ["The input amount is unreadable."] }] })]);
+    const model = new ScriptedModel(["not json", JSON.stringify({ findings: [{ claim_id: "c1", status: "partial", observations: [{ kind: "action", text: "A total appears after the upload.", evidence_ids: ["f3"] }], limitations: ["The input amount is unreadable."] }] })]);
     const out = await modelJudge({ ...i, frames }, model);
     expect(out.calls).toBe(2);
     expect(model.requests[0]!.images?.length).toBeGreaterThan(0);
