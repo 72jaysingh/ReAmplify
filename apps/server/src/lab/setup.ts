@@ -16,6 +16,24 @@ import { independentOnly } from "./libraryItems.js";
  * Builds the Lab for the running server from environment variables (documented in docs/LIVE_LAB.md):
  * LAB_SYNC_TOKEN, LAB_AUTO_SYNC_HOURS, LAB_DAILY_EVAL_PER_IP, LAB_DAILY_EVAL_GLOBAL, LAB_MAX_MODEL_CALLS, LAB_SELF_REPO, LAB_SELF_LIVE, LAB_SELF_VIDEO, LAB_SELF_CATEGORY.
  */
+/** After the search provider answers that its quota is used up, every call fails at once for 30 minutes instead of being tried and refused. */
+export function quotaGuard(inner: WebSearchPort, now: () => number = Date.now): WebSearchPort {
+  let blockedUntil = 0;
+  let reason = "";
+  return {
+    ...inner,
+    async search(query: string, limit?: number) {
+      if (now() < blockedUntil) throw new Error(reason);
+      try {
+        return await inner.search(query, limit);
+      } catch (e) {
+        const msg = e instanceof Error ? e.message : String(e);
+        if (/\b(432|429|402)\b|limit reached|quota|credits/i.test(msg)) { blockedUntil = now() + 30 * 60_000; reason = `${msg.slice(0, 140)} (search paused for 30 minutes)`; }
+        throw e;
+      }
+    },
+  } as WebSearchPort;
+}
 export function setupLab(o: { hosted: boolean; getPool: () => Promise<Pool>; dataFile: string; model: ModelPort | null; corpus: CorpusIndex; queue: JobQueue; search: WebSearchPort | null; env?: NodeJS.ProcessEnv }): LabRouteDeps {
   const env = o.env ?? process.env;
   let repo;
@@ -35,7 +53,7 @@ export function setupLab(o: { hosted: boolean; getPool: () => Promise<Pool>; dat
     repo,
     model: () => o.model,
     probes: o.queue,
-    search: o.search,
+    search: o.search ? quotaGuard(o.search) : o.search,
     fetchPage: (u) => fetchPublicPage(u),
     independentRecords: async (text) => independentOnly(await o.corpus.search(text, 8)).map(corpusItemToRecord),
     fetchSubmissions: () => fetchHackathonSubmissions(),
