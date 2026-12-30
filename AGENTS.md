@@ -25,10 +25,10 @@ Product name: ReAmplify (final). Source of truth for scope: `docs/PROJECT_CONTEX
 - `npm test`: unit and API tests (vitest, no network, no AWS).
 - `npm run typecheck`: `tsc --noEmit` for every package and app.
 - `npm run build:web`, then `npm start`: serves the UI and API on http://127.0.0.1:8787.
-- `npm run e2e:browser`: real Chromium run of the whole UI against a running server. Makes real Bedrock calls.
+- `npm run e2e:browser`: real Chromium check of the pages, the Library, Data and Operator pages and the Lab Top 100 tab against a running server. Makes no model calls.
 - `npm run smoke:http`, `npm run smoke:models`: live checks of the API and the model chain.
 
-Tests use `ScriptedModel`, a test double. Only the smoke scripts and `e2e:browser` touch real models.
+Tests use `ScriptedModel`, a test double. Only the smoke scripts touch real models.
 
 ## Git
 Do not commit until the user has accepted the work. `.kiro/steering/` is git-ignored and stays that way. `data/imports/` is git-ignored because it holds third-party data.
