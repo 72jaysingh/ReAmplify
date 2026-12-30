@@ -3,7 +3,7 @@
 //   node scripts/port-ui.mjs lab evaluator innovator report
 // Outputs: apps/web/public/ui/<page>.css, <page>.js, shared ui.css, switch.css, switch.js; apps/web/src/ui-pages/<page>.html
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
-const SRC = "ui/dist/";
+const SRC = "ui/";
 const OUT = "apps/web/public/ui/";
 const HTML_OUT = "apps/web/src/ui-pages/";
 mkdirSync(OUT, { recursive: true });
@@ -25,6 +25,13 @@ const ROUTES = [
   [/href="(?:\.\/)?evaluator\.html(#[^"]*)?"/g, 'href="#/evaluator"'],
   [/href="(?:\.\/)?sample\.html(#[^"]*)?"/g, 'href="#/sample"'],
   [/href="(?:\.\/)?lab\.html"/g, 'href="#/lab"'],
+  [/href="(?:\.\/)?library\.html"/g, 'href="#/library"'],
+  [/href="(?:\.\/)?guide\.html"/g, 'href="#/guide"'],
+  [/href="(?:\.\/)?privacy\.html(#[^"]*)?"/g, 'href="#/legal/privacy"'],
+  [/href="(?:\.\/)?terms\.html(#[^"]*)?"/g, 'href="#/legal/terms"'],
+  [/href="(?:\.\/)?ai\.html(#[^"]*)?"/g, 'href="#/legal/ai"'],
+  [/href="(?:\.\/)?data\.html"/g, 'href="#/settings"'],
+  [/href="(?:\.\/)?operator\.html"/g, 'href="#/operator"'],
   [/href="(?:\.\/)?index\.html"/g, 'href="#/"'],
   [/href="\.\/#how"/g, 'href="#/"'],
   [/href="\.\/"/g, 'href="#/"'],
@@ -115,17 +122,27 @@ writeFileSync(OUT + "site.css", ":host{display:block;min-height:0;background:tra
 
 /** Pages built from another page of the export: the one report page (sample, investigation result, evaluation report) uses the sample report's design. */
 const FROM = { report: "sample" };
+/** The suite pages (Privacy, Terms, AI use, Data, Guide, Library) share one stylesheet and one script in the export (suite.css, suite.js), and two of them add explore.css/explore.js (+ book.js). */
+const SUITE = { privacy: [], terms: [], ai: [], data: [], guide: ["explore"], library: ["explore", "book"] };
 const pages = process.argv.slice(2);
 for (const p of pages) {
   const src = FROM[p] ?? p;
   must(existsSync(SRC + src + ".html"), "no page " + src);
-  writeFileSync(HTML_OUT + p + ".html", body(src + ".html"));
-  const pageCss = FROM[p] ? "" : existsSync(SRC + p + ".css") ? css(readFileSync(SRC + p + ".css", "utf8")) : "";
+  const ov0 = existsSync(`scripts/ui-overrides/${p}.mjs`) ? await import(new URL("./ui-overrides/" + p + ".mjs", import.meta.url)) : {};
+  let pageHtml = body(src + ".html");
+  if (SUITE[p]) pageHtml = `<div data-page="${p}" class="suite-page">` + pageHtml.trim() + "</div>\n";
+  if (ov0.html) pageHtml = ov0.html(pageHtml);
+  writeFileSync(HTML_OUT + p + ".html", pageHtml);
+  const pageCss = SUITE[p] ? [readFileSync(SRC + "suite.css", "utf8"), ...SUITE[p].filter((x) => existsSync(SRC + x + ".css")).map((x) => readFileSync(SRC + x + ".css", "utf8"))].map(css).join("\n").replace(/\[data-page=(\w+)\]/g, '[data-page="$1"]').replace(/:host:not\(\[data-page="?(\w+)"?\]\)/g, ".suite-page:not([data-page=\"$1\"])")
+    : FROM[p] ? "" : existsSync(SRC + p + ".css") ? css(readFileSync(SRC + p + ".css", "utf8")) : "";
   const extraCss = existsSync(`scripts/ui-overrides/${p}.css`) ? readFileSync(`scripts/ui-overrides/${p}.css`, "utf8") : "";
   writeFileSync(OUT + p + ".css", pageCss + "\n" + extraCss);
-  let js = unchrome(src, readFileSync(SRC + src + ".js", "utf8").replace(/\r\n/g, "\n"));
-  const ov = `scripts/ui-overrides/${p}.mjs`;
-  if (existsSync(ov)) js = (await import(new URL("./ui-overrides/" + p + ".mjs", import.meta.url))).default(js);
+  let js;
+  if (SUITE[p]) {
+    const rd = (f) => readFileSync(SRC + f + ".js", "utf8").replace(/\r\n/g, "\n");
+    js = unchrome(p, rd("suite").split("document.body.dataset.page").join(JSON.stringify(p))) + "\n" + SUITE[p].map(rd).join("\n");
+  } else js = unchrome(src, readFileSync(SRC + src + ".js", "utf8").replace(/\r\n/g, "\n"));
+  if (ov0.default) js = ov0.default(js);
   writeFileSync(OUT + p + ".js", wrap(p, js));
   console.log("ported", p);
 }
