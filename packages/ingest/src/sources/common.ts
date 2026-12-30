@@ -6,7 +6,7 @@ import { sha256Hex } from "@reamplify/core";
  */
 export interface CorpusItem {
   id: string;
-  source: "hackernews" | "stackexchange" | "github";
+  source: "hackernews" | "stackexchange" | "github" | "livelab";
   externalId: string;
   url: string;
   title: string;

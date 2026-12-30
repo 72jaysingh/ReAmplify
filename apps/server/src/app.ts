@@ -21,6 +21,7 @@ import {
 import { BudgetedModel, sourceFromRaw, type ModelPort, type SourceDocument, type WebSearchPort } from "@reamplify/agents";
 import { FORMATS, Corpus, SourceError, fetchCrossref, fetchPublicPage, groupDuplicates, importFile, normalizeRecords, publicationKeywords, userIdeaRecord, type CrossrefLookup, type MappingProfile, type RawRecord } from "@reamplify/ingest";
 import { investigateFromLibrary, investigateProblem, type Dossier } from "@reamplify/agents";
+import { independentOnly } from "./lab/libraryItems.js";
 import { LIBRARY_ORG, TOPICS, collect, contribute, corpusItemToRecord, planForTopics, toReusable, topicMatch, type CollectKeys, type CorpusIndex, type LibraryTopic } from "./library.js";
 import { timingSafeEqual } from "node:crypto";
 import sampleDossier from "./samples/sample-dossier.json";
@@ -389,7 +390,7 @@ export function createApp(deps: AppDeps): Hono {
     const model = requireModel();
     const b = await body(c, DemoBodySchema);
     const problem = await userIdeaRecord(b.problem, now());
-    const libraryRecords = deps.corpus ? (await deps.corpus.search(problem.statement, 8)).map(corpusItemToRecord) : [];
+    const libraryRecords = deps.corpus ? independentOnly(await deps.corpus.search(problem.statement, 8)).map(corpusItemToRecord) : [];
     const pageFetcher = deps.fetchPage ?? ((u: string) => fetchPublicPage(u));
     return runAsJob(c, "investigate", async () => {
       const dossier = await guard(() =>
@@ -424,7 +425,7 @@ export function createApp(deps: AppDeps): Hono {
   }
   app.post("/api/demo/evaluate", async (c) => {
     const b = await body(c, DemoEvaluateSchema);
-    const related = deps.corpus ? (await deps.corpus.search(b.problem ?? SAMPLE_PROBLEM, 8)).map(corpusItemToRecord) : [];
+    const related = deps.corpus ? independentOnly(await deps.corpus.search(b.problem ?? SAMPLE_PROBLEM, 8)).map(corpusItemToRecord) : [];
     requireModel();
     return runAsJob(c, "evaluate", async () => {
     const r = await runSample("demo", b, related);
@@ -434,7 +435,7 @@ export function createApp(deps: AppDeps): Hono {
   // The same run inside the visitor's own workspace, so the normal evaluation page and decision form work on it.
   app.post("/api/sample/evaluation", async (c) => {
     const orgId = org(c);
-    const related = deps.corpus ? (await deps.corpus.search(SAMPLE_PROBLEM, 8)).map(corpusItemToRecord) : [];
+    const related = deps.corpus ? independentOnly(await deps.corpus.search(SAMPLE_PROBLEM, 8)).map(corpusItemToRecord) : [];
     const r = await runSample(orgId, {}, related);
     await deps.store.put(orgId, C.competitions, sampleCompetition(now()).id, sampleCompetition(now()));
     await deps.store.put(orgId, C.rounds, r.round.id, r.round);

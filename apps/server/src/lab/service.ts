@@ -1,11 +1,12 @@
 import { canonicalJson, evaluateRubric, parseRubric, sha256Hex, type ProblemRecord } from "@reamplify/core";
 import type { ModelPort, WebSearchPort } from "@reamplify/agents";
-import type { BuilderSubmission, RawRecord } from "@reamplify/ingest";
+import type { BuilderSubmission, CorpusItem, RawRecord } from "@reamplify/ingest";
 import type { RepoHandle } from "../evaluate.js";
 import type { Job, JobQueue } from "@reamplify/probes/jobs";
 import { siteDedupeKey, type ProbeFact, type ProbeRun } from "@reamplify/probes/run";
 import { LAB_COMPETITION, LAB_ENGINE_VERSION, LAB_REQUIREMENTS, OFFICIAL_CRITERIA, labRows, labRubric } from "./competition.js";
 import { composeLabDecision, SITE_WEIGHTS } from "./decision.js";
+import { toLibraryItem } from "./libraryItems.js";
 import { FLOOR, MIN_SHARE, rank } from "./rows.js";
 import { readRepository, runLabEvaluation } from "./pipeline.js";
 import type { ProbeFn } from "./requirements.js";
@@ -30,6 +31,8 @@ export interface LabServiceDeps {
   fetchPage?: (url: string) => Promise<RawRecord>;
   /** The check queue. Its site-check history feeds the working-deployment row. Absent: that row is left out as our limit. */
   probes?: JobQueue;
+  /** The shared library. After each sync every listed entry's problem is filed in it under the source "livelab". Absent: nothing is filed. */
+  corpus?: { upsertMany(items: CorpusItem[]): Promise<number> };
   /** A finished evaluation with the same submission content, rubric and engine is reused for this long without even re-reading the repository. */
   freshForMs?: number;
 }
@@ -84,6 +87,13 @@ export class LabService {
     return prior ? "updated" : "added";
   }
 
+  /** Files each listed entry's problem statement in the shared library as a "livelab" item. Idempotent: an item is keyed by the entry. */
+  private async fileInLibrary(list: BuilderSubmission[], at: string): Promise<void> {
+    if (!this.d.corpus) return;
+    const items: CorpusItem[] = [];
+    for (const s of list) { const i = await toLibraryItem(s, at); if (i) items.push(i); }
+    for (let i = 0; i < items.length; i += 100) await this.d.corpus.upsertMany(items.slice(i, i + 100));
+  }
   /** Incremental: unchanged submissions keep their content date; changed ones get a new one; ones no longer listed are marked removed, never deleted. */
   sync(trigger: LabSyncRun["trigger"]): Promise<LabSyncRun> {
     if (this.syncing) return this.syncing;
@@ -107,6 +117,7 @@ export class LabService {
             if (s && !s.removed && s.source === "builder-center") { await this.d.repo.upsertSubmission({ ...s, removed: true }); r.removed++; }
           }
         }
+        await this.fileInLibrary(list, started).catch(() => undefined);
         await this.ensureSelf().catch(() => undefined);
         Object.assign(r, { status: "done", finishedAt: this.now().toISOString() });
       } catch (e) {

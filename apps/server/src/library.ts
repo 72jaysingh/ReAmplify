@@ -145,7 +145,7 @@ export function corpusItemToRecord(i: CorpusItem): ProblemRecord {
     createdAt: i.postedAt,
   };
 }
-const SOURCE_NAMES: Record<CorpusItem["source"], string> = { hackernews: "Hacker News", stackexchange: "Stack Exchange", github: "GitHub issues" };
+const SOURCE_NAMES: Record<CorpusItem["source"], string> = { hackernews: "Hacker News", stackexchange: "Stack Exchange", github: "GitHub issues", livelab: "Live Lab" };
 // ---------- collection ----------
 export interface CollectPlan { hackernews: string[]; stackexchange: { site: string; query: string }[]; github: string[] }
 /** Phrases people use when they describe an unmet need. A starting point, to be tuned from what the library returns. */

@@ -10,6 +10,7 @@ import { corpusItemToRecord, type CorpusIndex } from "../library.js";
 import { MemoryLabRepo, PostgresLabRepo } from "./repo.js";
 import type { LabRouteDeps } from "./routes.js";
 import { LabService, SELF_ID } from "./service.js";
+import { independentOnly } from "./libraryItems.js";
 
 /**
  * Builds the Lab for the running server from environment variables (documented in docs/LIVE_LAB.md):
@@ -30,12 +31,13 @@ export function setupLab(o: { hosted: boolean; getPool: () => Promise<Pool>; dat
   }
   const selfRepo = env.LAB_SELF_REPO ?? "https://github.com/72jaysingh/ReAmplify";
   const service = new LabService({
+    corpus: o.corpus,
     repo,
     model: () => o.model,
     probes: o.queue,
     search: o.search,
     fetchPage: (u) => fetchPublicPage(u),
-    independentRecords: async (text) => (await o.corpus.search(text, 8)).map(corpusItemToRecord),
+    independentRecords: async (text) => independentOnly(await o.corpus.search(text, 8)).map(corpusItemToRecord),
     fetchSubmissions: () => fetchHackathonSubmissions(),
     // A Builder Center article that a project links to: the same public endpoint the article page uses.
     linkedArticle: async (cid) => {
