@@ -850,3 +850,6 @@ mark { background: rgba(167, 139, 250, 0.3); color: var(--white); border-radius:
 .nf { display: flex; flex-wrap: wrap; align-items: center; gap: var(--xl); }
 .nf-text { flex: 1 1 420px; min-width: 0; }
 
+
+/* A ported page waits hidden, beside a skeleton, until its own styles have loaded (UiPage.tsx). */
+.ui-host.ui-loading { position: absolute; visibility: hidden; height: 0; overflow: hidden; }

@@ -87,6 +87,9 @@ export function attachFooter(root: ShadowRoot): () => void {
     signature.addEventListener("pointermove", (e) => { if (reduce.matches) return; const b = signature.getBoundingClientRect(); sheen.setAttribute("cx", String((e.clientX - b.left) / b.width)); sheen.setAttribute("cy", String((e.clientY - b.top) / b.height / 2.2)); });
     signature.addEventListener("pointerleave", () => { sheen.setAttribute("cx", ".5"); sheen.setAttribute("cy", "0.2273"); });
   }
+  // The Operator page, for the people who run this ReAmplify (worker settings such as the YouTube cookies). Deliberately quiet.
+  const fine = footer.querySelector("footer > small > span");
+  if (fine) { const a = document.createElement("a"); a.href = "#/operator"; a.textContent = "Operator"; a.style.color = "inherit"; fine.append(" · ", a); }
   footer.querySelectorAll<HTMLAnchorElement>('a[href="#top"]').forEach((a) => a.addEventListener("click", (e) => { e.preventDefault(); window.scrollTo({ top: 0, behavior: behavior() }); }));
   footer.querySelectorAll<HTMLAnchorElement>(".brand").forEach((a) => a.addEventListener("click", (e) => { if (onLanding()) { e.preventDefault(); window.scrollTo({ top: 0, behavior: behavior() }); } }));
   return () => footer.remove();
@@ -96,13 +99,18 @@ export function mountStandalone(el: HTMLElement, part: "header" | "footer"): () 
   el.classList.add(part === "header" ? "rx-site-header" : "rx-site-footer");
   const root = el.shadowRoot ?? el.attachShadow({ mode: "open" });
   root.innerHTML = ["ui", "switch", "site"].map((n) => `<link rel="stylesheet" href="/ui/${n}.css">`).join("");
+  // Hidden at the height it will have until its styles load, so the unstyled links never show and the page below does not jump.
+  const held = part === "header" ? "display:block;height:84px;overflow:hidden;visibility:hidden" : "display:block;height:0;overflow:hidden;visibility:hidden";
+  el.style.cssText = held;
+  const release = () => { if (!dead) el.style.cssText = ""; };
+  const safety = window.setTimeout(release, 4000);
   let stop: (() => void) | undefined;
   let dead = false;
   // The header's split button measures the nav, so it is wired once the styles have loaded. The markup is in place at once.
   if (part === "header") stop = attachHeader(root);
   else stop = attachFooter(root);
-  void stylesLoaded(root).then(() => { if (!dead) window.dispatchEvent(new Event("resize")); });
-  return () => { dead = true; stop?.(); root.innerHTML = ""; };
+  void stylesLoaded(root).then(() => { release(); if (!dead) window.dispatchEvent(new Event("resize")); });
+  return () => { dead = true; window.clearTimeout(safety); stop?.(); root.innerHTML = ""; };
 }
 export function SiteHeader() {
   const ref = useRef<HTMLDivElement>(null);
