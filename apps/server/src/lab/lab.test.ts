@@ -70,9 +70,9 @@ function labModel(log: ModelRequest[] = []) {
         return JSON.stringify({ assessments: [
           { status: "scored", criterionId: "technical-depth", score: 7, evidenceIds: id ? [id] : [], rationale: "Combines Bedrock summaries with rota swaps." },
           { status: "scored", criterionId: "problem-severity", score: 9, evidenceIds: id ? [id] : [], rationale: "Judged from the team's own account of the problem." },
-          { status: "unknown", criterionId: "code-aws", reason: "Not enough evidence." },
-          { status: "unknown", criterionId: "solution-fit", reason: "Nothing shows the build working for its user." },
-          { status: "unknown", criterionId: "presentation", reason: "Not enough evidence." },
+          { status: "scored", criterionId: "code-aws", score: 6, evidenceIds: id ? [id] : [], rationale: "Uses Amazon Bedrock from its own functions." },
+          { status: "scored", criterionId: "solution-fit", score: 6, evidenceIds: id ? [id] : [], rationale: "The write-up shows the rota flow." },
+          { status: "scored", criterionId: "presentation", score: 5, evidenceIds: id ? [id] : [], rationale: "Clear write-up." },
         ] });
       }
       return JSON.stringify({ findings: [], gaps: [], injectionAttempts: [], assessments: [], status: "not_found", explanation: "", quote: "", file: "" });
@@ -226,8 +226,8 @@ describe("evaluation lifecycle", () => {
     expect(rep.scores.criteria.find((c) => c.criterionId === "problem-severity")!.status).toBe("scored");
     expect(rep.rows?.search).toMatchObject({ status: "ok", supportingGroups: 2, contradictingGroups: 0 });
     expect(rep.rows?.search.sources.map((s) => s.group).sort()).toEqual(["example.net", "example.org"]);
-    // an unknown with no failure is the team's side (floor); the repository was read, so code-aws is not gated
-    expect(rep.rows?.judged["code-aws"]).toMatchObject({ kind: "floor" });
+    // the repository was read, so code-aws is not gated; it is scored from the verified passage
+    expect(rep.rows?.judged["code-aws"]).toMatchObject({ kind: "scored", score: 6 });
     expect(rep.rows?.judged["problem-severity"]).toMatchObject({ kind: "scored", score: 9 });
     expect(rep.rows?.repoAccessStatus).toBe("read");
     expect(rep.usage?.modelCalls).toBeGreaterThan(0);
@@ -475,7 +475,21 @@ describe("ranking, rescore and site checks", () => {
     expect((await r.req("GET", "/api/lab/ranking?limit=0")).status).toBe(400);
     expect((await r.req("GET", "/api/lab/ranking?limit=101")).status).toBe(400);
   });
-  it("breaks a tie by share examined, then by the earlier publication", async () => {
+  it("restoreComplete puts back the more complete result when a later run was cut short by our own limits", async () => {
+    const r = rig(["AAAAAA1"]);
+    await r.t.svc.sync("manual");
+    const first = await r.evaluate("AAAAAA1");
+    const goodShare = first.report!.decision!.share;
+    // FIXTURE: a later run for the same content examined less of the weight because every row but one was left out on our side
+    const worse = decide(labRows().map((row, i) => ({ id: row.id, label: row.label, weight: row.weight, ...(row.paused ? { paused: true } : {}), outcome: i === 0 ? { kind: "scored" as const, score: 8, reason: "fixture" } : { kind: "dropped" as const, why: "ours" as const, reason: "fixture" } })));
+    r.advance(30);
+    await (r.t.repo as MemoryLabRepo).putEvaluation({ ...first, id: "lev_later_run_fixture", requestedAt: "2026-12-27T10:30:00.000Z", finishedAt: "2026-12-27T10:31:00.000Z", report: { ...first.report!, decision: worse } });
+    expect((await r.t.svc.history("AAAAAA1"))[0]!.report!.decision!.share).toBeLessThan(goodShare);
+    r.advance(60);
+    expect(await r.t.svc.restoreComplete()).toEqual({ checked: 1, restored: 1 });
+    expect((await r.t.svc.history("AAAAAA1"))[0]!.report!.decision!.share).toBeCloseTo(goodShare, 5);
+    expect(await r.t.svc.restoreComplete()).toEqual({ checked: 1, restored: 0 });
+  });  it("breaks a tie by share examined, then by the earlier publication", async () => {
     const r = rig(["AAAAAA1", "BBBBBB2"]);
     await r.t.svc.sync("manual");
     await r.evaluate("AAAAAA1"); await r.evaluate("BBBBBB2");

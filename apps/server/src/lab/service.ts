@@ -5,7 +5,7 @@ import type { RepoHandle } from "../evaluate.js";
 import type { Job, JobQueue } from "@reamplify/probes/jobs";
 import { siteDedupeKey, type ProbeFact, type ProbeRun } from "@reamplify/probes/run";
 import { LAB_COMPETITION, LAB_ENGINE_VERSION, LAB_REQUIREMENTS, OFFICIAL_CRITERIA, labRows, labRubric } from "./competition.js";
-import { composeLabDecision, SITE_WEIGHTS } from "./decision.js";
+import { composeLabDecision, hasOurGaps, moreComplete, SITE_WEIGHTS } from "./decision.js";
 import { toLibraryItem } from "./libraryItems.js";
 import { FLOOR, MIN_SHARE, rank } from "./rows.js";
 import { readRepository, runLabEvaluation } from "./pipeline.js";
@@ -303,6 +303,14 @@ export class LabService {
         s, repo,
       );
       const decision = composeLabDecision(report, s, history, this.now());
+      // A run cut short by our own limits (a search quota, a model that answered badly) must not replace a complete one for the same content.
+      const best = decision && hasOurGaps(decision) ? await this.bestEarlier(s, cur.id, decision) : null;
+      if (best?.report) {
+        const kept: LabReport = { ...best.report, reusedFrom: best.id, warnings: [...best.report.warnings, "A later run covered less of the weight because of our own limits, so this earlier, more complete result stands."] };
+        const dec = await this.decisionFor(kept, s);
+        await save({ status: "done", stage: null, finishedAt: this.now().toISOString(), report: dec ? { ...kept, decision: dec } : kept });
+        return;
+      }
       await save({ status: "done", stage: null, finishedAt: this.now().toISOString(), report: decision ? { ...report, decision } : report });
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
@@ -313,6 +321,40 @@ export class LabService {
     }
   }
 
+  /** The finished evaluation of the same content and engine that examined strictly more of the weight than `than`, if any. */
+  private async bestEarlier(s: LabSubmission, exceptId: string, than: { share: number }): Promise<LabEvaluation | null> {
+    let best: LabEvaluation | null = null;
+    for (const e of await this.d.repo.evaluationsFor(s.id)) {
+      const d = e.report?.decision;
+      if (e.id === exceptId || e.status !== "done" || !d || e.inputs.contentHash !== s.contentHash || e.inputs.engineVersion !== LAB_ENGINE_VERSION) continue;
+      if (!moreComplete(than, d) && (!best || d.share > best.report!.decision!.share)) best = e;
+    }
+    return best;
+  }
+  /**
+   * Puts back the most complete finished result wherever the newest one examined less of the weight for the same content, which happened when
+   * runs were cut short by a search quota. Writes a new finished evaluation that points at the one it restores. No model is called.
+   */
+  async restoreComplete(): Promise<{ checked: number; restored: number }> {
+    let checked = 0, restored = 0;
+    for (const id of await this.d.repo.allSubmissionIds()) {
+      const s = await this.d.repo.getSubmission(id);
+      if (!s || s.removed) continue;
+      const evals = (await this.d.repo.evaluationsFor(id)).filter((e) => e.status === "done" && e.report?.decision);
+      const newest = evals[0];
+      if (!newest?.report?.decision) continue;
+      checked++;
+      const best = await this.bestEarlier(s, newest.id, newest.report.decision);
+      if (!best?.report) continue;
+      const at = this.now().toISOString();
+      const kept: LabReport = { ...best.report, reusedFrom: best.id, warnings: [...best.report.warnings, "A later run covered less of the weight because of our own limits, so this earlier, more complete result stands."] };
+      const dec = await this.decisionFor(kept, s);
+      await this.d.repo.putEvaluation({ ...newest, id: `lev_${(await sha256Hex(`${id}|${at}|restore`)).slice(0, 20)}`, requestedAt: at, startedAt: at, finishedAt: at, cacheKey: best.cacheKey, inputs: best.inputs, report: dec ? { ...kept, decision: dec } : kept });
+      restored++;
+    }
+    this.rankingCache = null;
+    return { checked, restored };
+  }
   async getEvaluation(id: string): Promise<LabEvaluation> {
     const e = await this.d.repo.getEvaluation(id);
     if (!e) throw new LabError(404, "not_found", "No evaluation with this id.");

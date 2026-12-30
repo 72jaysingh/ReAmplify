@@ -158,6 +158,11 @@ export function registerLabRoutes(app: Hono, d: LabRouteDeps): void {
     needToken(c);
     return c.json(await svc.enqueueSiteChecks());
   }));
+  app.post("/api/lab/restore", route(async (c) => {
+    if (!d.syncToken) throw new LabError(403, "sync_closed", "Closed: no lab token is configured on this server.");
+    if (!hasToken(c)) throw new LabError(403, "token_required", "This needs the lab token in the x-lab-token header.");
+    return c.json(await svc.restoreComplete());
+  }));
   app.post("/api/lab/sync", route(async (c) => {
     if (!d.syncToken) throw new LabError(403, "sync_closed", "Synchronisation is closed: no lab token is configured on this server.");
     if (!hasToken(c)) throw new LabError(403, "token_required", "Synchronisation needs the lab token in the x-lab-token header.");
