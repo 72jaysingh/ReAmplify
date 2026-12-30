@@ -27,6 +27,8 @@ export interface PipelineDeps {
   onStage?: (stage: string) => void;
   /** Web search for the independent-confirmation row. Null or absent: that row is left out as our limit. */
   search?: WebSearchPort | null;
+  /** A finished search for the same write-up. It is reused instead of spending search credits again. */
+  priorSearch?: SearchRecord;
   /** Reads a web page found by search. Defaults to the guarded public fetch. */
   fetchPage?: (url: string) => Promise<RawRecord>;
   /** Facts of the latest site-probe run for the live URL, read at evaluation time. */
@@ -72,11 +74,15 @@ export async function repoFingerprint(a: RepoAnalysis): Promise<string> {
 export interface RepoRead { handle: RepoHandle | null; analysis: RepoAnalysis | null; access: RepoAccess; hash: string | null }
 
 /** Downloads and reads the repository once. The caller must call handle.cleanup(). */
-export async function readRepository(url: string | null, provider?: (u: string) => Promise<RepoHandle>): Promise<RepoRead> {
+export async function readRepository(url: string | null, provider?: (u: string) => Promise<RepoHandle>, waitsMs: number[] = provider ? [] : [3000, 12000, 30000]): Promise<RepoRead> {
   if (!url) return { handle: null, analysis: null, access: { status: "not_supplied", detail: "No repository link was given." }, hash: null };
   let handle: RepoHandle | null = null;
   try {
-    handle = await (provider ?? ((u: string) => fetchGithubArchive(u)))(url);
+    // GitHub answers 403, 429 or a timeout when it is only busy with us. That is waited out, because it says nothing about the team.
+    for (let i = 0; ; i++) {
+      try { handle = await (provider ?? ((u: string) => fetchGithubArchive(u)))(url); break; }
+      catch (e) { if (!(e instanceof RepoAccessError) || e.status !== "unreachable" || i >= waitsMs.length) throw e; await new Promise((r) => setTimeout(r, waitsMs[i])); }
+    }
     const analysis = await analyzeRepo(handle.dir);
     return { handle, analysis, access: { status: "read", detail: "Read from the repository files. Nothing in it was run.", method: handle.info ? "github-archive" : "local-folder" }, hash: await repoFingerprint(analysis) };
   } catch (e) {
@@ -211,7 +217,7 @@ export async function runLabEvaluation(deps: PipelineDeps, s: LabSubmission, rep
   });
   stage("Searching for independent confirmation of the problem");
   const own = [new URL(s.projectUrl).hostname, "builder.aws.com", ...(s.githubUrl ? [s.githubUrl] : []), ...(s.liveUrl ? [s.liveUrl] : [])];
-  const search: SearchRecord = await runIndependentSearch({ model, search: deps.search ?? null, ...(deps.fetchPage ? { fetchPage: deps.fetchPage } : {}), title: s.title, writeup, own, now }).catch((e: unknown): SearchRecord => (
+  const search: SearchRecord = deps.priorSearch && deps.priorSearch.status !== "failed" ? deps.priorSearch : await runIndependentSearch({ model, search: deps.search ?? null, ...(deps.fetchPage ? { fetchPage: deps.fetchPage } : {}), title: s.title, writeup, own, now }).catch((e: unknown): SearchRecord => (
     { status: "failed", queries: [], sources: [], supportingGroups: 0, contradictingGroups: 0, injectionAttempts: [], warnings: [`The search for outside confirmation failed: ${e instanceof Error ? e.message.slice(0, 160) : String(e)}`] }));
   const resultOf = new Map(judged.scores.criteria.map((c) => [c.criterionId, c]));
   const judgedRows: Record<string, RowOutcome> = {};

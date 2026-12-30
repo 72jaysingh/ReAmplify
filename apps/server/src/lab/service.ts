@@ -5,7 +5,7 @@ import type { RepoHandle } from "../evaluate.js";
 import type { Job, JobQueue } from "@reamplify/probes/jobs";
 import { siteDedupeKey, type ProbeFact, type ProbeRun } from "@reamplify/probes/run";
 import { LAB_COMPETITION, LAB_ENGINE_VERSION, LAB_REQUIREMENTS, OFFICIAL_CRITERIA, labRows, labRubric } from "./competition.js";
-import { composeLabDecision, hasOurGaps, moreComplete, SITE_WEIGHTS } from "./decision.js";
+import { composeLabDecision, hasOurGaps, isIncomplete, moreComplete, SITE_WEIGHTS } from "./decision.js";
 import { toLibraryItem } from "./libraryItems.js";
 import { FLOOR, MIN_SHARE, rank } from "./rows.js";
 import { readRepository, runLabEvaluation } from "./pipeline.js";
@@ -38,6 +38,8 @@ export interface LabServiceDeps {
 }
 
 export const SELF_ID = "reamplify-self";
+/** An entry left incomplete by our own limits is tried again this many times at most, then its best result stands. */
+export const MAX_RETRIES = 4;
 const LOST_AFTER_MS = 15 * 60_000;
 const DAY = 24 * 60 * 60_000;
 
@@ -298,8 +300,10 @@ export class LabService {
       if (!model) throw new LabError(503, "model_unavailable", "No language model is configured.", true);
       const history = await this.siteHistory(s.liveUrl);
       const siteFacts = this.latestSiteFacts(history);
+      // The search depends only on the write-up, so a finished one for the same content is reused and costs no search credits.
+      const priorSearch = (await this.d.repo.evaluationsFor(s.id)).find((e) => e.status === "done" && e.inputs.contentHash === s.contentHash && e.report?.rows?.search && e.report.rows.search.status !== "failed")?.report?.rows?.search;
       const report = await runLabEvaluation(
-        { model, ...(siteFacts ? { siteFacts } : {}), independentRecords: await this.d.independentRecords(`${s.title}\n${s.description.slice(0, 600)}`).catch(() => []), ...(this.d.probe ? { probe: this.d.probe } : {}), ...(this.d.linkedArticle ? { linkedArticle: this.d.linkedArticle } : {}), ...(this.d.search !== undefined ? { search: this.d.search } : {}), ...(this.d.fetchPage ? { fetchPage: this.d.fetchPage } : {}), maxModelCalls: this.d.maxModelCalls ?? 60, now: this.now(), onStage: (stage) => void save({ stage }) },
+        { model, ...(priorSearch ? { priorSearch } : {}), ...(siteFacts ? { siteFacts } : {}), independentRecords: await this.d.independentRecords(`${s.title}\n${s.description.slice(0, 600)}`).catch(() => []), ...(this.d.probe ? { probe: this.d.probe } : {}), ...(this.d.linkedArticle ? { linkedArticle: this.d.linkedArticle } : {}), ...(this.d.search !== undefined ? { search: this.d.search } : {}), ...(this.d.fetchPage ? { fetchPage: this.d.fetchPage } : {}), maxModelCalls: this.d.maxModelCalls ?? 60, now: this.now(), onStage: (stage) => void save({ stage }) },
         s, repo,
       );
       const decision = composeLabDecision(report, s, history, this.now());
@@ -321,6 +325,30 @@ export class LabService {
     }
   }
 
+  /**
+   * What still needs a review, in order: entries never reviewed, entries whose write-up changed since, and entries whose best result left
+   * a row out for a reason a later run can get past (a search quota, a throttle, a failed read). An entry whose best result is complete is
+   * never listed, and one that stayed incomplete after MAX_RETRIES real runs is left alone with its best result.
+   */
+  async reviewQueue(): Promise<{ counts: { new: number; changed: number; incomplete: number; gaveUp: number; total: number }; items: { id: string; title: string; why: "new" | "changed" | "incomplete"; attempts: number }[] }> {
+    const items: { id: string; title: string; why: "new" | "changed" | "incomplete"; attempts: number }[] = [];
+    const counts = { new: 0, changed: 0, incomplete: 0, gaveUp: 0, total: 0 };
+    for (const id of await this.d.repo.allSubmissionIds()) {
+      const s = await this.d.repo.getSubmission(id);
+      if (!s || s.removed) continue;
+      counts.total++;
+      const done = (await this.d.repo.evaluationsFor(id)).filter((e) => e.status === "done" && e.report);
+      if (!done.length) { items.push({ id, title: s.title, why: "new", attempts: 0 }); counts.new++; continue; }
+      const same = done.filter((e) => e.inputs.contentHash === s.contentHash && e.inputs.engineVersion === LAB_ENGINE_VERSION && e.report?.decision);
+      if (!same.length) { items.push({ id, title: s.title, why: "changed", attempts: 0 }); counts.changed++; continue; }
+      const best = same.reduce((a, b) => (b.report!.decision!.share > a.report!.decision!.share ? b : a));
+      if (!isIncomplete(best.report!.decision!)) continue;
+      const attempts = same.filter((e) => !e.report!.reusedFrom && isIncomplete(e.report!.decision!)).length;
+      if (attempts >= MAX_RETRIES) { counts.gaveUp++; continue; }
+      items.push({ id, title: s.title, why: "incomplete", attempts }); counts.incomplete++;
+    }
+    return { counts, items };
+  }
   /** The finished evaluation of the same content and engine that examined strictly more of the weight than `than`, if any. */
   private async bestEarlier(s: LabSubmission, exceptId: string, than: { share: number }): Promise<LabEvaluation | null> {
     let best: LabEvaluation | null = null;

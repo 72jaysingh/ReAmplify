@@ -489,6 +489,21 @@ describe("ranking, rescore and site checks", () => {
     expect(await r.t.svc.restoreComplete()).toEqual({ checked: 1, restored: 1 });
     expect((await r.t.svc.history("AAAAAA1"))[0]!.report!.decision!.share).toBeCloseTo(goodShare, 5);
     expect(await r.t.svc.restoreComplete()).toEqual({ checked: 1, restored: 0 });
+  });  it("reviewQueue lists what is new, what changed and what a later run can complete, and nothing that is complete", async () => {
+    const r = rig(["AAAAAA1", "BBBBBB2", "CCCCCC3"]);
+    await r.t.svc.sync("manual");
+    expect((await r.t.svc.reviewQueue()).counts).toMatchObject({ new: 3, changed: 0, incomplete: 0, total: 3 });
+    const a = await r.evaluate("AAAAAA1"); await r.evaluate("BBBBBB2");
+    expect((await r.t.svc.reviewQueue()).items.map((i) => [i.id, i.why])).toEqual([["CCCCCC3", "new"]]);
+    // FIXTURE: A's only result left a row out because a search quota ran out (retry true)
+    const repo = r.t.repo as MemoryLabRepo;
+    const cut = decide(labRows().map((row) => ({ id: row.id, label: row.label, weight: row.weight, ...(row.paused ? { paused: true } : {}), outcome: row.id === "independent-confirmation" ? { kind: "dropped" as const, why: "ours" as const, retry: true, reason: "quota" } : { kind: "scored" as const, score: 7, reason: "fixture" } })));
+    await repo.putEvaluation({ ...a, report: { ...a.report!, decision: cut } });
+    expect((await r.t.svc.reviewQueue()).items).toEqual(expect.arrayContaining([expect.objectContaining({ id: "AAAAAA1", why: "incomplete", attempts: 1 })]));
+    // FIXTURE: B's write-up changed after its review
+    const b = await repo.getSubmission("BBBBBB2");
+    await repo.upsertSubmission({ ...b!, contentHash: "changed-content-hash" });
+    expect((await r.t.svc.reviewQueue()).items.find((i) => i.id === "BBBBBB2")).toMatchObject({ why: "changed" });
   });  it("breaks a tie by share examined, then by the earlier publication", async () => {
     const r = rig(["AAAAAA1", "BBBBBB2"]);
     await r.t.svc.sync("manual");
