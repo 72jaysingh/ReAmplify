@@ -6,7 +6,7 @@ export default function (js) {
   swap("logo.src='favicon.svg'", "logo.src='/brand/favicon.svg'");
   swap("let hits=rows.filter(r=>!q||r[5].includes(q.toLowerCase())||words.every(w=>r[2].toLowerCase().includes(w)));", "let hits=rows.slice();");
   swap(/' of '\+rows\.length\+' posts in this preview [^']*'/, "' of '+rows.length+' posts found, best match first. '");
-  swap("function search(q){source='';order=0;show(q.trim());if(term.getBoundingClientRect().top<0)term.scrollIntoView({block:'center'})}", `const NAMES={hackernews:'Hacker News',stackexchange:'Stack Exchange',github:'GitHub issues'};
+  swap("function search(q){source='';order=0;show(q.trim());if(term.getBoundingClientRect().top<0)term.scrollIntoView({block:'center'})}", `const NAMES={hackernews:'Hacker News',stackexchange:'Stack Exchange',github:'GitHub issues',livelab:'Live Lab'};
  const day=iso=>{const d=new Date(iso);return isNaN(d)?String(iso):d.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'})};
  let seq=0;
  async function search(q){
@@ -27,7 +27,7 @@ export default function (js) {
   if (ts < 0 || te < 0) throw new Error("library override: topics block not found");
   t = t.slice(0, ts) + ` search('');
  window.ReAmplifyApi('GET','/api/library').then(d=>{
-  const wells=document.querySelectorAll('.overview .well'),by=d.corpus.bySource||{},order=['hackernews','github','stackexchange'];
+  const wells=document.querySelectorAll('.overview .well'),by=d.corpus.bySource||{},order=['hackernews','github','stackexchange','livelab'];
   const small=wells[0].querySelector('small');if(small)small.textContent='Public posts collected';
   wells[0].querySelector('strong').textContent=d.corpus.total.toLocaleString();
   wells[0].querySelectorAll('.distribution i').forEach((b,i)=>{b.style.flex=String(by[order[i]]||0)});

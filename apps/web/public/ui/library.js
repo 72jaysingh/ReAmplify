@@ -69,7 +69,7 @@ if(page==='library'){
   out.querySelectorAll('[data-filter]').forEach(b=>b.onclick=()=>{source=b.dataset.filter;show(q)});
   if($('clear'))$('clear').onclick=()=>search('');
  }
- const NAMES={hackernews:'Hacker News',stackexchange:'Stack Exchange',github:'GitHub issues'};
+ const NAMES={hackernews:'Hacker News',stackexchange:'Stack Exchange',github:'GitHub issues',livelab:'Live Lab'};
  const day=iso=>{const d=new Date(iso);return isNaN(d)?String(iso):d.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'})};
  let seq=0;
  async function search(q){
@@ -89,7 +89,7 @@ if(page==='library'){
  __root.querySelectorAll('.examples button').forEach(b=>b.onclick=()=>search(b.textContent));
  search('');
  window.ReAmplifyApi('GET','/api/library').then(d=>{
-  const wells=__root.querySelectorAll('.overview .well'),by=d.corpus.bySource||{},order=['hackernews','github','stackexchange'];
+  const wells=__root.querySelectorAll('.overview .well'),by=d.corpus.bySource||{},order=['hackernews','github','stackexchange','livelab'];
   const small=wells[0].querySelector('small');if(small)small.textContent='Public posts collected';
   wells[0].querySelector('strong').textContent=d.corpus.total.toLocaleString();
   wells[0].querySelectorAll('.distribution i').forEach((b,i)=>{b.style.flex=String(by[order[i]]||0)});

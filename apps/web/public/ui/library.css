@@ -13,7 +13,7 @@ main{padding-bottom:78px}main a,main button:not(.primary){color:var(--v)}main a:
 .well strong{display:block;font-size:36px;font-weight:400;letter-spacing:-.055em;margin:6px 0}
 .well p,.legend,small,.examples,.notice,.stepActions,.trust,aside,#results{font-size:14px;color:#bcb8ca}
 .overview,.reading{display:grid;grid-template-columns:1.45fr 1fr;gap:20px;margin:22px 0 52px}
-.distribution{display:flex;gap:3px;margin:8px 0 15px}.distribution i{height:7px;border-radius:4px;flex:160;background:#c2a1ff}.distribution i+i{flex:105;background:#87b2ff}.distribution i+i+i{flex:181;background:#74dac9}
+.distribution{display:flex;gap:3px;margin:8px 0 15px}.distribution i{height:7px;border-radius:4px;flex:160;background:#c2a1ff}.distribution i+i{flex:105;background:#87b2ff}.distribution i+i+i{flex:181;background:#74dac9}.distribution i+i+i+i{flex:40;background:#f2c97d}
 #find,.examples,.stepActions,.trust,.filters,.topic,.counts{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
 #find input{flex:1;min-width:145px}
 main input:not([type=checkbox]),main select{font:15px LpInter,sans-serif;border:1px solid #ffffff26;border-radius:10px;background:#0b0a10;padding:13px 15px;color:white;max-width:100%}
