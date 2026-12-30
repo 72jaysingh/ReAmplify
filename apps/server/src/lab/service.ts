@@ -199,7 +199,7 @@ export class LabService {
       })),
       rankedTotal: ranked.length,
       thin: unranked.length,
-      notScored: rows.length - scored.length,
+      notScored: Math.max(0, (await this.d.repo.stats()).submissions - scored.length),
       method: {
         floor: FLOOR, minShare: MIN_SHARE,
         order: "Higher score first. On a tie, the entry with more of its rows examined. Then the earlier publication.",
