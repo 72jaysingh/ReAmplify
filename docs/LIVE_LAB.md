@@ -129,6 +129,15 @@ Caching: a new request first returns any `queued` or `running` evaluation of the
 
 Sync: incremental. A submission whose content hash is unchanged only gets a new `lastSeenAt`; a changed one gets a new `contentChangedAt` (and its next evaluation runs fresh); one missing from a complete, non-empty listing is marked `removed`, never deleted. A failed or empty fetch changes nothing.
 
+## Keeping the ranking complete (autopilot)
+
+A review can be cut short by our own limits: the search provider's credits run out, Bedrock throttles, GitHub refuses a download for a while. None of that says anything about the team, so none of it may lower a ranking.
+
+- **A row left out for such a reason carries `retry: true`.** A decision with any such row is incomplete (`isIncomplete`). A row left out for another reason (no outside page found, a paused row, an optional item not given) is final.
+- **The best result stands.** A later run of unchanged content that examined less of the weight because of our side never replaces a more complete one (`bestEarlier`). `POST /api/lab/restore` repairs entries that were overwritten before this existed.
+- **Waiting is built in.** Bedrock calls go through `ResilientModel`: at most `BEDROCK_MAX_CONCURRENT` (6) in flight and `BEDROCK_RPM` (150) started per minute per model, and a throttled call waits and tries again up to 5 times. The repository download waits 3, 12 and 30 seconds when GitHub answers 403, 429 or a timeout. `TAVILY_API_KEYS` takes several keys; a key that is out of credits is set aside for 6 hours. A search that finished for a write-up is reused while the write-up is unchanged, so a re-run costs no search credits.
+- **The queue.** `GET /api/lab/queue` (lab token) lists the entries that still need a review: never reviewed (`new`), write-up changed since the last review (`changed`), or best result incomplete (`incomplete`, tried fewer than 4 real times). A complete entry is never listed.
+- **The autopilot.** `npm run lab:autopilot` (needs `LAB_SYNC_TOKEN` and `REAMPLIFY_URL`) fetches entries, reads the queue, reviews what is on it three at a time, and asks again. A pass that makes no progress waits 20 minutes. It ends when the queue is empty or after 12 passes, and it can be stopped and restarted at any time. It reads the queue first, so entries that are already complete are skipped.
 ## Database schema
 
 Migration `20261225120000_create_live_lab.sql` adds three tables, with row level security on and no grants or policies (the public Data API roles reach none of them):

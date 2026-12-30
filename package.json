@@ -18,6 +18,7 @@
         "smoke:http": "node scripts/live-http.mjs",
         "smoke:models": "tsx scripts/live-smoke.ts",
         "lab:stability": "tsx scripts/lab-stability.ts",
+    "lab:autopilot": "node scripts/lab-autopilot.mjs",
         "probe:video": "tsx scripts/video-probe.ts",
         "probe:site": "tsx scripts/site-probe.ts",
         "worker": "tsx scripts/worker.ts",

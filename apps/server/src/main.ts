@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono } from "hono";
-import { BedrockModel, DEFAULT_BEDROCK_MODEL_IDS, FallbackChain, KeyRotatingModel, OpenAICompatibleModel, TavilySearch, type ModelPort } from "@reamplify/agents";
+import { BedrockModel, DEFAULT_BEDROCK_MODEL_IDS, FallbackChain, KeyRotatingModel, OpenAICompatibleModel, KeyRotatingSearch, ResilientModel, TavilySearch, type ModelPort } from "@reamplify/agents";
 import { fetchCrossref } from "@reamplify/ingest";
 import { createApp } from "./app.js";
 import { setupLab } from "./lab/setup.js";
@@ -40,7 +40,8 @@ function buildModel(): ModelPort | null {
     const gm = process.env.REAMPLIFY_GROQ_MODEL ?? "qwen/qwen3.8-27b";
     models.push(new KeyRotatingModel({ keys: groqKeys, label: "groq", model: gm, maxInputChars: Number(process.env.REAMPLIFY_GROQ_MAX_INPUT_CHARS ?? 20000), build: (apiKey) => new OpenAICompatibleModel({ baseUrl: "https://api.groq.com/openai/v1", model: gm, apiKey, label: "groq" }) }));
   }
-  for (const id of ids) models.push(new BedrockModel(id, process.env.AWS_REGION ?? "us-east-1"));
+  // Each Bedrock model keeps under its own requests-per-minute quota and waits and retries when throttled (BEDROCK_RPM, BEDROCK_MAX_CONCURRENT).
+  for (const id of ids) models.push(new ResilientModel(new BedrockModel(id, process.env.AWS_REGION ?? "us-east-1"), { maxPerMinute: Number(process.env.BEDROCK_RPM ?? 150), maxConcurrent: Number(process.env.BEDROCK_MAX_CONCURRENT ?? 6) }));
   if (process.env.REAMPLIFY_OPENAI_BASE_URL) {
     models.push(new OpenAICompatibleModel({ baseUrl: process.env.REAMPLIFY_OPENAI_BASE_URL, model: process.env.REAMPLIFY_OPENAI_MODEL ?? "default", ...(process.env.REAMPLIFY_OPENAI_API_KEY ? { apiKey: process.env.REAMPLIFY_OPENAI_API_KEY } : {}) }));
   }
@@ -49,7 +50,11 @@ function buildModel(): ModelPort | null {
 
 // Web search: Tavily with the key from TAVILY_API_KEY, or Tavily's keyless mode (rate-limited) when there is no key.
 // Set REAMPLIFY_DISABLE_SEARCH=1 to turn it off. A request must still ask for it.
-const search = process.env.REAMPLIFY_DISABLE_SEARCH === "1" ? null : new TavilySearch(process.env.TAVILY_API_KEY ? { apiKey: process.env.TAVILY_API_KEY } : {});
+// TAVILY_API_KEYS takes several keys, comma separated, used in turn; a key that runs out of credits is set aside.
+const tavilyKeys = (process.env.TAVILY_API_KEYS ?? process.env.TAVILY_API_KEY ?? "").split(",").map((k) => k.trim()).filter(Boolean);
+const search = process.env.REAMPLIFY_DISABLE_SEARCH === "1" ? null
+  : tavilyKeys.length > 1 ? new KeyRotatingSearch(tavilyKeys, { build: (apiKey) => new TavilySearch({ apiKey }) })
+  : new TavilySearch(tavilyKeys[0] ? { apiKey: tavilyKeys[0] } : {});
 
 // Hosted mode (HOST is set by the hosting service): data lives in the app's Postgres database and survives restarts and redeploys.
 // There is no sign-in. A browser holds a random workspace id, and every query is scoped by it. Model-backed actions have daily limits.
