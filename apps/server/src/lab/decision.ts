@@ -11,14 +11,25 @@ import type { LabReport } from "./types.js";
  * Rules are the owner's (2026-12-27): a row the team's side leaves empty is floored; a row our own check could not complete is dropped
  * so nobody is charged for our limits; the demo video row is paused for everyone.
  */
-/** Outcome of a model-judged row. An unknown with a failed gather or a failed assessor is ours; any other unknown is the team's. */
+/**
+ * Outcome of a model-judged row. Every unknown is ours: it means our agents found no passage they could quote word for word, and the same
+ * entry has gone from 99 to 56 between two runs on that alone (2026-12-30). The floor is kept for what a visitor can check without a model
+ * (no repository, a private repository, no live app, a dead link), never for a model's silence.
+ */
 export function judgedOutcome(result: CriterionResult | undefined, id: string, failed: readonly string[], assessorFailed: boolean): RowOutcome {
   if (!result) return { kind: "dropped", why: "ours", reason: "This row produced no result, so it was left out." };
   if (result.status === "scored" && result.score !== undefined) return { kind: "scored", score: result.score, reason: result.rationale ?? "Scored from verified evidence." };
   if (assessorFailed) return { kind: "dropped", why: "ours", reason: "The assessing step did not answer, so this row was left out." };
   if (failed.includes(id)) return { kind: "dropped", why: "ours", reason: "Gathering evidence for this row failed on our side, so it was left out." };
-  return { kind: "floor", reason: "Nothing in the submission shows this." };
+  return { kind: "dropped", why: "ours", reason: "Our agents found no passage they could quote word for word for this row, so it was left out, not charged to the team." };
 }
+/** True when the decision left out a row because of our own limits (a failed check or a model that found nothing quotable). */
+export const hasOurGaps = (d: Pick<Decision, "notExamined">): boolean => d.notExamined.some((n) => n.why === "ours");
+/**
+ * Of two decisions for the same unchanged entry, the one that examined more of the weight. A run cut short by our own limits (a search quota,
+ * a model that answered badly) must never replace a complete one. Equal coverage keeps the newer.
+ */
+export const moreComplete = (newer: Pick<Decision, "share">, older: Pick<Decision, "share">): boolean => newer.share + 1e-9 >= older.share;
 /** floor: the required repository is not linked or cannot be read by any visitor (the team's side). ours: our download failed. */
 export function repoGate(access: RepoAccess): "read" | "floor" | "ours" {
   switch (access.status) {

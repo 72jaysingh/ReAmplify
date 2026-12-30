@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { CriterionResult } from "@reamplify/core";
 import type { Job } from "@reamplify/probes/jobs";
 import type { ProbeFact, ProbeRun } from "@reamplify/probes/run";
-import { SITE_WEIGHTS, composeLabDecision, judgedOutcome, repoGate, repoRowOutcome, searchOutcome, siteOutcome } from "./decision.js";
+import { SITE_WEIGHTS, composeLabDecision, hasOurGaps, judgedOutcome, moreComplete, repoGate, repoRowOutcome, searchOutcome, siteOutcome } from "./decision.js";
 import type { SearchRecord } from "./search.js";
 import type { RowOutcome } from "./rows.js";
 // Fixtures are MOCKS written for these tests: hand-built jobs and probe runs, no queue, no browser.
@@ -29,7 +29,7 @@ describe("judgedOutcome", () => {
     expect(judgedOutcome(cr({ status: "unknown" }), "x", [], true)).toMatchObject({ kind: "dropped", why: "ours" });
   });
   it("unknown with no failure is a floor: the submission shows nothing", () => {
-    expect(judgedOutcome(cr({ status: "unknown" }), "x", ["other"], false)).toEqual({ kind: "floor", reason: "Nothing in the submission shows this." });
+    expect(judgedOutcome(cr({ status: "unknown" }), "x", ["other"], false)).toMatchObject({ kind: "dropped", why: "ours" });
   });
   it("a missing result is dropped on our side", () => {
     expect(judgedOutcome(undefined, "x", [], false)).toMatchObject({ kind: "dropped", why: "ours" });
@@ -139,5 +139,21 @@ describe("composeLabDecision", () => {
     const { presentation: _p, ...rest } = full;
     const d = composeLabDecision(report(rest, search("ok", 2)), { liveUrl: URL_ }, [job(0, allPass)], NOW)!;
     expect(d.rows.find((r) => r.id === "presentation")).toMatchObject({ kind: "dropped", score: null });
+  });
+});
+
+describe("a model's silence is our gap, and a cut-short run never replaces a complete one", () => {
+  it("an unknown row with no failed step is dropped as ours, never floored", () => {
+    expect(judgedOutcome(cr({ status: "unknown" }), "x", [], false)).toMatchObject({ kind: "dropped", why: "ours" });
+  });
+  it("moreComplete compares the share of the weight examined", () => {
+    expect(moreComplete({ share: 0.83 }, { share: 0.56 })).toBe(true);
+    expect(moreComplete({ share: 0.56 }, { share: 0.83 })).toBe(false);
+    expect(moreComplete({ share: 0.83 }, { share: 0.83 })).toBe(true);
+  });
+  it("hasOurGaps is true only when a row was left out because of our side", () => {
+    expect(hasOurGaps({ notExamined: [{ id: "a", label: "A", why: "ours", reason: "" }] })).toBe(true);
+    expect(hasOurGaps({ notExamined: [{ id: "a", label: "A", why: "not_provided", reason: "" }] })).toBe(false);
+    expect(hasOurGaps({ notExamined: [] })).toBe(false);
   });
 });

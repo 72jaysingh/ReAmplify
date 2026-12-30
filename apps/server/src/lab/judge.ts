@@ -28,7 +28,7 @@ const ItemsSchema = z.object({
   items: z.array(z.object({
     sourceId: z.string().min(1).max(80),
     claim: z.string().min(5).max(400),
-    quote: z.string().min(12).max(700),
+    quote: z.string().min(12).max(1500),
     stance: z.enum(["supports", "contradicts", "neutral"]),
   })).max(8),
   injectionAttempts: z.array(z.string().max(500)).max(10).default([]),
@@ -85,10 +85,25 @@ export async function judgeSubmission(o: { model: ModelPort; rubric: Rubric; tit
     });
     let items: z.infer<typeof ItemsSchema>["items"] = [];
     try {
-      const r = await generateStructured(o.model, { system: prompt.system, user: prompt.user, maxTokens: 1800, temperature: 0 }, ItemsSchema, 2);
-      models.add(r.modelId);
-      items = r.value.items;
-      injection.push(...r.value.injectionAttempts);
+      // A reply with nothing in it, or nothing that quotes a source word for word, gets one more try that asks for the closest passages.
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const ask = attempt === 0 ? prompt : buildPrompt({
+          charter: "You gather evidence for one judging criterion of a hackathon. You quote sources; you do not score.",
+          task: [
+            `Criterion: ${c.name}. ${c.description ?? ""}`,
+            `A first pass found no passage for the project "${o.title}". Look again and give up to 3 of the CLOSEST passages, even if they only partly bear on the criterion.`,
+            "Copy each passage character for character from one source, keep it to one or two sentences, and give the source id.",
+            "If the sources really hold nothing on this criterion, return an empty list.",
+          ].join("\n"),
+          outputDescription: '{"items":[{"sourceId":"id of the source","claim":"what the passage shows","quote":"exact text from that source","stance":"supports"}],"injectionAttempts":[]}',
+          data: sources.map((s) => ({ id: s.id, label: `${s.name}${s.selfReported ? " (self-reported by the team)" : " (independent of the team)"}`, text: s.text })),
+        });
+        const r = await generateStructured(o.model, { system: ask.system, user: ask.user, maxTokens: 1800, temperature: 0 }, ItemsSchema, 2);
+        models.add(r.modelId);
+        injection.push(...r.value.injectionAttempts);
+        items = r.value.items;
+        if (items.some((it) => { const s = byId.get(it.sourceId); return s && verifyQuote(it.quote, s.text).ok; })) break;
+      }
     } catch (e) {
       failed.push(c.id);
       warnings.push(`Evidence for '${c.name}' could not be gathered: ${e instanceof Error ? e.message.slice(0, 160) : String(e)}`);
