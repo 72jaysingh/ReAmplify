@@ -99,7 +99,12 @@ export function LabControls() {
       ) : (
         <>
           {msg && <Notice kind={msg.kind}>{msg.text}</Notice>}
-          {progress && <p role="status" className="small">{progress.done} of {progress.total} entries checked: {progress.reviewed} reviewed now, {progress.cached} already up to date, {progress.failed} failed.</p>}
+          {progress && (
+            <>
+              <p role="status" className="small">Checked {progress.done} of {progress.total} entries. <strong>{progress.cached} were already up to date and were skipped</strong>, {progress.reviewed} reviewed now, {progress.failed} failed.</p>
+              <p className="small muted">This count starts at the first entry each time, but nothing is redone: an entry reviewed before with the same content comes back in about 2 seconds. It slows down at entries that are new or changed.</p>
+            </>
+          )}
           {ranking && <p className="small muted">Ranking now: {ranking.rankedTotal} ranked, {ranking.thin} thin, {ranking.notScored} not scored.</p>}
           <div className="row">
             <button className="btn" type="button" disabled={busy !== ""} onClick={() => void sync()}>{busy === "sync" ? "Fetching…" : "Fetch new entries"}</button>
