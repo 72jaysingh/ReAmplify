@@ -24,7 +24,7 @@ export type DropWhy = "ours" | "not_provided" | "paused";
 export type RowOutcome =
   | { kind: "scored"; score: number; reason: string }
   | { kind: "floor"; reason: string }
-  | { kind: "dropped"; why: DropWhy; reason: string };
+  | { kind: "dropped"; why: DropWhy; reason: string; /** Our own limit (a quota, a throttle, a failed read) that a later run can get past. */ retry?: boolean };
 export interface RowResult extends RowDef { outcome: RowOutcome }
 export interface RowLine { id: string; label: string; weight: number; kind: RowOutcome["kind"]; score: number | null; points: number | null; reason: string; why?: DropWhy }
 export interface Decision {
@@ -40,7 +40,7 @@ export interface Decision {
   /** True when the entry may appear in the ranking. */
   ranked: boolean;
   /** Rows left out because of our side or a missing optional item (paused rows are not listed: they are the same for everyone). */
-  notExamined: { id: string; label: string; why: DropWhy; reason: string }[];
+  notExamined: { id: string; label: string; why: DropWhy; reason: string; retry: boolean }[];
   rows: RowLine[];
 }
 
@@ -60,7 +60,7 @@ export function decide(results: RowResult[], opts: { floor?: number; minShare?: 
     if (!paused) applied += r.weight;
     if (o.kind === "dropped") {
       rows.push({ id: r.id, label: r.label, weight: r.weight, kind: "dropped", score: null, points: null, reason: o.reason, why: o.why });
-      if (!paused) notExamined.push({ id: r.id, label: r.label, why: o.why, reason: o.reason });
+      if (!paused) notExamined.push({ id: r.id, label: r.label, why: o.why, reason: o.reason, retry: o.retry === true });
       continue;
     }
     if (paused) { rows.push({ id: r.id, label: r.label, weight: r.weight, kind: "dropped", score: null, points: null, reason: "Paused for every entry for now.", why: "paused" }); continue; }

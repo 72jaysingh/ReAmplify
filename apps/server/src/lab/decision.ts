@@ -19,10 +19,12 @@ import type { LabReport } from "./types.js";
 export function judgedOutcome(result: CriterionResult | undefined, id: string, failed: readonly string[], assessorFailed: boolean): RowOutcome {
   if (!result) return { kind: "dropped", why: "ours", reason: "This row produced no result, so it was left out." };
   if (result.status === "scored" && result.score !== undefined) return { kind: "scored", score: result.score, reason: result.rationale ?? "Scored from verified evidence." };
-  if (assessorFailed) return { kind: "dropped", why: "ours", reason: "The assessing step did not answer, so this row was left out." };
-  if (failed.includes(id)) return { kind: "dropped", why: "ours", reason: "Gathering evidence for this row failed on our side, so it was left out." };
+  if (assessorFailed) return { kind: "dropped", why: "ours", retry: true, reason: "The assessing step did not answer, so this row was left out." };
+  if (failed.includes(id)) return { kind: "dropped", why: "ours", retry: true, reason: "Gathering evidence for this row failed on our side, so it was left out." };
   return { kind: "dropped", why: "ours", reason: "Our agents found no passage they could quote word for word for this row, so it was left out, not charged to the team." };
 }
+/** True when a row was left out for a reason a later run can get past (a quota, a throttle, a failed read), so the entry is worth another try. */
+export const isIncomplete = (d: Pick<Decision, "notExamined">): boolean => d.notExamined.some((n) => n.retry);
 /** True when the decision left out a row because of our own limits (a failed check or a model that found nothing quotable). */
 export const hasOurGaps = (d: Pick<Decision, "notExamined">): boolean => d.notExamined.some((n) => n.why === "ours");
 /**
@@ -38,6 +40,8 @@ export function repoGate(access: RepoAccess): "read" | "floor" | "ours" {
     default: return "ours";
   }
 }
+/** The reason text old reports carry on a row floored only because the model found nothing. */
+export const LEGACY_UNKNOWN_FLOOR = "Nothing in the submission shows this.";
 export const REPO_ROWS = ["code-aws", "technical-depth"] as const;
 /** A repository row: the repository gate first, then the judged result. */
 export function repoRowOutcome(access: RepoAccess, result: CriterionResult | undefined, id: string, failed: readonly string[], assessorFailed: boolean): RowOutcome {
@@ -46,7 +50,7 @@ export function repoRowOutcome(access: RepoAccess, result: CriterionResult | und
     const why = access.status === "not_supplied" ? "No repository link was given." : access.status === "unsupported_url" ? "The repository link is not a readable GitHub address." : "The repository is private or does not exist, so no visitor can read the code.";
     return { kind: "floor", reason: why };
   }
-  if (gate === "ours") return { kind: "dropped", why: "ours", reason: `The repository could not be read on our side (${access.status.replace(/_/g, " ")}). Retry later.` };
+  if (gate === "ours") return { kind: "dropped", why: "ours", retry: true, reason: `The repository could not be read on our side (${access.status.replace(/_/g, " ")}). Retry later.` };
   return judgedOutcome(result, id, failed, assessorFailed);
 }
 /**
@@ -94,7 +98,7 @@ export function siteOutcome(history: readonly Job[], liveUrl: string | null, _no
 export function searchOutcome(rec: SearchRecord): RowOutcome {
   const score = searchScore(rec);
   if (score === null) {
-    return { kind: "dropped", why: "ours", reason: rec.status === "failed" ? `Our search for outside confirmation did not run${rec.warnings[0] ? `: ${rec.warnings[0]}` : "."}` : "Our search found no outside page about this problem, so the row was left out." };
+    return { kind: "dropped", why: "ours", retry: rec.status === "failed", reason: rec.status === "failed" ? `Our search for outside confirmation did not run${rec.warnings[0] ? `: ${rec.warnings[0]}` : "."}` : "Our search found no outside page about this problem, so the row was left out." };
   }
   return { kind: "scored", score, reason: `${rec.supportingGroups} independent site(s) support the problem and ${rec.contradictingGroups} contradict it.` };
 }
@@ -103,9 +107,12 @@ export const VIDEO_PAUSED: RowOutcome = { kind: "dropped", why: "paused", reason
 export function composeLabDecision(report: Pick<LabReport, "rows">, submission: { liveUrl: string | null }, probeHistory: readonly Job[], now: Date, opts?: { floor?: number; minShare?: number }): Decision | null {
   const rows = report.rows;
   if (!rows) return null;
+  // Reports written before 2026-12-30 floored a judged row when the model found nothing quotable. That was our gap, so it is read as one,
+  // and worth one more try with the better evidence step.
+  const judgedNow: Record<string, RowOutcome> = Object.fromEntries(Object.entries(rows.judged).map(([k, o]) => [k, o.kind === "floor" && o.reason === LEGACY_UNKNOWN_FLOOR ? { kind: "dropped", why: "ours", retry: true, reason: "Our agents found no passage they could quote word for word for this row, so it was left out, not charged to the team." } as RowOutcome : o]));
   const results: RowResult[] = labRows().map(({ source, ...def }) => {
     const outcome: RowOutcome =
-      source === "judge" ? rows.judged[def.id] ?? { kind: "dropped", why: "ours", reason: "This row produced no result, so it was left out." }
+      source === "judge" ? judgedNow[def.id] ?? { kind: "dropped", why: "ours", reason: "This row produced no result, so it was left out." }
       : source === "site" ? siteOutcome(probeHistory, submission.liveUrl, now)
       : source === "search" ? searchOutcome(rows.search)
       : VIDEO_PAUSED;

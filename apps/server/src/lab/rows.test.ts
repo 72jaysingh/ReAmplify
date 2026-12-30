@@ -14,7 +14,7 @@ describe("Lab decision layer", () => {
     // 20 + 20 + 25 x 2/10 = 45 points over the 75 examined
     expect(d).toMatchObject({ points: 45, examinedWeight: 75, appliedWeight: 100, score: 60, ranked: true });
     expect(d.share).toBe(0.75);
-    expect(d.notExamined).toEqual([{ id: "video", label: "video", why: "ours", reason: "YouTube blocked our download" }]);
+    expect(d.notExamined).toEqual([{ id: "video", label: "video", why: "ours", reason: "YouTube blocked our download", retry: false }]);
   });
   it("needs no weights that add up to 100: scaling every weight or adding a row changes nothing it should not", () => {
     const base = [row("a", 15, ok(6)), row("b", 10, ok(9)), row("c", 15, ok(4))];

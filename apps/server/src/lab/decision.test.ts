@@ -2,8 +2,9 @@ import { describe, expect, it } from "vitest";
 import type { CriterionResult } from "@reamplify/core";
 import type { Job } from "@reamplify/probes/jobs";
 import type { ProbeFact, ProbeRun } from "@reamplify/probes/run";
-import { SITE_WEIGHTS, composeLabDecision, hasOurGaps, judgedOutcome, moreComplete, repoGate, repoRowOutcome, searchOutcome, siteOutcome } from "./decision.js";
+import { SITE_WEIGHTS, composeLabDecision, hasOurGaps, isIncomplete, judgedOutcome, LEGACY_UNKNOWN_FLOOR, moreComplete, repoGate, repoRowOutcome, searchOutcome, siteOutcome } from "./decision.js";
 import type { SearchRecord } from "./search.js";
+import { labRows } from "./competition.js";
 import type { RowOutcome } from "./rows.js";
 // Fixtures are MOCKS written for these tests: hand-built jobs and probe runs, no queue, no browser.
 const NOW = new Date("2026-12-27T12:00:00Z");
@@ -152,8 +153,27 @@ describe("a model's silence is our gap, and a cut-short run never replaces a com
     expect(moreComplete({ share: 0.83 }, { share: 0.83 })).toBe(true);
   });
   it("hasOurGaps is true only when a row was left out because of our side", () => {
-    expect(hasOurGaps({ notExamined: [{ id: "a", label: "A", why: "ours", reason: "" }] })).toBe(true);
-    expect(hasOurGaps({ notExamined: [{ id: "a", label: "A", why: "not_provided", reason: "" }] })).toBe(false);
+    expect(hasOurGaps({ notExamined: [{ id: "a", label: "A", why: "ours", reason: "", retry: false }] })).toBe(true);
+    expect(hasOurGaps({ notExamined: [{ id: "a", label: "A", why: "not_provided", reason: "", retry: false }] })).toBe(false);
     expect(hasOurGaps({ notExamined: [] })).toBe(false);
+  });
+});
+describe("incomplete runs and old reports", () => {
+  it("isIncomplete is true only for a row our own limit left out and a later run can get past", () => {
+    expect(isIncomplete({ notExamined: [{ id: "a", label: "A", why: "ours", reason: "", retry: true }] })).toBe(true);
+    expect(isIncomplete({ notExamined: [{ id: "a", label: "A", why: "ours", reason: "", retry: false }] })).toBe(false);
+  });
+  it("a failed search or an unreadable repository is worth another try; no outside page found is not", () => {
+    expect(searchOutcome({ status: "failed", queries: [], sources: [], supportingGroups: 0, contradictingGroups: 0, injectionAttempts: [], warnings: ["limit"] })).toMatchObject({ kind: "dropped", retry: true });
+    expect(searchOutcome({ status: "none", queries: ["q"], sources: [], supportingGroups: 0, contradictingGroups: 0, injectionAttempts: [], warnings: [] })).toMatchObject({ kind: "dropped", retry: false });
+    expect(repoRowOutcome({ status: "unreachable", detail: "" }, undefined, "code-aws", [], false)).toMatchObject({ kind: "dropped", retry: true });
+    expect(judgedOutcome(cr({ status: "unknown" }), "x", ["x"], false)).toMatchObject({ retry: true });
+  });
+  it("an old report that floored a row only because the model found nothing is read as our gap", () => {
+    const judged = Object.fromEntries(labRows().filter((r) => r.source === "judge").map((r) => [r.id, { kind: "scored", score: 7, reason: "ok" } as RowOutcome]));
+    judged["solution-fit"] = { kind: "floor", reason: LEGACY_UNKNOWN_FLOOR };
+    const d = composeLabDecision({ rows: { judged, search: { status: "ok", queries: [], sources: [], supportingGroups: 2, contradictingGroups: 0, injectionAttempts: [], warnings: [] }, repoAccessStatus: "read" } } as never, { liveUrl: null }, [], NOW)!;
+    expect(d.rows.find((r) => r.id === "solution-fit")).toMatchObject({ kind: "dropped" });
+    expect(d.notExamined.find((n) => n.id === "solution-fit")).toMatchObject({ why: "ours", retry: true });
   });
 });
