@@ -6,7 +6,7 @@ import { mountStandalone } from "./siteChrome";
 /**
  * The home page. The markup, styles and effects come from the standalone "new landing" design, ported whole:
  * the markup is plain HTML, the styles are scoped under .lp, and the effects (WebGL ribbon,
- * layer stack, scroll-driven constellation, particle logo) live in /landing/landing-effects.js, a plain script because the
+ * hero tree, scroll-driven constellation, particle logo) live in /landing/landing-effects.js and /landing/tree-effect.js, a plain script because the
  * content security policy only allows scripts from this site.
  *
  * The numbers in the recorded review on this page are checked against the recorded sample by landing.test.ts.
@@ -16,12 +16,32 @@ interface LandingEffects {
   mount(root: HTMLElement): () => void;
   mountParticles(root: HTMLElement): () => void;
 }
+interface TreeEffect {
+  mount(root: HTMLElement): () => void;
+}
 declare global {
   interface Window {
     ReAmplifyLanding?: LandingEffects;
+    ReAmplifyTree?: TreeEffect;
   }
 }
 
+let loadingTree: Promise<TreeEffect> | null = null;
+function loadTree(): Promise<TreeEffect> {
+  if (window.ReAmplifyTree) return Promise.resolve(window.ReAmplifyTree);
+  loadingTree ??= new Promise<TreeEffect>((resolve, reject) => {
+    const s = document.createElement("script");
+    s.src = "/landing/tree-effect.js";
+    s.async = true;
+    s.onload = () => (window.ReAmplifyTree ? resolve(window.ReAmplifyTree) : reject(new Error("tree effect did not register")));
+    s.onerror = () => {
+      loadingTree = null;
+      reject(new Error("could not load the tree effect"));
+    };
+    document.head.append(s);
+  });
+  return loadingTree;
+}
 let loading: Promise<LandingEffects> | null = null;
 function loadEffects(): Promise<LandingEffects> {
   if (window.ReAmplifyLanding) return Promise.resolve(window.ReAmplifyLanding);
@@ -66,6 +86,15 @@ function useEffects(ref: React.RefObject<HTMLDivElement | null>, html: string, p
 export function LandingPage() {
   const ref = useRef<HTMLDivElement>(null);
   useEffects(ref, markup, (fx) => fx.mount);
+  // The hero tree. Without the script the page still reads; the canvas stays empty.
+  useEffect(() => {
+    const root = ref.current;
+    if (!root) return;
+    let stop: (() => void) | undefined;
+    let cancelled = false;
+    loadTree().then((fx) => { if (!cancelled) stop = fx.mount(root); }, (e) => console.warn(e));
+    return () => { cancelled = true; try { stop?.(); } catch (e) { console.warn(e); } };
+  }, []);
   // The shared site header and footer (siteChrome.tsx), where the landing's own copies used to be: first in the intro, last on the page.
   useEffect(() => {
     const root = ref.current;
