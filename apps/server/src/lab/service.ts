@@ -289,7 +289,8 @@ export class LabService {
       const key = await this.fullKey(s, repo.hash);
       await save({ cacheKey: key, inputs: { ...cur.inputs, repoHash: repo.hash } });
       const same = await this.d.repo.findDone(key);
-      if (same?.report) {
+      // identical inputs are reused, except a result a later run can complete: reusing that one would repeat the same gap for ever
+      if (same?.report && !(same.report.decision && isIncomplete(same.report.decision))) {
         // identical inputs were evaluated before: reuse the report, no model calls
         const reused: LabReport = { ...same.report, reusedFrom: same.id };
         const dec = await this.decisionFor(reused, s);

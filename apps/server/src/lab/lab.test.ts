@@ -504,6 +504,18 @@ describe("ranking, rescore and site checks", () => {
     const b = await repo.getSubmission("BBBBBB2");
     await repo.upsertSubmission({ ...b!, contentHash: "changed-content-hash" });
     expect((await r.t.svc.reviewQueue()).items.find((i) => i.id === "BBBBBB2")).toMatchObject({ why: "changed" });
+  });  it("a forced run does not reuse an earlier result that a later run can complete", async () => {
+    const r = rig(["AAAAAA1"]);
+    await r.t.svc.sync("manual");
+    const first = await r.evaluate("AAAAAA1");
+    // (reuse of a complete result with identical inputs is covered by the evaluation lifecycle tests)
+    // FIXTURE: the first result is incomplete because a search quota ran out
+    const cut = decide(labRows().map((row) => ({ id: row.id, label: row.label, weight: row.weight, ...(row.paused ? { paused: true } : {}), outcome: row.id === "independent-confirmation" ? { kind: "dropped" as const, why: "ours" as const, retry: true, reason: "quota" } : { kind: "scored" as const, score: 7, reason: "fixture" } })));
+    await (r.t.repo as MemoryLabRepo).putEvaluation({ ...first, report: { ...first.report!, decision: cut } });
+    const calls = r.log.length;
+    const again = await r.evaluate("AAAAAA1");
+    expect(r.log.length).toBeGreaterThan(calls); // the model was called again: the incomplete result was not reused
+    expect(again.status).toBe("done");
   });  it("breaks a tie by share examined, then by the earlier publication", async () => {
     const r = rig(["AAAAAA1", "BBBBBB2"]);
     await r.t.svc.sync("manual");
