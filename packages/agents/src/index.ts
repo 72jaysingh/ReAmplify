@@ -10,3 +10,4 @@ export * from "./investigate.js";
 export * from "./search.js";
 export * from "./screen.js";
 export * from "./library.js";
+export * from "./resilience.js";
