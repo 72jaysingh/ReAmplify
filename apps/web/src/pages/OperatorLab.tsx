@@ -68,7 +68,7 @@ export function LabControls() {
         ids.push(...j.items.map((i) => i.id));
         if (page >= j.totalPages) break;
       }
-      ids.push("reamplify-self");
+      if (!ids.includes("reamplify-self")) ids.push("reamplify-self"); // the list already holds ReAmplify's own entry
       const p: Progress = { total: ids.length, done: 0, cached: 0, reviewed: 0, failed: 0 };
       setProgress({ ...p });
       const queue = [...ids];

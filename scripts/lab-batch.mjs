@@ -16,7 +16,7 @@ for (let page = 1; page < 50; page++) {
   ids.push(...r.items.map((i) => i.id));
   if (page >= r.totalPages) break;
 }
-ids.push("reamplify-self");
+if (!ids.includes("reamplify-self")) ids.push("reamplify-self");
 const queue = ids.slice(0, limit);
 console.error(`${queue.length} submissions, concurrency ${concurrency}`);
 let done = 0;
