@@ -498,7 +498,7 @@ describe("ranking, rescore and site checks", () => {
     // FIXTURE: A's only result left a row out because a search quota ran out (retry true)
     const repo = r.t.repo as MemoryLabRepo;
     const cut = decide(labRows().map((row) => ({ id: row.id, label: row.label, weight: row.weight, ...(row.paused ? { paused: true } : {}), outcome: row.id === "independent-confirmation" ? { kind: "dropped" as const, why: "ours" as const, retry: true, reason: "quota" } : { kind: "scored" as const, score: 7, reason: "fixture" } })));
-    await repo.putEvaluation({ ...a, report: { ...a.report!, decision: cut } });
+    await repo.putEvaluation({ ...a, report: { ...a.report!, rows: { ...a.report!.rows!, search: { status: "failed", queries: ["q"], sources: [], supportingGroups: 0, contradictingGroups: 0, injectionAttempts: [], warnings: ["quota"] } }, decision: cut } });
     expect((await r.t.svc.reviewQueue()).items).toEqual(expect.arrayContaining([expect.objectContaining({ id: "AAAAAA1", why: "incomplete", attempts: 1 })]));
     // FIXTURE: B's write-up changed after its review
     const b = await repo.getSubmission("BBBBBB2");
@@ -516,6 +516,16 @@ describe("ranking, rescore and site checks", () => {
     const again = await r.evaluate("AAAAAA1");
     expect(r.log.length).toBeGreaterThan(calls); // the model was called again: the incomplete result was not reused
     expect(again.status).toBe("done");
+  });  it("reviewQueue judges stored results by the current rules, so an old decision cannot hide a failed search", async () => {
+    const r = rig(["AAAAAA1"]);
+    await r.t.svc.sync("manual");
+    const a = await r.evaluate("AAAAAA1");
+    // FIXTURE: an old result whose rows show a failed search, but whose stored decision was written before rows could ask for a retry
+    const repo = r.t.repo as MemoryLabRepo;
+    const failedSearch = { status: "failed" as const, queries: ["q"], sources: [], supportingGroups: 0, contradictingGroups: 0, injectionAttempts: [], warnings: ["Web search limit reached (HTTP 432)."] };
+    const stale = { ...a.report!.decision!, notExamined: a.report!.decision!.notExamined.map((n) => ({ ...n, retry: false })), share: 0.99 };
+    await repo.putEvaluation({ ...a, report: { ...a.report!, rows: { ...a.report!.rows!, search: failedSearch }, decision: stale } });
+    expect((await r.t.svc.reviewQueue()).items).toEqual([expect.objectContaining({ id: "AAAAAA1", why: "incomplete" })]);
   });  it("breaks a tie by share examined, then by the earlier publication", async () => {
     const r = rig(["AAAAAA1", "BBBBBB2"]);
     await r.t.svc.sync("manual");

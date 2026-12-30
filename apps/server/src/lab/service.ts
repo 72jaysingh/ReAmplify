@@ -342,9 +342,12 @@ export class LabService {
       if (!done.length) { items.push({ id, title: s.title, why: "new", attempts: 0 }); counts.new++; continue; }
       const same = done.filter((e) => e.inputs.contentHash === s.contentHash && e.inputs.engineVersion === LAB_ENGINE_VERSION && e.report?.decision);
       if (!same.length) { items.push({ id, title: s.title, why: "changed", attempts: 0 }); counts.changed++; continue; }
-      const best = same.reduce((a, b) => (b.report!.decision!.share > a.report!.decision!.share ? b : a));
-      if (!isIncomplete(best.report!.decision!)) continue;
-      const attempts = same.filter((e) => !e.report!.reusedFrom && isIncomplete(e.report!.decision!)).length;
+      // Each result is judged by its decision under the CURRENT rules: a decision stored before a rule existed (for example before a row
+      // could say it is worth another try) must not make an incomplete entry look complete.
+      const now = await Promise.all(same.map(async (e) => ({ e, d: (await this.decisionFor(e.report!, s)) ?? e.report!.decision! })));
+      const best = now.reduce((a, b) => (b.d.share > a.d.share ? b : a));
+      if (!isIncomplete(best.d)) continue;
+      const attempts = now.filter((x) => !x.e.report!.reusedFrom && isIncomplete(x.d)).length;
       if (attempts >= MAX_RETRIES) { counts.gaveUp++; continue; }
       items.push({ id, title: s.title, why: "incomplete", attempts }); counts.incomplete++;
     }
