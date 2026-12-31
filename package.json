@@ -23,10 +23,7 @@
         "probe:site": "tsx scripts/site-probe.ts",
         "worker": "tsx scripts/worker.ts",
         "infra": "node scripts/infra.mjs",
-        "check:diagrams": "node scripts/check-readme-diagrams.mjs",
-        "release:check": "node scripts/check-readme-claims.mjs",
-        "readme:status": "node scripts/readme-status.mjs",
-        "release:check:strict": "node scripts/check-readme-claims.mjs --strict"
+        "check:diagrams": "node scripts/check-readme-diagrams.mjs"
     },
     "devDependencies": {
         "@types/node": "26.6.12",

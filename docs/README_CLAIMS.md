@@ -1,6 +1,6 @@
 # README claims ledger
 
-`README.md` is written as the finished product and is the target for the build. This file records, row by row, what is true today. The repository stays private until every row is `built` and `npm run release:check` passes.
+`README.md` describes only what is built and live; planned work is listed under Future scope. This file records, row by row, each claim and the evidence for it.
 
 Status values: `built` (done and checked, evidence given), `partial` (some of it exists), `planned` (not built), `confirm` (needs a decision from the team).
 
@@ -57,7 +57,7 @@ Last updated against the repository at the commit that added this file. Update a
 | 47 | Commands: `npm start`, `npm test`, `npm run typecheck`, `npm run e2e:browser` | built | All were run |
 | 48 | `npm run dev -w @reamplify/web` | partial | Defined in `apps/web/package.json`. The dev server itself was not run |
 | 49 | Environment variables in the Configuration block | built | Read in `apps/server/src/main.ts` |
-| 50 | Screenshots are of the real interface | built | Captured by `scripts/e2e-browser.mjs`. Retake after any visible UI change |
+| 50 | Screenshots are of the real interface | built | Retaken 2026-12-31 from https://reamplify.amplify.app with Playwright at 1440 and 390 px wide, 14 files in `assets/screenshots/` (landing, lab, lab-top100, evaluator, innovator, sample, library). No console errors and no sideways scroll at either width. Retake after any visible UI change |
 | 51 | Team: Utkarsh Singh, Jay Singh, Akash Tiwari, each with GitHub, LinkedIn and Portfolio links | partial | Names confirmed by the owner. The nine links are `#TODO-` placeholders until the owner supplies them |
 | 52 | MIT License | confirm | `LICENSE` file added with holder "ZeCode Labs". Confirm the choice and the holder name |
 | 53 | A published validation report and a public verification page | planned | Listed only as planned work. Metrics and ground truth not yet defined |
@@ -93,3 +93,14 @@ Last updated against the repository at the commit that added this file. Update a
 | 83 | One-click sample evaluation and repository checks on the hosted app | built | `POST /api/demo/evaluate` and the Evaluator page button run the real pipeline on a preconfigured round. Repositories are downloaded as archives and only read; no `git` program is needed. Verified on production with the sample, a second public repository, a missing repository and a non-GitHub address (`docs/VERIFICATION_2026-12-14.md`) |
 | 84 | A slow run answers 202 with a job to poll instead of being cut off, and errors say what failed and whether to retry | partial | Unit-tested. Not seen in production, where every run finished within the 20-second budget. A first request after a deploy twice got an empty 504 after about 25 seconds, cause unknown |
 | 85 | The live site was tested from outside with a bare HTTP client, a browser without JavaScript, a normal browser and an AI agent given only the URL | built | `docs/VERIFICATION_2026-12-14.md`, `scripts/verify-production.mjs`, `scripts/agent-review.mjs`. One agent run is one data point |
+| 86 | The Live Lab gives every entry one whole-number score from eight weighted rows, with the demo video paused | built | `apps/server/src/lab/competition.ts` (weights 15, 10, 10, 15, 15, 10, 15, 10), `rows.ts`, `docs/LIVE_LAB.md`. Production `GET /api/lab/ranking` returns the rows per entry. The weights are a ReAmplify proposal and are not validated against AWS judging |
+| 87 | Floor (2 of 10), dropped rows and the 70% rule decide how a row counts and whether an entry is ranked | built | `rows.ts`, `decision.ts`, server tests. The production ranking `method` field reports floor 2 and minShare 0.7 |
+| 88 | A public Top 100 at `GET /api/lab/ranking` and on the Lab page | built | Read from production on 2026-12-31: 312 ranked, 38 thin, 0 not scored, 100 shown. The Lab Top 100 tab was screenshotted |
+| 89 | Each entry gets an independent web search over several Tavily keys, and a key without credits is set aside | built | `apps/server/src/main.ts` (`TAVILY_API_KEYS`, `KeyRotatingSearch`), `docs/LIVE_LAB.md`. The 6-hour set-aside time is read from that document, not measured here |
+| 90 | A review queue (`GET /api/lab/queue`) and the autopilot (`npm run lab:autopilot`) keep the ranking complete | built | The queue refuses a call without the lab token (403 on production, checked 2026-12-31). The script is in `package.json`. This run did not start it, so the autopilot is checked by reading the code and by the 0 not-scored figure |
+| 91 | Bedrock calls wait and retry when throttled (6 in flight, 150 a minute, 5 retries) | built | `ResilientModel` in `apps/server/src/main.ts` and `packages/agents`. Limits read from code and `docs/LIVE_LAB.md` |
+| 92 | The web app uses the final UI export for the Landing, Lab, Evaluator, Innovator, Sample, Privacy, Terms, AI use, Data, Guide and Library pages, with a loading skeleton | partial | `apps/web/src/ui-pages/`. Landing, Lab, Evaluator, Innovator, Sample and Library were opened on production and screenshotted. Privacy, Terms, AI use, Data and Guide were not opened in this run, and the skeleton was not seen |
+| 93 | The shared library files Live Lab problem statements under a "Live Lab" label and never uses them as independent evidence | partial | The label exists in `library.ts`. The rule against use as evidence is stated in `docs/LIVE_LAB.md` and was not re-tested here |
+| 94 | The Operator page (`#/operator`, not in the menu) has Live Lab controls: fetch new entries, review new and changed, stop, forget the token | built | `apps/web/src/pages/OperatorLab.tsx` read. Not run on production here, because it needs the lab token |
+| 95 | Live Lab scores are stable between passes | planned | One run on 2 entries: mean difference 10 points, largest 20 (`docs/LIVE_LAB.md`). The 30-entry run has not been done. The README states this as a limit |
+| 96 | The Lab reads entries from a public endpoint whose site terms restrict data mining | built | The owner decided to proceed (recorded 2026-12-26 in `docs/LIVE_LAB.md`). The README Security notes state the risk. Written permission from AWS Builder Support is not obtained |

@@ -35,10 +35,9 @@ Do not commit until the user has accepted the work. `.kiro/steering/` is git-ign
 
 ## README is the target
 
-README.md is written as the finished product and drives the build. Its format follows the owner's README standard (global steering 
-eadme-standard).
-- Every claim in it must become true. `docs/README_CLAIMS.md` records the status of each claim. Update the row in the same commit that changes the code.
-- Change the README when a decision changes. Do not leave a claim that the code will not meet.
+README.md describes only what is built and live. Its format follows the owner's README standard (global steering readme-standard).
+- Planned work goes in Future scope, never in the feature sections.
+- `docs/README_CLAIMS.md` is the internal ledger of each claim and its evidence. Update the row in the same commit that changes the code.
 - Never add invented numbers, benchmarks or screenshots of screens that do not exist.
-- The repository stays **private** until `npm run release:check` passes with every claim built. Do not push this README to a public repository.
+- The repository is public.
 - `npm run check:diagrams` renders the README's Mermaid diagrams with the real parser.

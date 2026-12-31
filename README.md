@@ -33,7 +33,7 @@ Built by **ZeCode Labs** for the AWS Amplify Hackathon
 
 <img src="https://img.shields.io/badge/Vitest-tests-6E9F18?style=flat-square&logo=vitest&logoColor=white" alt="Vitest" />
 
-<img src="https://img.shields.io/badge/AWS%20Amplify-hosting%20%C2%B7%20auth%20%C2%B7%20data-FF9900?style=flat-square" alt="AWS Amplify" />
+<img src="https://img.shields.io/badge/AWS%20Amplify%20Gen%203-hosting%20%C2%B7%20data-FF9900?style=flat-square" alt="AWS Amplify" />
 
 <img src="https://img.shields.io/badge/Amazon%20Bedrock-Nova-232F3E?style=flat-square" alt="Amazon Bedrock" />
 
@@ -41,11 +41,13 @@ Built by **ZeCode Labs** for the AWS Amplify Hackathon
 
 </p>
 
-[**Run it**](#-run-it) · [**Two modes**](#-two-modes) · [**Features**](#-what-reamplify-does) · [**Architecture**](#-architecture) · [**Tech stack**](#-tech-stack) · [**Future scope**](#-future-scope) · [**Team**](#-meet-the-developers) · [**For developers**](#-for-developers)
+[**Run it**](#-run-it) · [**Two modes**](#-two-modes) · [**Features**](#-what-reamplify-does) · [**Live Lab**](#13--live-evaluation-lab) · [**Architecture**](#-architecture) · [**Tech stack**](#-tech-stack) · [**Future scope**](#-future-scope) · [**Team**](#-meet-the-developers) · [**For developers**](#-for-developers)
 
 <br />
 
-<img src="assets/screenshots/innovator-dossier.png" alt="A ReAmplify dossier: a ruling, a score interval with hatched unknown, a criteria table and the evidence ledger" width="100%" />
+<img src="assets/screenshots/landing-1440.png" alt="The ReAmplify landing page: headline, a particle tree and two start buttons" width="100%" />
+
+<img src="assets/screenshots/lab-top100-1440.png" alt="The Live Evaluation Lab, Top 100 tab, with the counts of ranked and thin entries" width="100%" />
 
 </div>
 
@@ -69,10 +71,14 @@ npm start                       # http://127.0.0.1:8787
 | `npm run dev -w @reamplify/web` | Vite dev server on port 5173 with hot reload. It forwards `/api` to the server, so run `npm start` too. |
 | `npm test` | Unit and API tests. No network, no AWS. |
 | `npm run typecheck` | `tsc --noEmit` for every package and app. |
-| `npm run e2e:browser` | Drives the whole UI in real Chromium against a running server. Makes real Bedrock calls. |
-| `npm run deploy` | In development. Deploys the app and its backend to your AWS account through Amplify. |
-| `npm run aws:status` | In development. Lists every AWS resource the project created and what it costs to keep. |
-| `npm run aws:destroy` | In development. Shows what will be deleted, asks you to type a confirmation, then removes every tagged resource. |
+| `npm run e2e:browser` | Drives the pages in real Chromium against a running server. Makes no model calls. |
+| `npm run lab:autopilot` | Reviews every Live Lab entry that still needs it, three at a time, and asks again until the queue is empty. Needs `LAB_SYNC_TOKEN` and `REAMPLIFY_URL`. |
+| `npm run lab:stability` | Scores evaluated Lab entries twice and reports how far the two passes differ. |
+| `npm run check:diagrams` | Parses the Mermaid diagrams in this README with the real Mermaid parser. |
+| `aws amplifygen3 deploy -e preview` | Builds and deploys the app and its PostgreSQL backend to an Amplify Gen 3 environment, then waits until `/health` answers. Use `-e production` for the live site. |
+| `npm run infra -- status` | Shows the state of the live-site check worker (one CloudFormation stack on AWS Fargate) and how many worker tasks run. |
+| `npm run infra -- start --tasks N` | Starts or stops worker tasks. Tasks bill only while they run, so `--tasks 0` ends the cost. |
+| `npm run infra -- destroy --yes` | Deletes the worker stack. |
 
 Server logs print to the terminal. The local server listens on loopback only. Neither the local nor the deployed app has a sign-in: a visitor, including an automated judge, can use it straight away. The deployed app keeps each browser's work in PostgreSQL under a random workspace code.
 
@@ -137,50 +143,23 @@ A polished pitch, a dependency in `package.json`, or a narrated demo can look li
 | 💡 | **Innovator** | Hackathon participants, founders, researchers, students, internal innovation teams | Collects problems from your files and permitted sources, researches them with four agents, stress-tests them and returns a sourced dossier with a ruling. |
 | ⚖️ | **Evaluator** | Hackathon organisers, incubators, accelerators, universities, corporate innovation teams | Configures competition rounds, reads only the artifacts each round allows, verifies code, deployments and demos, and returns a recommendation for a human reviewer. |
 
-Both modes use the same engine, the same evidence rules and the same audit trail. Switch with the tabs in the header.
+Both modes use the same engine, the same evidence rules and the same audit trail. Switch with the tabs in the header. The **Live Evaluation Lab** is a page inside Evaluator mode: it runs the Evaluator engine on the public entries to the AWS Amplify Your Ideas hackathon and publishes a Top 100 (see [section 13](#13--live-evaluation-lab)).
 
----
+<div align="center">
 
-## 🗺️ Project status
+<img src="assets/screenshots/landing-390.png" alt="Landing page at 390 pixels wide" width="170" />
+<img src="assets/screenshots/innovator-390.png" alt="Innovator page at 390 pixels wide" width="170" />
+<img src="assets/screenshots/evaluator-390.png" alt="Evaluator page at 390 pixels wide" width="170" />
+<img src="assets/screenshots/library-390.png" alt="Shared library page at 390 pixels wide" width="170" />
+<img src="assets/screenshots/lab-390.png" alt="The Lab Submissions tab at 390 pixels wide" width="170" />
 
-<!-- status:start (generated by `npm run readme:status` from docs/README_CLAIMS.md, do not edit by hand) -->
+<sub>Production pages at 390 px, captured 31 Dec 2026.</sub>
 
-**52 of 82 tracked capabilities are available today.** Everything else is in development and listed below, so nothing in this README is presented as working when it is not. The full evidence is in [`docs/README_CLAIMS.md`](docs/README_CLAIMS.md).
+<img src="assets/screenshots/innovator-1440.png" alt="The Innovator page at 1440 pixels wide" width="100%" />
 
-| Capability | Status |
-|---|---|
-| BigIdeasDB and PainOnSocial exports import, with terms recorded per source | 🟡 Partly available |
-| Smart India Hackathon and Y Combinator problem files import | 🟡 Partly available |
-| GitHub issues and research publications through official APIs | 🟡 Partly available |
-| The user can edit a rubric (criteria, weights, thresholds, rules) and each change makes a new version | 🟡 Partly available |
-| Shortlisting rules per round | 🚧 In development |
-| Claims are correlated across pitch, documentation, repository and demo | 🟡 Partly available |
-| Live application testing in an isolated browser worker | 🚧 In development |
-| Runtime verification from redacted logs and service metadata | 🚧 In development |
-| Quality checks: performance, accessibility, security, regression | 🚧 In development |
-| Untrusted code runs in isolated, resource-limited containers | 🚧 In development |
-| Sponsor technology levels 3 and 4 from runtime evidence | 🚧 In development |
-| Organisers can add their own technologies with detection rules | 🟡 Partly available |
-| A service outage during a check is retried and sent for review | 🟡 Partly available |
-| Demo video verification (captions, frames, OCR, interaction sequences, correlation, timestamped findings, fallbacks) | 🚧 In development |
-| A human review queue | 🟡 Partly available |
-| An audit log of evidence, rubric hash and overrides | 🟡 Partly available |
-| `npm run deploy` deploys to AWS through Amplify | 🚧 In development |
-| `npm run aws:status` and `npm run aws:destroy` | 🚧 In development |
-| All AWS resources are tagged, none retained, nothing bills while idle | 🚧 In development |
-| Anthropic Claude models as an optional fallback | 🟡 Partly available |
-| OpenAI-compatible server in the fallback chain | 🟡 Partly available |
-| `npm run dev -w @reamplify/web` | 🟡 Partly available |
-| Team: Utkarsh Singh, Jay Singh, Akash Tiwari, each with GitHub, LinkedIn and Portfolio links | 🟡 Partly available |
-| A published validation report and a public verification page | 🚧 In development |
-| The wordmark and landing headline use the Sogea font | 🚧 In development |
-| Daily limits on model-backed actions (per workspace and overall) protect a public demo from a large bill | 🟡 Partly available |
-| Groq is the first model, rotated over several keys, with Bedrock as the fallback when `GROQ_API_KEYS` is set | 🟡 Partly available |
-| Collection runs on a schedule | 🚧 In development |
-| The hosted app stays awake through the judging period | 🚧 In development |
-| A slow run answers 202 with a job to poll instead of being cut off, and errors say what failed and whether to retry | 🟡 Partly available |
+<img src="assets/screenshots/library-1440.png" alt="The shared library page at 1440 pixels wide" width="100%" />
 
-<!-- status:end -->
+</div>
 
 ---
 
@@ -267,9 +246,13 @@ You can edit the rubric: criteria, weights, thresholds, mandatory rejection rule
 
 <div align="center">
 
-<img src="assets/screenshots/dossier-mobile-390px.png" alt="The same dossier on a 390 pixel wide screen" width="260" />
+<img src="assets/screenshots/sample-1440.png" alt="The recorded sample review: a score range of 69 to 84, the ruling Requires further investigation and the evidence coverage figures" width="100%" />
+
+<img src="assets/screenshots/sample-390.png" alt="The same sample review on a 390 pixel wide screen" width="260" />
 
 </div>
+
+The sample is one recorded run on a team-written problem statement, labelled as a recording on the page.
 
 ### Evaluator Mode
 
@@ -277,7 +260,7 @@ You can edit the rubric: criteria, weights, thresholds, mandatory rejection rule
 
 <sub>`apps/server/src/app.ts`</sub>
 
-Each round is configured independently: stage, required and allowed artifacts, scoring criteria and weights, mandatory technologies and their minimum level, whether a demo video may stand in for a deployment, and shortlisting rules.
+Each round is configured independently: stage, required and allowed artifacts, scoring criteria and weights, mandatory technologies and their minimum level, and whether a demo video may stand in for a deployment.
 
 | Stage | What is evaluated |
 |---|---|
@@ -296,22 +279,21 @@ The stage defaults are starting points. The organiser decides what each round re
 
 - Treats a participant's documents as self-reported evidence and looks for independent evidence elsewhere.
 
-- Correlates claims across the pitch, the documentation, the repository and the demo.
+- Checks each claim in the write-up against the repository and quotes the files that support or contradict it.
 
 - Does not judge a submission on pitch quality alone.
 
 #### 8 · Technical verification
 
-<sub>`packages/verify`</sub>
+<sub>`packages/verify`, `packages/probes/src/site/`</sub>
 
 | Check | What it does |
 |---|---|
 | **Repository analysis** | Reads the code without running it. Maps claimed features to files, finds placeholders, mocks and stubs outside tests, lists dependencies. Symlinks are skipped and read limits apply. |
-| **Live application testing** | Checks the deployment is up, runs permitted user journeys in a browser, tests documented APIs with controlled inputs. Only against addresses the organiser authorises, and only non-destructive actions. |
-| **Runtime verification** | Reads redacted logs, test results and authorised service metadata to confirm that required operations actually ran. |
-| **Quality checks** | Performance, accessibility, security and regression checks, only where the round requires them and inside the approved scope. |
+| **Live application testing** | A headless Chromium on an AWS Fargate worker opens the deployed link and records facts: whether it loads, shows content, throws errors, fits a phone screen, passes an automated accessibility check and has working links. It also records which backend hosts the page calls, never their queries, bodies or headers. A link counts as dead only after two failed checks at least an hour apart. |
+| **AI testers** | Optional. A light and a stronger model each try a task on the live page and report what they could and could not do. Only against addresses the organiser authorises, and only non-destructive actions. |
 
-Untrusted code runs only in isolated, resource-limited containers with restricted network access and no production credentials. Static reading alone reports "partly verified" at most, because matching code does not prove it works.
+Submitted code is read, never run. Static reading alone reports "partly verified" at most, because matching code does not prove it works.
 
 #### 9 · Sponsor technology verification
 
@@ -325,22 +307,15 @@ Untrusted code runs only in isolated, resource-limited containers with restricte
 | 3 | Operationally demonstrated | Authorised runtime records or an observed run show it working |
 | 4 | Material contribution | A reviewed judgement, on top of level 3, that the solution depends on it |
 
-The organiser sets the minimum level and whether it affects eligibility, scoring or both. A declaration is never treated as use. A service outage during a check is retried and sent for review, not held against the participant. Organisers can add their own technologies with detection rules.
+The organiser sets the minimum level and whether it affects eligibility, scoring or both. A declaration is never treated as use. ReAmplify measures levels 0 to 2 from the code today. A check that cannot finish is marked unverified with a retry note and is never held against the participant. Detection rules for more technologies are added in code.
 
 #### 10 · Demo video verification
 
-<sub>`packages/verify`</sub>
+<sub>`packages/probes/src/video/`</sub>
 
-When a round accepts video, ReAmplify checks what the recording can and cannot show.
+The video engine checks the write-up's claims against what a recording shows. It reads captions or a transcript, samples frames, and asks a vision model which claims each stretch of video shows, with timestamps. Each claim is marked **Demonstrated**, **Partial**, **Claimed only**, **Contradicted** or **Inconclusive**. Narration alone is not proof of function, and a transcript cannot establish what was visible.
 
-| Channel | What it extracts |
-|---|---|
-| **Audio and captions** | Spoken claims from authorised captions, supplied transcripts or speech recognition. Narration alone is not proof of function. |
-| **Frames and OCR** | Visible interfaces, text and data. Tells slides and screenshots apart from a working application. |
-| **Interaction sequences** | Inputs, actions and outputs over time, compared with the proposal and the required features. |
-| **Cross-artifact correlation** | The recording against the source code, documentation and deployment evidence. Reports contradictions and missing evidence. |
-
-Findings are linked to timestamps and marked **Demonstrated**, **Partially demonstrated**, **Not demonstrated** or **Inconclusive**. Links that cannot be read fall back to a direct upload or a supplied transcript. A transcript cannot establish what was visible.
+In the Live Lab the demo video row is paused for every entry. YouTube refuses downloads from AWS addresses, so linked videos cannot be fetched in the cloud yet, and the row counts for nobody until they can.
 
 | Evidence | Supports | Limit |
 |---|---|---|
@@ -365,17 +340,75 @@ There is no automatic final rejection. A person records a name, a decision and a
 
 <div align="center">
 
-<img src="assets/screenshots/evaluator-recommendation.png" alt="An evaluation: a recommendation marked not final, a decision form, artifacts and the quality dossier" width="100%" />
+<img src="assets/screenshots/evaluator-1440.png" alt="The Evaluator page on production" width="100%" />
 
 </div>
 
+#### 12 · Operator controls
+
+<sub>`apps/web/src/pages/Operator.tsx`, `apps/web/src/pages/OperatorLab.tsx`</sub>
+
+The Operator page is at `#/operator`. It is not in the menu. Its Live Lab panel asks for the lab token and then offers three actions: fetch new entries, review new and changed entries (with a Stop button), and forget the token. The server checks the token on every call. It has no screenshot here because it is for the people who run an instance.
+
+#### 13 · Live Evaluation Lab
+
+<sub>`apps/server/src/lab/`, `packages/ingest/src/sources/buildercenter.ts`, `apps/web/src/ui-pages/lab.html`, `docs/LIVE_LAB.md`</sub>
+
+The Lab runs the Evaluator engine on the public entries to the AWS Amplify Your Ideas hackathon. Every result is labelled as an independent ReAmplify evaluation made by AI from public material. It is not an AWS ranking and not a prediction of the official results. A person makes every decision. Engagement figures (likes, comments, views) are never read, stored or shown.
+
+On 31 Dec 2026 the production ranking endpoint (`GET /api/lab/ranking`) reported 312 ranked entries, 38 thin entries and 0 not yet scored. The page shows the top 100. These figures change as entries arrive and are re-run.
+
+Each entry gets one whole-number score from eight weighted rows. Weights are relative. The score is the points earned divided by the weight of the rows examined, times 100, rounded.
+
+| Row | Weight | How it is judged |
+|---|:-:|---|
+| Problem severity and reach | 15 | A model quotes the write-up. Quotes not found word for word are dropped. |
+| Independent confirmation of the problem | 10 | Independent web search. Pages from the entry's own hosts are excluded. |
+| Solution fit | 10 | Model-judged from verified passages. |
+| Working deployment | 15 | Browser probe: loads, content, errors, phone layout, accessibility, links. |
+| Code quality and AWS use | 15 | The repository is read, never run. Claims in the write-up are checked against the code. |
+| Technical depth and originality | 10 | Model-judged from the repository. |
+| Presentation of the build | 15 | Model-judged from the write-up only. |
+| Demo video | 10 | Paused for every entry, so it counts for nobody. |
+
+A row ends as one of three outcomes:
+
+| Outcome | When | Effect |
+|---|---|---|
+| **Scored** | Verified evidence exists | 0 to 10 points |
+| **Floor** | The check shows nothing on the team's side: the repository is private or missing, or the deployed link failed two checks at least one hour apart | 2 of 10 points |
+| **Dropped** | The failure is ours (blocked download, model failure, search did not run), the item is optional and was not given, or the row is paused | Left out of points and weight |
+
+An entry is ranked only when the rows examined cover at least 70% of the weight that applies. Below that it is shown as Thin and waits for a re-run. Ties go to the entry with more rows examined, then to the earlier publication. The weights, the floor of 2 and the 70% rule are ReAmplify assumptions, and the page says so.
+
+<div align="center">
+
+<img src="assets/screenshots/lab-1440.png" alt="The Live Evaluation Lab, Submissions tab, listing entries with their ReAmplify score" width="100%" />
+
+<img src="assets/screenshots/lab-top100-390.png" alt="The Lab Top 100 tab on a 390 pixel wide screen" width="260" />
+
+</div>
+
+**Keeping the ranking complete.** A review can be cut short by our own limits: search credits run out, Bedrock throttles, GitHub refuses a download. None of that says anything about the team, so none of it may lower a ranking.
+
+- A row left out for such a reason is marked for retry, and the entry counts as incomplete.
+- A later run that examined less because of our side never replaces a more complete result.
+- Bedrock calls wait and retry up to 5 times when throttled. The repository download waits 3, 12 and 30 seconds when GitHub answers 403, 429 or a timeout.
+- `TAVILY_API_KEYS` takes several search keys. A key that is out of credits is set aside for 6 hours. A finished search is reused while the write-up is unchanged.
+- `GET /api/lab/queue` (lab token) lists entries that are new, changed since their last review, or incomplete. A complete entry is never listed.
+- `npm run lab:autopilot` reads that queue, reviews three entries at a time and asks again. A pass with no progress waits 20 minutes. It stops when the queue is empty or after 12 passes.
+
+The shared library files the Lab's problem statements under a "Live Lab" label. They are never used as independent evidence for any entry.
+
+Known limits of the Lab: scores are model-assisted, and one entry moved 20 points between two identical passes, so a gap of a few points is not a reliable order. The only stability run covered 2 entries, so it shows nothing about stability. The demo video is not analysed. The site check does not log in or click. Whether the weights match how AWS judges is unknown.
+
 ### Cloud operation
 
-#### 12 · One-command teardown
+#### 14 · Running and teardown
 
-<sub>`scripts/`, `infra/` (in development)</sub>
+<sub>`scripts/infra.mjs`, `infra/worker/`</sub>
 
-In development. Every AWS resource is tagged with the project, none is set to retain on delete, and nothing bills while idle. `npm run aws:status` lists what exists. `npm run aws:destroy` previews the deletion, asks for a typed confirmation and removes only resources carrying the project tag.
+The web app and its PostgreSQL database are one Amplify Gen 3 app with a preview and a production environment. The live-site check worker is one CloudFormation stack on AWS Fargate. Its tasks bill only while they run: `npm run infra -- start --tasks 0` stops them, `npm run infra -- status` shows what runs, and `npm run infra -- destroy --yes` deletes the stack.
 
 ---
 
@@ -432,10 +465,9 @@ flowchart TB
         direction TB
         DOC["Document analysis<br/>self-reported evidence"]
         REPO["Static repo analysis<br/>read only"]
-        LIVE["Live app tests<br/>isolated browser worker"]
-        RUN["Runtime evidence<br/>logs, metadata"]
-        VID["Demo video analysis<br/>captions, frames, OCR"]
-        TECH["Sponsor technology<br/>levels 0 to 4"]
+        LIVE["Live-site checks<br/>Chromium on Fargate"]
+        VID["Demo video analysis<br/>captions, frames"]
+        TECH["Sponsor technology<br/>levels 0 to 2 from code"]
     end
     IND[("Independent evidence<br/>organisation's imported sources")]
     subgraph Layers["Decision layers"]
@@ -444,69 +476,65 @@ flowchart TB
         L3["Implementation verification"]
     end
     REC["Recommendation<br/>advance / hold / decline"]
-    HUM["Human review queue<br/>named decision, reason, appeals"]
-    AUD[("Audit log<br/>rubric hash, evidence, overrides")]
+    HUM["Human decision<br/>named person, reason, appeals"]
+    AUD[("Decision records<br/>rubric hash, evidence, overrides")]
     O --> SUB --> RULES
-    RULES --> DOC & REPO & LIVE & RUN & VID
-    REPO & RUN & VID & DOC --> TECH
+    RULES --> DOC & REPO & LIVE & VID
+    REPO & VID & DOC --> TECH
     IND --> DOC
     DOC --> L2
     TECH --> L1
-    REPO & LIVE & RUN & VID --> L3
+    REPO & LIVE & VID --> L3
     L1 & L2 & L3 --> REC --> HUM --> AUD
     classDef main fill:#1F3A5F,stroke:#142840,color:#ffffff;
     classDef soft fill:#DCE6F2,stroke:#1F3A5F,stroke-width:2px,color:#1E1B16;
     classDef warn fill:#F6E7C1,stroke:#6B4400,stroke-width:2px,color:#1E1B16;
     class RULES,REC,HUM main;
-    class DOC,REPO,LIVE,RUN,VID,TECH,L1,L2,L3,SUB soft;
+    class DOC,REPO,LIVE,VID,TECH,L1,L2,L3,SUB soft;
     class IND,AUD warn;
 ```
 
 ### Diagram 3 · Complete system on AWS
 
-Both modes on one deployment. Everything inside the project tag can be removed with one command.
+Both modes and the Live Lab on one Amplify app, with one worker stack for live-site checks.
 
 ```mermaid
 flowchart LR
     BU([💡 Innovator])
-    EV([⚖️ Organiser])
-    subgraph Amp["AWS Amplify"]
+    EV([⚖ Organiser])
+    OP([🛠 Operator])
+    subgraph Amp["AWS Amplify Gen 3"]
         direction TB
         HOST["Hosting<br/>React web app"]
-        AUTH["Workspace code<br/>scopes every query"]
-        DATA[("PostgreSQL<br/>row-level security<br/>rubrics, evidence, decisions")]
+        API["Hono server<br/>workspace code scopes every query"]
+        DATA[("PostgreSQL<br/>rubrics, evidence, decisions,<br/>Lab reviews, job queue")]
     end
     subgraph Core["Shared evidence engine (TypeScript)"]
         direction TB
         ENG["Rubric engine<br/>packages/core"]
         ING["Ingestion<br/>packages/ingest"]
         AG["Agents<br/>packages/agents"]
-        VER["Verification<br/>packages/verify"]
+        VER["Repository reading<br/>packages/verify"]
     end
-    subgraph Work["Asynchronous workers"]
+    subgraph Work["AWS Fargate"]
         direction TB
-        FN["Functions<br/>research workflows"]
-        SBX["Isolated containers<br/>untrusted code, browser tests,<br/>video frames, OCR"]
+        SITE["Live-site checks<br/>Chromium, AI testers<br/>packages/probes"]
     end
-    S3[("Artifact storage<br/>private, encrypted")]
     BR["Amazon Bedrock<br/>Nova models"]
-    EXT["Public sources<br/>GitHub, publications,<br/>pages (robots.txt)"]
-    DEL["Teardown<br/>aws:destroy removes<br/>every tagged resource"]
-    BU & EV --> HOST --> AUTH --> DATA
-    HOST --> FN
-    FN --> ENG & ING & AG
-    FN --> SBX --> VER
+    TAV["Tavily<br/>web search"]
+    EXT["Public sources<br/>Builder Center, GitHub,<br/>Hacker News, Stack Exchange"]
+    BU & EV & OP --> HOST --> API --> DATA
+    API --> ENG & ING & AG & VER
     AG <--> BR
-    ING --> EXT
-    FN & SBX <--> S3
-    FN & SBX --> DATA
-    DEL -.-> Amp & Work & S3
+    AG --> TAV
+    ING & VER --> EXT
+    SITE <-->|"job API, worker token"| API
     classDef main fill:#1F3A5F,stroke:#142840,color:#ffffff;
     classDef soft fill:#DCE6F2,stroke:#1F3A5F,stroke-width:2px,color:#1E1B16;
     classDef cloud fill:#FFF3E0,stroke:#FF9900,stroke-width:2px,color:#232F3E;
     class ENG,ING,AG,VER main;
-    class BU,EV,EXT,DEL soft;
-    class HOST,AUTH,DATA,FN,SBX,S3,BR cloud;
+    class BU,EV,OP,EXT,TAV soft;
+    class HOST,API,DATA,SITE,BR cloud;
 ```
 
 ### How the parts talk to each other
@@ -517,7 +545,8 @@ flowchart LR
 | API ↔ storage | A storage port with an adapter per backend: in-memory for tests, JSON files for local mode, PostgreSQL for the deployed app. Every call takes the workspace id. |
 | Engine ↔ models | A model port with a fallback chain and a per-run call budget. Provider order is set by environment variable. |
 | Prompts ↔ untrusted text | Imported text, fetched pages, submitted documents and repository files are fenced as data with a random marker generated per call. They never appear in the instruction part of a prompt. |
-| Verification ↔ submitted code | Code is read as text. Anything that must run is started in an isolated, resource-limited container with restricted network access. |
+| Verification ↔ submitted code | The repository is downloaded as an archive and read as text. Nothing in it runs. |
+| Server ↔ check worker | The worker has no AWS role. It claims site-check jobs from the server's job API with a token, runs Chromium against the deployed link, and posts the facts back. |
 
 ---
 
@@ -529,16 +558,16 @@ flowchart LR
 | **Web app** | React 19, Vite, plain CSS with design tokens from `DESIGN.md`. No UI framework. |
 | **API** | Hono, Zod request validation, storage port with org scoping |
 | **Engine** | Pure TypeScript package with no AWS or model imports, so it runs and tests on a laptop |
-| **Cloud** | AWS Amplify (hosting, auth, PostgreSQL data), Lambda functions, ephemeral container tasks, S3, Amazon Bedrock |
-| **Verification** | Static analysis in Node, Playwright for browser journeys, isolated containers for untrusted code |
+| **Cloud** | AWS Amplify Gen 3 (hosting, server, PostgreSQL), AWS Fargate tasks for live-site checks, Amazon Bedrock, Amazon S3 and AWS CodeBuild for the worker image |
+| **Verification** | Static repository analysis in Node, Playwright in Chromium on Fargate for live-site checks |
 | **Tests** | Vitest, Playwright in real Chromium, live smoke scripts against Bedrock |
 
 ### AI used
 
 | Model / service | What it does |
 |---|---|
-| **Amazon Nova (2 Lite, Pro, Lite)** via **Amazon Bedrock** | Research, market, technical and skeptic agents, the assessor, repository claim checks, multimodal analysis of demo frames. |
-| **Tavily** (optional) | Web search that finds public pages for the agents to read. Keyless mode works without an account, and a free key raises the limit. |
+| **Amazon Nova (2 Lite, Pro, Lite)** via **Amazon Bedrock** | Research, market, technical and skeptic agents, the assessor, repository claim checks, the Live Lab rows, and the video engine's frame analysis. |
+| **Tavily** | Web search that finds public pages for the agents to read. Several keys can be used in turn, and a key out of credits is set aside. Keyless mode works without an account. |
 | **Anthropic Claude** via Bedrock (optional) | Additional fallback once the AWS account has submitted Anthropic's use-case form. |
 | **OpenAI-compatible server** (optional) | A local or free model in the fallback chain, set with `REAMPLIFY_OPENAI_BASE_URL`. |
 
@@ -552,6 +581,10 @@ flowchart LR
 | Thresholds | Starting values you set | Calibrated against hand-labelled problems and submissions | Replace placeholders with measured values |
 | Sponsor technologies | Built-in rules plus organiser-defined rules | A shared library of detection rules per sponsor | Less setup per competition |
 | Source adapters | Generic importer with column mapping | One profile per source, written from a real export | Fewer mapping steps |
+| Live-site checks | Loading, content, errors, phone layout, accessibility, links and backend hosts | Signed-in journeys and performance checks | Test what a user actually does |
+| Demo video | Engine built, Lab row paused | A download route for linked videos | YouTube refuses AWS addresses |
+| Sponsor technology levels | Levels 0 to 2 from the code | Levels 3 and 4 from runtime evidence | Show use, not presence |
+| Submitted code | Read, never run | Run the team's own tests in isolated, resource-limited containers | Check that the code works |
 
 ### Other planned work
 
@@ -561,6 +594,14 @@ flowchart LR
 
 - Evaluation of larger batches with per-round progress and cost estimates
 
+- Shortlisting rules per round, and claims checked across the pitch, documentation, repository and demo together
+
+- A review-queue view and an audit-log view
+
+- Scheduled library collection, and a keep-alive for the hosted backend
+
+- A 30-entry stability run of the Live Lab scores
+
 ---
 
 ## 🛡️ Security notes
@@ -568,12 +609,12 @@ flowchart LR
 | | |
 |---|---|
 | 🧱 **Untrusted by default** | Uploaded artifacts, fetched pages and repository files are data. They are never treated as instructions to a model, and instruction-like text is shown to the reviewer. |
-| 🔒 **Isolation** | Untrusted code runs only in isolated, resource-limited containers with restricted network access and no production credentials. |
+| 🔒 **Read, never run** | Submitted code is downloaded as an archive and read as text. Nothing in it is executed. The live-site check runs on a separate Fargate worker with no AWS role, which reaches only the app's job API with a token. |
 | ✋ **Human decisions** | The system recommends. Declines, holds and advances become final only when a named person records them. |
 | 🧪 **Authorised, non-destructive testing** | Live tests run only against addresses the organiser authorises, with controlled inputs. Only test systems you own or have written permission to test. |
 | 🔑 **Secrets stay out of git** | `.env`, `.secrets/`, AWS credentials and imported data (`data/imports/`) are git-ignored. Treat any secret that was committed as compromised and rotate it. |
 | 📜 **Third-party data** | Each import records the source's terms of use, `unknown` until you fill it in. Check a source's terms before processing its data with AI or showing it publicly. |
-| 🌐 **Web search is opt-in** | Searching sends the problem text to the search provider (Tavily). It is off unless you tick it. The search key lives in `.env`, which is git-ignored, and never appears in logs or errors. |
+| 🌐 **Web search is opt-in** | Searching sends the problem text to the search provider (Tavily). In Innovator Mode it is off unless you tick it. In the Live Lab it runs for every entry on the entry's public write-up. The search key lives in `.env`, which is git-ignored, and never appears in logs or errors. |
 | 🍪 **Cookies and your data** | The site sets no cookies and shows no cookie banner. It keeps a random workspace code and your last rubric in your browser's local storage, and the privacy policy says so. You can download all your data and delete it. Text sent to web search has recognisable personal data and secrets removed first, which is pattern matching and not a guarantee. The legal pages are drafts until a lawyer reviews them. |
 | 📚 **Shared library** | Public posts collected from Hacker News, Stack Exchange and GitHub keep a short excerpt and a link, never an author. Research filed after an investigation holds public evidence only, under a neutral sentence that is screened for personal data, and never a person's own text. Filing is on by default and can be turned off. Matching a new problem to old research is by shared words and can pair different problems, so the app shows the match and asks first. |
 | ⚠️ **Known limitations** | Automated judgments cannot establish market demand, originality or full correctness with certainty. Static reading shows that matching code exists, not that it runs. Evaluation reliability must be validated before production use. Pages found by web search are often vendor content: a verified quote proves what the page says, not that it is true. Commercial demand is unvalidated, and the workload savings of any competition size are not measured. |
@@ -598,15 +639,6 @@ flowchart LR
 
 <h3>Utkarsh Singh</h3>
 
-<p>
-
-<a href="#TODO-github-utkarsh-singh" target="_blank"><img src="https://img.shields.io/badge/GitHub-181717?style=for-the-badge&logo=github&logoColor=white" alt="GitHub"/></a>
-
-<a href="#TODO-linkedin-utkarsh-singh" target="_blank"><img src="https://img.shields.io/badge/LinkedIn-0A66C2?style=for-the-badge&logo=linkedin&logoColor=white" alt="LinkedIn"/></a>
-
-<a href="#TODO-portfolio-utkarsh-singh" target="_blank"><img src="https://img.shields.io/badge/Portfolio-000000?style=for-the-badge&logo=vercel&logoColor=white" alt="Portfolio"/></a>
-
-</p>
 
 </td>
 
@@ -614,15 +646,6 @@ flowchart LR
 
 <h3>Jay Singh</h3>
 
-<p>
-
-<a href="#TODO-github-jay-singh" target="_blank"><img src="https://img.shields.io/badge/GitHub-181717?style=for-the-badge&logo=github&logoColor=white" alt="GitHub"/></a>
-
-<a href="#TODO-linkedin-jay-singh" target="_blank"><img src="https://img.shields.io/badge/LinkedIn-0A66C2?style=for-the-badge&logo=linkedin&logoColor=white" alt="LinkedIn"/></a>
-
-<a href="#TODO-portfolio-jay-singh" target="_blank"><img src="https://img.shields.io/badge/Portfolio-000000?style=for-the-badge&logo=vercel&logoColor=white" alt="Portfolio"/></a>
-
-</p>
 
 </td>
 
@@ -630,15 +653,6 @@ flowchart LR
 
 <h3>Akash Tiwari</h3>
 
-<p>
-
-<a href="#TODO-github-akash-tiwari" target="_blank"><img src="https://img.shields.io/badge/GitHub-181717?style=for-the-badge&logo=github&logoColor=white" alt="GitHub"/></a>
-
-<a href="#TODO-linkedin-akash-tiwari" target="_blank"><img src="https://img.shields.io/badge/LinkedIn-0A66C2?style=for-the-badge&logo=linkedin&logoColor=white" alt="LinkedIn"/></a>
-
-<a href="#TODO-portfolio-akash-tiwari" target="_blank"><img src="https://img.shields.io/badge/Portfolio-000000?style=for-the-badge&logo=vercel&logoColor=white" alt="Portfolio"/></a>
-
-</p>
 
 </td>
 
@@ -662,8 +676,9 @@ flowchart LR
 | `packages/verify` | Static repository analysis, technology detection, claim checking, safe clone |
 | `apps/server` | Hono API, storage port, evaluator pipeline |
 | `apps/web` | React web app |
-| `infra/` | In development. Infrastructure code for the workers, storage, budgets and tags |
-| `scripts/` | Typecheck, live smoke tests, browser end-to-end check, AWS status and destroy |
+| `packages/probes` | Live-site checks, AI testers, the video engine, the job queue and the worker |
+| `infra/worker/` | Dockerfile and start script of the live-site check worker |
+| `scripts/` | Typecheck, smoke tests, browser check, worker infrastructure (`infra.mjs`), the Lab autopilot |
 | `docs/` | `PROJECT_CONTEXT.json` (the proposal), `PLAN.md`, `PENDING.md`, `README_CLAIMS.md` |
 | `DESIGN.md` | Design tokens and rationale |
 | `AGENTS.md` | Rules for anyone, human or agent, changing the code |
@@ -718,12 +733,13 @@ REAMPLIFY_DISABLE_SEARCH=0                  # 1 turns web search off
 <summary><b>Deploy and tear down</b></summary>
 
 ```bash
-npm run deploy          # in development: build and deploy to your AWS account
-npm run aws:status      # in development: list project resources
-npm run aws:destroy     # in development: preview, confirm, delete everything tagged for this project
+aws amplifygen3 deploy -e preview      # the app and its PostgreSQL backend; -e production for the live site
+npm run infra -- status                 # the live-site check worker stack and its tasks
+npm run infra -- start --tasks 0        # stop every worker task
+npm run infra -- destroy --yes          # delete the worker stack
 ```
 
-In development. `aws:destroy` leaves the shared CDK bootstrap stack and every resource without the project tag alone.
+Set `AWS_AMPLIFY_TELEMETRY=0` to turn off the Amplify CLI's anonymous usage data.
 
 </details>
 

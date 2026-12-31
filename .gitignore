@@ -53,3 +53,6 @@ submission.txt
 # YouTube session cookies for the video worker: a credential, never committed
 *cookies*.txt
 data/lab-runs/
+
+# Workflow scratch reports
+.agents/
