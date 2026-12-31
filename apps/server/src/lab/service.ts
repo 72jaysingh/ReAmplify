@@ -1,11 +1,12 @@
 import { canonicalJson, evaluateRubric, parseRubric, sha256Hex, type ProblemRecord } from "@reamplify/core";
 import type { ModelPort, WebSearchPort } from "@reamplify/agents";
-import type { BuilderSubmission, CorpusItem, RawRecord } from "@reamplify/ingest";
+import { firstWebLink, type BuilderSubmission, type CorpusItem, type RawRecord } from "@reamplify/ingest";
 import type { RepoHandle } from "../evaluate.js";
 import type { Job, JobQueue } from "@reamplify/probes/jobs";
 import { siteDedupeKey, type ProbeFact, type ProbeRun } from "@reamplify/probes/run";
 import { LAB_COMPETITION, LAB_ENGINE_VERSION, LAB_REQUIREMENTS, OFFICIAL_CRITERIA, labRows, labRubric } from "./competition.js";
-import { composeLabDecision, hasOurGaps, isIncomplete, moreComplete, SITE_WEIGHTS } from "./decision.js";
+import { composeLabDecision, FLOW_WEIGHT, hasOurGaps, isIncomplete, moreComplete, SITE_WEIGHTS } from "./decision.js";
+import { SITE_PROBE_VERSION } from "@reamplify/probes/site-version";
 import { toLibraryItem } from "./libraryItems.js";
 import { FLOOR, MIN_SHARE, rank } from "./rows.js";
 import { readRepository, runLabEvaluation } from "./pipeline.js";
@@ -153,8 +154,9 @@ export class LabService {
   // ---------------- site checks and decisions
   /** Every site check of this live URL, oldest first. A failed read never fails the caller: no history means the row is left out as ours. */
   private async siteHistory(liveUrl: string | null): Promise<Job[]> {
-    if (!liveUrl || !this.d.probes) return [];
-    try { return await this.d.probes.history("site", siteDedupeKey(liveUrl)); } catch { return []; }
+    const url = firstWebLink(liveUrl);
+    if (!url || !this.d.probes) return [];
+    try { return await this.d.probes.history("site", siteDedupeKey(url)); } catch { return []; }
   }
   private latestSiteFacts(history: readonly Job[]): ProbeFact[] | undefined {
     const done = history.filter((j) => j.status === "done").map((j) => (j.result as { run?: ProbeRun } | null)?.run).filter((r): r is ProbeRun => Boolean(r?.facts));
@@ -208,8 +210,8 @@ export class LabService {
         floor: FLOOR, minShare: MIN_SHARE,
         order: "Higher score first. On a tie, the entry with more of its rows examined. Then the earlier publication.",
         score: "Points earned divided by the weight of the rows examined, times 100, rounded to a whole number.",
-        floorRule: `A row the team left empty (a private repository, a dead deployed link after two checks 1 hour apart) counts ${FLOOR} out of 10. A row our own check could not finish is left out, not charged.`,
-        siteWeights: { status: "proposal, not agreed by anyone", weights: { ...SITE_WEIGHTS } },
+        floorRule: `A row the team left empty (a private repository, a dead deployed link after two checks 1 hour apart) counts ${FLOOR} out of 10. A login wall with no way in for an AI scorer, seen in two checks 1 hour apart, also counts ${FLOOR}; seen once, the whole working-deployment row is left out. A row our own check could not finish is left out, not charged.`,
+        siteWeights: { status: "proposal, not agreed by anyone", weights: { ...SITE_WEIGHTS, flow: FLOW_WEIGHT } },
         thinRule: `An entry is ranked only when its examined rows cover at least ${Math.round(MIN_SHARE * 100)}% of the weight that applies now.`,
       },
     };
@@ -225,11 +227,14 @@ export class LabService {
     for (const id of await this.d.repo.allSubmissionIds()) {
       const s = await this.d.repo.getSubmission(id);
       if (!s || s.removed) continue;
-      if (!s.liveUrl) { out.noLiveUrl++; continue; }
-      const key = siteDedupeKey(s.liveUrl);
+      const url = firstWebLink(s.liveUrl);
+      if (!url) { out.noLiveUrl++; continue; }
+      const key = siteDedupeKey(url);
       const newest = (await q.history("site", key)).filter((j) => j.status === "done").pop();
-      const fresh = newest !== undefined && this.now().getTime() - new Date(newest.updatedAt).getTime() < 60 * 60_000;
-      const r = await q.enqueue("site", key, { url: s.liveUrl }, { reuseDone: fresh });
+      const newestVersion = (newest?.result as { run?: { probeVersion?: string } } | null | undefined)?.run?.probeVersion;
+      // Fresh = younger than 1 hour AND made by the current probe version, so a result of an older probe is never reused.
+      const fresh = newest !== undefined && newestVersion === SITE_PROBE_VERSION && this.now().getTime() - new Date(newest.updatedAt).getTime() < 60 * 60_000;
+      const r = await q.enqueue("site", key, { url, writeUp: s.description.slice(0, 12000), repoUrl: s.githubUrl }, { reuseDone: fresh });
       if (r.reused === "running") out.alreadyRunning++; else if (r.reused === "done") out.reused++; else out.queued++;
     }
     return out;

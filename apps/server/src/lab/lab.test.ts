@@ -15,6 +15,7 @@ import type { WebSearchPort } from "@reamplify/agents";
 import { MemoryJobQueue, type JobQueue } from "@reamplify/probes/jobs";
 import { siteDedupeKey, type ProbeRun } from "@reamplify/probes/run";
 import { decide } from "./rows.js";
+import { SITE_PROBE_VERSION } from "@reamplify/probes/site-version";
 
 // ---------- fixtures (synthetic: written for these tests, not real submissions)
 const LONG = Array.from({ length: 560 }, (_, i) => `word${i}`).join(" ");
@@ -409,9 +410,9 @@ describe("competition configuration", () => {
   });
 });// ---------- ranking, rescore and site checks (FEAT-003)
 /** FIXTURE: a hand-built site-check result. Only the fields the Lab reads (status, finishedAt, facts) are real; this is not a Chromium run. */
-const fixtureRun = (finishedAt: string, loads: "pass" | "fail"): { run: ProbeRun } => ({
+const fixtureRun = (finishedAt: string, loads: "pass" | "fail", probeVersion: string = SITE_PROBE_VERSION): { run: ProbeRun } => ({
   run: {
-    status: "ok", finishedAt, reason: null,
+    status: "ok", finishedAt, reason: null, probeVersion,
     facts: [
       { id: "loads", label: "Page loads", value: loads === "pass" ? "HTTP 200" : "HTTP 404", status: loads, evidenceIds: [] },
       ...(loads === "pass" ? ["content", "errors", "phone", "a11y", "links"].map((id) => ({ id, label: id, value: "ok", status: "pass" as const, evidenceIds: [] })) : []),
@@ -619,7 +620,7 @@ describe("ranking, rescore and site checks", () => {
     expect(await r.t.svc.enqueueSiteChecks()).toEqual({ queued: 1, alreadyRunning: 0, reused: 0, noLiveUrl: 1 });
     expect(await r.t.svc.enqueueSiteChecks()).toEqual({ queued: 0, alreadyRunning: 1, reused: 0, noLiveUrl: 1 });
     const job = await r.queue.claim(["site"], "test-worker", 600_000);
-    expect(job!.input).toEqual({ url: urlA });
+    expect(job!.input).toEqual({ url: urlA, writeUp: DESC.slice(0, 12000), repoUrl: "https://github.com/example/AAAAAA1" });
     await r.queue.complete(job!.id, "test-worker", fixtureRun(T0.toISOString(), "pass"));
     r.advance(30);
     expect(await r.t.svc.enqueueSiteChecks()).toEqual({ queued: 0, alreadyRunning: 0, reused: 1, noLiveUrl: 1 });
@@ -629,7 +630,52 @@ describe("ranking, rescore and site checks", () => {
     const res = await r.req("POST", "/api/lab/probes/enqueue", { "x-lab-token": r.token });
     expect(await res.json()).toEqual({ queued: 0, alreadyRunning: 1, reused: 0, noLiveUrl: 1 });
   });
-  it("no list, detail, history, compare or ranking view returns a range or engagement figures", async () => {
+  it("a login wall seen once is checked again after 1 hour by the enqueue cycle, and a second wall floors the row", async () => {
+    const r = rig(["AAAAAA1"]);
+    await r.t.svc.sync("manual");
+    const wallRun = (finishedAt: string) => {
+      const run = fixtureRun(finishedAt, "pass");
+      return { run: { ...run.run, facts: [...(run.run.facts ?? []), { id: "wall", label: "Login wall", value: "login wall, no way in", status: "fail" as const, evidenceIds: [] }] } as unknown as ProbeRun };
+    };
+    await recordSiteCheck(r.queue, urlA, wallRun(T0.toISOString()));
+    const first = await r.evaluate("AAAAAA1");
+    expect(first.report!.decision!.rows.find((x) => x.id === "working-deployment")).toMatchObject({ kind: "dropped", why: "ours" });
+    r.advance(30);
+    expect(await r.t.svc.enqueueSiteChecks()).toEqual({ queued: 0, alreadyRunning: 0, reused: 1, noLiveUrl: 0 });
+    r.advance(31);
+    expect(await r.t.svc.enqueueSiteChecks()).toEqual({ queued: 1, alreadyRunning: 0, reused: 0, noLiveUrl: 0 });
+    const job = await r.queue.claim(["site"], "test-worker", 60_000);
+    await r.queue.complete(job!.id, "test-worker", wallRun(new Date(T0.getTime() + 61 * 60_000).toISOString()));
+    expect(await r.t.svc.rescore()).toEqual({ rescored: 1, skippedNoRows: 0 });
+    const after = (await r.t.svc.history("AAAAAA1"))[0]!;
+    expect(after.report!.decision!.rows.find((x) => x.id === "working-deployment")).toMatchObject({ kind: "floor", score: 2 });
+  });  it("a fresh result made by an older probe version is not reused", async () => {
+    const r = rig(["AAAAAA1"]);
+    await r.t.svc.sync("manual");
+    await recordSiteCheck(r.queue, urlA, fixtureRun(T0.toISOString(), "pass", "site-2"));
+    r.advance(10);
+    expect(await r.t.svc.enqueueSiteChecks()).toEqual({ queued: 1, alreadyRunning: 0, reused: 0, noLiveUrl: 0 });
+  });
+  it("a stored liveUrl that joins several links is checked and read under the first link", async () => {
+    const r = rig(["AAAAAA1"]);
+    await r.t.svc.sync("manual");
+    await (r.t.repo as MemoryLabRepo).upsertSubmission({ ...(await r.t.repo.getSubmission("AAAAAA1"))!, liveUrl: `${urlA} , https://youtu.be/abc` });
+    expect(await r.t.svc.enqueueSiteChecks()).toEqual({ queued: 1, alreadyRunning: 0, reused: 0, noLiveUrl: 0 });
+    const job = await r.queue.claim(["site"], "test-worker", 600_000);
+    expect(job!.input).toMatchObject({ url: urlA });
+    expect(job!.dedupeKey).toBe(siteDedupeKey(urlA));
+    await r.queue.complete(job!.id, "test-worker", fixtureRun(T0.toISOString(), "pass"));
+    const ev = await r.evaluate("AAAAAA1");
+    expect(ev.report!.decision!.rows.find((x) => x.id === "working-deployment")).toMatchObject({ kind: "scored", score: 10 });
+  });
+  it("the method lists the flow weight as a proposal and the floor rule names the login wall", async () => {
+    const r = rig(["AAAAAA1"]);
+    await r.t.svc.sync("manual");
+    const m = (await (await r.req("GET", "/api/lab/ranking")).json()) as { method: { siteWeights: { status: string; weights: Record<string, number> }; floorRule: string } };
+    expect(m.method.siteWeights.weights.flow).toBe(3);
+    expect(m.method.siteWeights.status).toMatch(/proposal/);
+    expect(m.method.floorRule).toMatch(/login wall/);
+  });  it("no list, detail, history, compare or ranking view returns a range or engagement figures", async () => {
     const r = rig();
     await r.t.svc.sync("manual");
     await r.evaluate("AAAAAA1"); await r.evaluate("BBBBBB2");

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { CriterionResult } from "@reamplify/core";
 import type { Job } from "@reamplify/probes/jobs";
 import type { ProbeFact, ProbeRun } from "@reamplify/probes/run";
-import { SITE_WEIGHTS, composeLabDecision, hasOurGaps, isIncomplete, judgedOutcome, LEGACY_UNKNOWN_FLOOR, moreComplete, repoGate, repoRowOutcome, searchOutcome, siteOutcome } from "./decision.js";
+import { FLOW_WEIGHT, SITE_WEIGHTS, composeLabDecision, hasOurGaps, isIncomplete, judgedOutcome, LEGACY_UNKNOWN_FLOOR, moreComplete, repoGate, repoRowOutcome, searchOutcome, siteOutcome } from "./decision.js";
 import type { SearchRecord } from "./search.js";
 import { labRows } from "./competition.js";
 import type { RowOutcome } from "./rows.js";
@@ -91,6 +91,76 @@ describe("working deployment", () => {
   });
   it("an unknown loads fact is dropped, never a number", () => {
     expect(siteOutcome([job(0, [fact("loads", "unknown"), fact("content", "pass")])], URL_, NOW)).toMatchObject({ kind: "dropped", why: "ours" });
+  });
+});
+describe("working deployment: login wall and main flow (FLOW_WEIGHT 3 is a PROPOSAL)", () => {
+  const withFlow = (flow: ProbeFact["status"] | null, wall: ProbeFact["status"] | null = "pass") => [...allPass, ...(flow ? [fact("flow", flow)] : []), ...(wall ? [fact("wall", wall)] : [])];
+  it("FLOW_WEIGHT is 3 and SITE_WEIGHTS still sums to 10", () => {
+    expect(FLOW_WEIGHT).toBe(3);
+    expect(Object.values(SITE_WEIGHTS).reduce((a, b) => a + b, 0)).toBe(10);
+    expect(Object.keys(SITE_WEIGHTS)).not.toContain("flow");
+  });
+  it("a wall seen once drops the whole row, with no retry flag", () => {
+    const o = siteOutcome([job(0, withFlow("unknown", "fail"))], URL_, NOW);
+    expect(o).toMatchObject({ kind: "dropped", why: "ours" });
+    expect(o).not.toHaveProperty("retry");
+  });
+  it("a wall seen twice 61 minutes apart floors the row at 2, and exactly 60 counts, 59 does not", () => {
+    const w = withFlow("unknown", "fail");
+    expect(siteOutcome([job(0, w), job(61, w)], URL_, NOW)).toMatchObject({ kind: "floor" });
+    expect(siteOutcome([job(0, w), job(60, w)], URL_, NOW)).toMatchObject({ kind: "floor" });
+    expect(siteOutcome([job(0, w), job(59, w)], URL_, NOW)).toMatchObject({ kind: "dropped", why: "ours" });
+    const d = composeLabDecision({ rows: { judged: {}, search: { status: "ok", queries: [], sources: [], supportingGroups: 2, contradictingGroups: 0, injectionAttempts: [], warnings: [] }, repoAccessStatus: "read" } }, { liveUrl: URL_ }, [job(0, w), job(61, w)], NOW)!;
+    expect(d.rows.find((r) => r.id === "working-deployment")).toMatchObject({ kind: "floor", score: 2 });
+  });
+  it("a wall followed by a later pass scores: the latest run decides", () => {
+    expect(siteOutcome([job(0, withFlow("unknown", "fail")), job(120, withFlow("pass"))], URL_, NOW)).toMatchObject({ kind: "scored", score: 10 });
+  });
+  it("loads fail wins over wall", () => {
+    const f = [fact("loads", "fail"), fact("wall", "fail")];
+    expect(siteOutcome([job(0, f)], URL_, NOW)).toMatchObject({ kind: "dropped", reason: expect.stringContaining("failed to load") });
+    expect(siteOutcome([job(0, f), job(61, f)], URL_, NOW)).toMatchObject({ kind: "floor", reason: expect.stringContaining("did not load") });
+  });
+  it("wall unknown or pass never changes the row", () => {
+    expect(siteOutcome([job(0, withFlow("pass", "unknown"))], URL_, NOW)).toMatchObject({ kind: "scored", score: 10 });
+    expect(siteOutcome([job(0, withFlow("pass", "pass"))], URL_, NOW)).toMatchObject({ kind: "scored", score: 10 });
+  });
+  it("flow pass is full, warn is half of its weight 3", () => {
+    expect(siteOutcome([job(0, withFlow("pass"))], URL_, NOW)).toMatchObject({ kind: "scored", score: 10 });
+    // 10 earned of 10 + 1.5 of 3 = (10 + 1.5) / 13 * 10 = 8.8
+    expect(siteOutcome([job(0, withFlow("warn"))], URL_, NOW)).toMatchObject({ kind: "scored", score: 8.8 });
+  });
+  it("flow unknown or absent leaves out points and weight", () => {
+    expect(siteOutcome([job(0, withFlow("unknown"))], URL_, NOW)).toMatchObject({ kind: "scored", score: 10 });
+    expect(siteOutcome([job(0, withFlow(null))], URL_, NOW)).toMatchObject({ kind: "scored", score: 10 });
+    const partial = [fact("loads", "pass"), fact("content", "warn"), fact("errors", "fail"), fact("phone", "pass"), fact("a11y", "unknown")];
+    expect(siteOutcome([job(0, partial)], URL_, NOW)).toMatchObject({ score: 6.3 });
+    expect(siteOutcome([job(0, [...partial, fact("flow", "unknown")])], URL_, NOW)).toMatchObject({ score: 6.3 });
+  });
+  it("flow fail once is left out and the reason says a second check decides", () => {
+    const o = siteOutcome([job(0, withFlow("fail"))], URL_, NOW);
+    expect(o).toMatchObject({ kind: "scored", score: 10, reason: expect.stringContaining("second check") });
+    // an earlier fail less than 60 minutes before still counts as once
+    expect(siteOutcome([job(0, withFlow("fail")), job(59, withFlow("fail"))], URL_, NOW)).toMatchObject({ score: 10 });
+  });
+  it("flow fail twice at least 60 minutes apart scores the part 0", () => {
+    // 10 earned of 10 + 0 of 3 = 10 / 13 * 10 = 7.7
+    expect(siteOutcome([job(0, withFlow("fail")), job(60, withFlow("fail"))], URL_, NOW)).toMatchObject({ kind: "scored", score: 7.7 });
+    expect(siteOutcome([job(0, withFlow("fail")), job(61, withFlow("pass"))], URL_, NOW)).toMatchObject({ score: 10 });
+  });
+  it("every tester failure on our side is unknown: the part is dropped and the row is never floored", () => {
+    for (const w of ["pass", "unknown"] as const) {
+      const o = siteOutcome([job(0, withFlow("unknown", w)), job(61, withFlow("unknown", w))], URL_, NOW);
+      expect(o).toMatchObject({ kind: "scored", score: 10 });
+    }
+  });
+  it("an old run with no flow or wall facts scores exactly as before", () => {
+    expect(siteOutcome([job(0, allPass)], URL_, NOW)).toMatchObject({ kind: "scored", score: 10 });
+  });
+  it("a joined stored liveUrl is read through its first link", () => {
+    const report = { rows: { judged: {}, search: { status: "ok" as const, queries: [], sources: [], supportingGroups: 2, contradictingGroups: 0, injectionAttempts: [], warnings: [] }, repoAccessStatus: "read" as const } };
+    const d = composeLabDecision(report, { liveUrl: `${URL_} , https://youtu.be/x` }, [job(0, allPass)], NOW)!;
+    expect(d.rows.find((r) => r.id === "working-deployment")).toMatchObject({ kind: "scored" });
   });
 });
 describe("search row and video row", () => {

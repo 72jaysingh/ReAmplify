@@ -68,8 +68,8 @@ Weights are relative and need not add to 100. The score is points earned divided
 A row ends in one of three outcomes:
 
 - **scored**: 0 to 10 from verified evidence.
-- **floor**: 2 out of 10 when the check shows nothing on the team's side (the test is whose side failed): a linked repository that is private or missing, or a deployed link that failed two checks at least one hour apart. A failed first check alone is not enough.
-- **dropped**: left out of both points and weight, never charged to the team. Reasons: our check failed (blocked download, model failure, search did not run), an optional item the team did not provide, or the row is paused for everyone (the demo video, until its infrastructure exists).
+- **floor**: 2 out of 10 when the check shows nothing on the team's side (the test is whose side failed): a linked repository that is private or missing, a deployed link that failed two checks at least one hour apart, or a login wall with no way in for a scorer seen in two checks at least one hour apart. A failed first check alone is not enough.
+- **dropped**: left out of both points and weight, never charged to the team. Reasons: our check failed (blocked download, model failure, search did not run), an optional item the team did not provide, or the row is paused for everyone (the demo video, until its infrastructure exists). Our-side drops of the site check include: the tester's model failed or was throttled, a limit was reached (20 actions, 30 model calls, 240 s flow, 420 s probe), the tester could not find or use a control, the app refused our test sign-up, a demo account in the text was rejected or not tried, the model said "stuck" or "completed" with no tool evidence, and a blocked download.
 
 Repository gate: a repository that is not supplied, not found or private, or whose URL is unsupported, gives the floor on the two repository rows (Code quality and AWS use, Technical depth and originality). Any other read failure is ours and the rows are dropped. No deployed link at all gives the floor on Working deployment.
 
@@ -77,7 +77,10 @@ Repository gate: a repository that is not supplied, not found or private, or who
 
 **Order.** Higher score first. On a tie, the entry with a larger share of its rows examined. Then the earlier publication.
 
-**Working deployment.** Site facts weigh: loads 3, content 2, errors 2, phone layout 1, accessibility 1, links 1; a warn counts half. These weights are a ReAmplify PROPOSAL, not agreed by the owner. The probe records runtime backend calls (host, method, path, status; no bodies, headers or query strings) as the ackend fact. See [PROBES.md](PROBES.md).
+**Working deployment.** Parts and weights (a ReAmplify PROPOSAL, not agreed by the owner): loads 3, content 2, errors 2, phone layout 1, accessibility 1, links 1, and from `site-3` the main flow 3 (`FLOW_WEIGHT` in `apps/server/src/lab/decision.ts`; the AI tester in [PROBES.md](PROBES.md) works the app's main task with the team's own demo account or one throw-away test account, and checks that the backend answers). A warn counts half. A part that is unknown, or absent in a run made by an older probe version, is left out of points and weight. The flow part counts 0 only when a second check at least 1 hour later also failed; one failure leaves the part out and the reason says a second check decides. The probe records runtime backend calls (host, method, path, status; no bodies, headers or query strings) as the `backend` fact.
+**Login wall.** The competition asks that the AI scoring system can reach and use the app. A wall means: a login page and no way in for a scorer, meaning no demo account in the entry's text, and either no sign-up, a sign-up that needs data a test account cannot give (phone, payment, invite or one-time code, a third-party-only sign-in), or a sign-up that needs an e-mail or code verification. When the first check sees this, the whole Working deployment row is dropped, not charged, because the other parts were measured on a sign-in page. When a second check at least 1 hour later sees it again, the row gets the floor of 2. A sign-up the app refused (for example because it does not accept the test address) is not a wall: it is our limit, and the row part is dropped.
+**Rule source.** `docs/SUBMISSION_CHECKLIST.md` row 3 records the rule as: "Live and publicly reachable by judges and the AI scoring system at evaluation time (ship gate, pass or fail)", taken from the official rules ("Terms and Conditions, last updated December 9, 2026") as pasted by the team. The planned wording "read on builder.aws.com on 31 Dec 2026" could not be met: the rules page returned no text to a fetch in the session that wrote this, so there is no verbatim quote from the live page here. The owner reads the rule as "works without a login". Re-read the live rules before relying on this.
+**First link.** The live-link field can hold several links. The check opens the first web link (split on whitespace, comma, semicolon or pipe). If a team puts a video link first, the video is what gets checked.
 
 ### Independent search (row: independent confirmation)
 
@@ -90,7 +93,7 @@ The agent builds up to 6 search queries from the entry's problem statement. Each
 ### Limits
 
 - Scores are model-assisted and one entry moved 20 points between two identical passes, so a point difference of a few points is not a reliable order.
-- The demo video is not analysed (paused). The site check does not log in or click.
+- The demo video is not analysed (paused). The site check (`site-3`) presses controls, may sign in with a demo account quoted from the entry's own text, and may create one test account (an `example.com` address, password not recorded) when the sign-up form is plain. The first run of the new tester gave `unknown` on 8 of 10 real entries (see [PROBES.md](PROBES.md)), so many entries will have no flow points until the tester improves.
 - Reports made before lab-4 have no rows or decision. They show as Not scored until run again, or escore recomputes only reports that store rows.
 - The site rows and weights are a proposal. Backtesting against past competitions has not been done.
 

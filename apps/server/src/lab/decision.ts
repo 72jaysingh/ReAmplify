@@ -1,4 +1,5 @@
 import type { CriterionResult } from "@reamplify/core";
+import { firstWebLink } from "@reamplify/ingest";
 import type { Job } from "@reamplify/probes/jobs";
 import type { ProbeFact, ProbeRun } from "@reamplify/probes/run";
 import type { RepoAccess } from "../types.js";
@@ -58,6 +59,11 @@ export function repoRowOutcome(access: RepoAccess, result: CriterionResult | und
  * half, fail is 0. A fact that is unknown or absent leaves out both its points and its weight. Loads is the gate, not a component to omit.
  */
 export const SITE_WEIGHTS = { loads: 3, content: 2, errors: 2, phone: 1, a11y: 1, links: 1 } as const;
+/**
+ * PROPOSAL, not owner-agreed (ReAmplify proposed 3): weight of "main flow works, backend included" inside the Working deployment row.
+ * Kept out of SITE_WEIGHTS so that object still sums to 10. A flow fact that is unknown or absent leaves out both its points and this weight.
+ */
+export const FLOW_WEIGHT = 3;
 /** An earlier failed check must be at least this long before the latest for a dead link to count as dead. */
 export const SECOND_CHECK_GAP_MS = 60 * 60_000;
 const NOT_CHECKED: RowOutcome = { kind: "dropped", why: "ours", reason: "The live app has not been checked yet." };
@@ -75,18 +81,30 @@ export function siteOutcome(history: readonly Job[], liveUrl: string | null, _no
   if (r.status === "unknown" || r.status === "failed") return { kind: "dropped", why: "ours", reason: `The live app check could not complete (${r.reason ?? r.status}).` };
   const loads = factOf(r, "loads");
   if (!loads || loads.status === "unknown") return { kind: "dropped", why: "ours", reason: "The live app check did not show whether the page loads." };
+  const at = finishedMs(latest.j, r);
+  /** An earlier finished run whose fact failed at least SECOND_CHECK_GAP_MS before the latest one (exactly 60 minutes counts). */
+  const earlier = (id: string) => done.slice(0, -1).some((x) => factOf(x.r, id)?.status === "fail" && at - finishedMs(x.j, x.r) >= SECOND_CHECK_GAP_MS);
   if (loads.status === "fail") {
-    const at = finishedMs(latest.j, r);
-    const earlier = done.slice(0, -1).find((x) => factOf(x.r, "loads")?.status === "fail" && at - finishedMs(x.j, x.r) >= SECOND_CHECK_GAP_MS);
-    return earlier
+    return earlier("loads")
       ? { kind: "floor", reason: `The live app did not load in two checks at least 1 hour apart (${loads.value}).` }
       : { kind: "dropped", why: "ours", reason: "The live app failed to load once. A second check at least 1 hour later is needed before it counts against the entry." };
   }
+  // Login wall with no way in for a scorer (the hackathon asks for a minimum viable app that works without login). Only a wall seen by the
+  // tool evidence is a fail; the other parts were measured on a sign-in page, so one sighting drops the whole row, no retry flag.
+  if (factOf(r, "wall")?.status === "fail") {
+    return earlier("wall")
+      ? { kind: "floor", reason: "The app shows a login wall with no way in for an AI scorer, seen in two checks at least 1 hour apart." }
+      : { kind: "dropped", why: "ours", reason: "The app showed a login wall with no way in once. A second check at least 1 hour later is needed before it counts against the entry." };
+  }
   let earned = 0, known = 0;
   const parts: string[] = [];
-  for (const [id, w] of Object.entries(SITE_WEIGHTS)) {
+  for (const [id, w] of [...Object.entries(SITE_WEIGHTS), ["flow", FLOW_WEIGHT] as const]) {
     const f = factOf(r, id);
     if (!f || f.status === "unknown") continue;
+    if (id === "flow" && f.status === "fail" && !earlier("flow")) {
+      parts.push(`${f.label}: failed once, left out until a second check at least 1 hour later decides`);
+      continue;
+    }
     known += w;
     earned += f.status === "pass" ? w : f.status === "warn" ? w / 2 : 0;
     parts.push(`${f.label}: ${f.status}`);
@@ -113,7 +131,7 @@ export function composeLabDecision(report: Pick<LabReport, "rows">, submission: 
   const results: RowResult[] = labRows().map(({ source, ...def }) => {
     const outcome: RowOutcome =
       source === "judge" ? judgedNow[def.id] ?? { kind: "dropped", why: "ours", reason: "This row produced no result, so it was left out." }
-      : source === "site" ? siteOutcome(probeHistory, submission.liveUrl, now)
+      : source === "site" ? siteOutcome(probeHistory, firstWebLink(submission.liveUrl), now)
       : source === "search" ? searchOutcome(rows.search)
       : VIDEO_PAUSED;
     return { ...def, outcome };
