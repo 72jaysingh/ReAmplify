@@ -52,6 +52,21 @@ function isoDate(v: unknown): string | null {
   return d && !Number.isNaN(d.getTime()) ? d.toISOString() : null;
 }
 
+/**
+ * The first web address in a free-text link field. Builder Center lets people paste several links into one field,
+ * separated by commas, spaces, newlines, semicolons or pipes. Returns null when no token is an http(s) address with a host.
+ */
+export function firstWebLink(text: string | null): string | null {
+  if (!text) return null;
+  for (const token of text.split(/[\s,;|]+/)) {
+    const t = token.replace(/[)\]>.,;]+$/, "");
+    try {
+      const u = new URL(t);
+      if ((u.protocol === "http:" || u.protocol === "https:") && u.hostname) return t;
+    } catch { /* not an address */ }
+  }
+  return null;
+}
 /** Maps one raw submission from the endpoint. Returns null for a record without an id. */
 export function toBuilderSubmission(raw: Record<string, unknown>): BuilderSubmission | null {
   const rawId = str(raw.submissionId);
@@ -71,7 +86,7 @@ export function toBuilderSubmission(raw: Record<string, unknown>): BuilderSubmis
     categories: tags.filter((t) => (AYI_CATEGORIES as readonly string[]).includes(t)),
     tags,
     githubUrl: str(raw.githubLink),
-    liveUrl: str(raw.liveDemoLink),
+    liveUrl: firstWebLink(str(raw.liveDemoLink)),
     videoUrl: description.match(VIDEO_LINK)?.[0] ?? null,
     projectUrl: `https://builder.aws.com/project/${id}${slug ? `/${slug}` : ""}`,
     description,

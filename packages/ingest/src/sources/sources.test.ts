@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { MAX_EXCERPT, SourceError, fetchCrossref, fetchGitHubIssues, fetchHackerNews, fetchStackExchange, htmlToText, publicationKeywords } from "../index.js";
+import { MAX_EXCERPT, SourceError, firstWebLink, toBuilderSubmission, fetchCrossref, fetchGitHubIssues, fetchHackerNews, fetchStackExchange, htmlToText, publicationKeywords } from "../index.js";
 // The fixtures are real responses captured from each API on 2026-12-13, with author objects removed and bodies cut to 400 characters.
 const fx = (n: string) => readFileSync(new URL(`../../test-fixtures/${n}`, import.meta.url), "utf8");
 const respond = (body: string, init: ResponseInit = {}) => (async () => new Response(body, { status: 200, headers: { "content-type": "application/json" }, ...init })) as typeof fetch;
@@ -115,5 +115,28 @@ describe("Crossref adapter", () => {
     await expect(fetchCrossref({ query: "x", fetchImpl: respond("{}", { status: 429, headers: { "retry-after": "20" } }) })).rejects.toMatchObject({ retryAfterSeconds: 20 });
     await expect(fetchCrossref({ query: "x", fetchImpl: respond('{"status":"failed"}') })).rejects.toBeInstanceOf(SourceError);
     await expect(fetchCrossref({ query: "  " })).rejects.toBeInstanceOf(SourceError);
+  });
+});
+describe("firstWebLink", () => {
+  it("returns only the first link of a joined field", () => {
+    expect(firstWebLink("https://main.d28uvwb1b1tuqr.amplifyapp.com/ , https://youtu.be/abc")).toBe("https://main.d28uvwb1b1tuqr.amplifyapp.com/");
+    expect(firstWebLink("https://a.example/x,https://b.example")).toBe("https://a.example/x");
+    expect(firstWebLink("https://a.example/x https://b.example")).toBe("https://a.example/x");
+    expect(firstWebLink("https://a.example/x\nhttps://b.example")).toBe("https://a.example/x");
+    expect(firstWebLink("https://a.example/x;https://b.example")).toBe("https://a.example/x");
+    expect(firstWebLink("https://a.example/x | https://b.example")).toBe("https://a.example/x");
+  });
+  it("skips non-address words, strips trailing punctuation, and returns null with no link", () => {
+    expect(firstWebLink("demo: https://a.example/x).")).toBe("https://a.example/x");
+    expect(firstWebLink("(https://a.example/x)")).toBeNull();
+    expect(firstWebLink("coming soon")).toBeNull();
+    expect(firstWebLink("ftp://a.example")).toBeNull();
+    expect(firstWebLink("")).toBeNull();
+    expect(firstWebLink(null)).toBeNull();
+  });
+  it("is what toBuilderSubmission stores as liveUrl", () => {
+    const s = toBuilderSubmission({ submissionId: "/content/abcdef123", title: "T", liveDemoLink: "https://main.d1.amplifyapp.com/ , https://youtu.be/xyz" });
+    expect(s?.liveUrl).toBe("https://main.d1.amplifyapp.com/");
+    expect(toBuilderSubmission({ submissionId: "/content/abcdef123", title: "T", liveDemoLink: "soon" })?.liveUrl).toBeNull();
   });
 });
