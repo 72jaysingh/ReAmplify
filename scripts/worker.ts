@@ -19,8 +19,11 @@ const stats = await runWorker({
   log: (l) => console.log(new Date().toISOString(), l),
   handlers: {
     site: (input) => inTemp(async (dir) => {
-      const i = input as { url: string; task?: string };
-      const run = await runSiteProbe({ url: i.url, outDir: dir, ...(i.task ? { task: i.task, testers: { weak: new RemoteModel(remote, "weak"), strong: new RemoteModel(remote, "strong") } } : {}) });
+      const i = input as { url: string; task?: string; writeUp?: string; repoUrl?: string | null };
+      // writeUp present: the flow tester (main task, login or sign-up, backend). Only a url: the plain page check, as before.
+      const flow = typeof i.writeUp === "string" ? { writeUp: i.writeUp, repoUrl: i.repoUrl ?? null, models: { weak: new RemoteModel(remote, "weak"), strong: new RemoteModel(remote, "strong") } } : undefined;
+      const run = await runSiteProbe({ url: i.url, outDir: dir, ...(i.task ? { task: i.task, testers: { weak: new RemoteModel(remote, "weak"), strong: new RemoteModel(remote, "strong") } } : {}), ...(flow ? { flow } : {}) });
+      // desktop and phone first, then the flow screenshots in the order taken (the 3.5 MB budget in packResult drops what does not fit)
       const shots = run.artifacts.filter((a) => a.kind === "screenshot").map((a) => a.id);
       return packResult(run, dir, ["desktop", "phone", ...shots.filter((s) => s !== "desktop" && s !== "phone")]);
     }),

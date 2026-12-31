@@ -9,7 +9,8 @@
     ".": "./src/index.ts",
     "./jobs": "./src/jobs.ts",
     "./run": "./src/run.ts",
-    "./cookies": "./src/cookies.ts"
+    "./cookies": "./src/cookies.ts",
+    "./site-version": "./src/site/version.ts"
   },
   "dependencies": {
     "@reamplify/agents": "*",

@@ -16,8 +16,8 @@ export interface Control { n: number; tag: string; type: string; label: string; 
 export interface TesterStep { n: number; action: string; control?: string; changed: { url: boolean; text: boolean; requests: number; newErrors: number; /** dialogs, new windows, downloads */ other: number }; note?: string; screenshot?: string }
 export interface TesterRun { tester: string; modelId: string; task: string; steps: TesterStep[]; outcome: "completed" | "stuck" | "looping" | "out_of_steps" | "error"; reason: string; deadControls: string[]; refused: string[]; invalidChoices: number; calls: number; inputTokens: number; outputTokens: number }
 
-const RISKY = /\b(delete|remove|pay|payment|buy|purchase|checkout|subscribe|order|donate|unsubscribe|deactivate|close account|transfer|sign ?out|log ?out)\b/i;
-const SECRET_FIELD = /password|card|cvv|cvc|iban|otp|one-time|ssn|passcode/i;
+export const RISKY = /\b(delete|remove|pay|payment|buy|purchase|checkout|subscribe|order|donate|unsubscribe|deactivate|close account|transfer|sign ?out|log ?out)\b/i;
+export const SECRET_FIELD = /password|card|cvv|cvc|iban|otp|one-time|ssn|passcode|verification|confirmation code|security code|(enter|from|sent).{0,25}code|code.{0,20}(e-?mail|sms|text message|authenticator)|2fa|mfa/i;
 export const TEST_TEXT = "ReAmplify test input";
 
 /** Marks the visible, enabled controls on the page with data-rx-id and returns them in reading order (at most 60). */
@@ -37,7 +37,7 @@ export async function listControls(page: Page): Promise<Control[]> {
     });
   });
 }
-const visibleText = (page: Page) => page.evaluate(() => (document.body?.innerText ?? "").replace(/\s+/g, " ").trim());
+export const visibleText = (page: Page) => page.evaluate(() => (document.body?.innerText ?? "").replace(/\s+/g, " ").trim());
 
 const CHARTER = "You are a usability tester of a web app built for a hackathon. You try to complete the app's main task like a first-time visitor, one action per turn, and you report honestly when you are stuck.";
 const TASK = (task: string, sees: boolean) => [
@@ -48,7 +48,7 @@ const TASK = (task: string, sees: boolean) => [
   "Say done with result completed when the page shows the task's outcome, or result stuck when you cannot make progress. Explain in one sentence.",
 ].join("\n");
 const OUTPUT = `{"thought":"one short sentence","action":{"type":"click|type|enter|select|scroll|back|done","n":3,"text":"for type/select","result":"completed|stuck (for done)","reason":"for done"}}` + "\nclick: press a control. type: fill a text field. enter: press Enter in a text field (to submit what you typed). select: choose an option in a dropdown.";
-const TEXT_FIELD = (c: Control) => (c.tag === "input" && !["checkbox", "radio", "button", "submit", "reset", "file", "image", "range", "color"].includes(c.type)) || c.tag === "textarea";
+export const TEXT_FIELD = (c: Control) => (c.tag === "input" && !["checkbox", "radio", "button", "submit", "reset", "file", "image", "range", "color"].includes(c.type)) || c.tag === "textarea";
 /** Which actions fit which control. A mismatch (select on a button) is refused as an invalid choice and the tester is asked again. */
 export function fits(a: { type: string }, c: Control | undefined): boolean {
   if (a.type === "done" || a.type === "scroll" || a.type === "back") return true;

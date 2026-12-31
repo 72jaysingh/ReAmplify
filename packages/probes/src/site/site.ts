@@ -5,31 +5,14 @@ import { chromium, type Browser, type BrowserContext, type Page } from "playwrig
 import { runKey, sha256, siteDedupeKey, type ProbeArtifact, type ProbeFact, type ProbeRun } from "../run.js";
 import type { ModelPort } from "@reamplify/agents";
 import { BlockedAddressError, checkPublicUrl, hostIsPublic } from "./guard.js";
+import { FLOW_LIMITS, runFlow } from "./flow.js";
 import { runTester, testerFacts } from "./tester.js";
 
-/** Bump when what the site check measures or how it reads it changes. */
-export const SITE_PROBE_VERSION = "site-2";
+import { SITE_PROBE_VERSION } from "./version.js";
+export { SITE_PROBE_VERSION };
 const require_ = createRequire(import.meta.url);
-/** One runtime backend call, reduced to what is safe to keep: no query string, no headers, no body. */
-export interface BackendCall { host: string; method: string; status: number; path: string }
-/**
- * The AWS service a host belongs to, or null. Matches by exact suffix on a dot boundary, so "notamazonaws.com" is not AWS.
- * Seeing a call to such a host shows the page talks to AWS at runtime; it says nothing about who owns the account.
- */
-export function awsServiceHost(host: string): string | null {
-  const h = host.toLowerCase().replace(/\.$/, "");
-  const is = (suffix: string) => h === suffix || h.endsWith(`.${suffix}`);
-  if (is("amazonaws.com") || is("on.aws")) {
-    const labels = h.split(".");
-    if (is("on.aws")) return labels.includes("lambda-url") ? "lambda-url" : "on.aws";
-    const known = ["execute-api", "lambda", "appsync-api", "appsync", "cognito-idp", "cognito-identity", "s3", "dynamodb", "bedrock-runtime", "bedrock-agent-runtime", "bedrock"];
-    const hit = labels.find((l) => known.includes(l) || l.startsWith("s3-") || l.startsWith("lambda-url"));
-    return hit ?? "amazonaws.com";
-  }
-  if (is("awsapprunner.com")) return "apprunner";
-  if (is("amplifyapp.com")) return "amplify";
-  return null;
-}
+export { awsServiceHost, type BackendCall } from "./aws.js";
+import { awsServiceHost, type BackendCall } from "./aws.js";
 export function summariseBackendCalls(entries: BackendCall[]): { total: number; hosts: string[]; awsHosts: string[]; failedCount: number } {
   const hosts = [...new Set(entries.map((e) => e.host))];
   return { total: entries.length, hosts, awsHosts: hosts.filter((h) => awsServiceHost(h) !== null), failedCount: entries.filter((e) => e.status >= 400 || e.status === 0).length };
@@ -42,13 +25,19 @@ export interface SiteProbeInput {
   /** AI testers: weak reads text only, strong also sees the screen. Leave out to skip interaction. */
   testers?: { weak?: ModelPort; strong?: ModelPort };
   maxSteps?: number;
+  /**
+   * The flow tester: works the app's main task, signs in with the team's own demo account or makes a throw-away test account when the
+   * form is plain, and checks that the backend answers. Needs the submission's write-up and repository. Leave out to skip it.
+   */
+  flow?: { writeUp: string; repoUrl: string | null; models: { weak: ModelPort; strong?: ModelPort } };
 }
 
 /**
  * Opens a deployed submission in a real browser (Chromium, headless) and records what tools can measure without judgement:
  * whether it loads, how fast, console and page errors, failed requests, accessibility violations (axe-core), sideways scrolling on a
  * phone, broken same-site links, and whether the page shows any text. Screenshots are kept as evidence.
- * Nothing is clicked or submitted; no account is created. Every request the page makes must go to a public address.
+ * Without `flow` or `testers`, nothing is clicked or submitted and no account is created. With `flow`, a tester presses controls, may sign in with the
+ * team's demo account and may create one test account (example.com address) when the sign-up form is plain. Every request the page makes must go to a public address.
  */
 export async function runSiteProbe(inp: SiteProbeInput): Promise<ProbeRun> {
   const started = (inp.now ?? (() => new Date()))();
@@ -92,10 +81,11 @@ export async function runSiteProbe(inp: SiteProbeInput): Promise<ProbeRun> {
         } catch { /* a response whose address does not parse is not recorded */ }
       }
     });
-    let response;
+    let response, wake: WakeResult<unknown>;
     const nav0 = performance.now();
     try {
-      response = await page.goto(url.toString(), { waitUntil: "load", timeout: 30_000 });
+      wake = await loadWithWake(() => page.goto(url.toString(), { waitUntil: "load", timeout: 30_000 }));
+      response = wake.response as Awaited<ReturnType<Page["goto"]>>;
     } catch (e) {
       fact("loads", "Page loads", `did not load: ${(e as Error).message.split("\n")[0]!.slice(0, 200)}`, "fail");
       coverage.desktop = "the page did not load";
@@ -108,7 +98,7 @@ export async function runSiteProbe(inp: SiteProbeInput): Promise<ProbeRun> {
     metrics.loadMs = Math.round(performance.now() - nav0);
     const html = await page.content();
     const subject = { source: url.toString(), accessMethod: "public-fetch" as const, sha256: sha256(html), bytes: Buffer.byteLength(html), version: page.url(), retrievedAt: started.toISOString() };
-    fact("loads", "Page loads", `HTTP ${status}${page.url() !== url.toString() ? `, ended at ${page.url().slice(0, 200)}` : ""}`, status >= 200 && status < 400 ? "pass" : "fail");
+    fact("loads", "Page loads", `${wake.note ?? `HTTP ${status}`}${page.url() !== url.toString() ? `, ended at ${page.url().slice(0, 200)}` : ""}`, status >= 200 && status < 400 ? "pass" : "fail");
     const timing = await page.evaluate(() => { const n = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined; return n ? { ttfb: Math.round(n.responseStart), dcl: Math.round(n.domContentLoadedEventEnd), load: Math.round(n.loadEventEnd), transfer: n.transferSize } : null; });
     if (timing) { metrics.ttfbMs = timing.ttfb; metrics.domReadyMs = timing.dcl; metrics.loadEventMs = timing.load; }
     metrics.requests = await page.evaluate(() => performance.getEntriesByType("resource").length + 1);
@@ -143,7 +133,9 @@ export async function runSiteProbe(inp: SiteProbeInput): Promise<ProbeRun> {
       coverage.accessibility = "could not run (the page may block injected scripts)";
     }
     // ---- same-site links
-    const links = await page.evaluate((origin) => [...new Set([...document.querySelectorAll("a[href]")].map((a) => (a as HTMLAnchorElement).href).filter((h) => h.startsWith(origin) && !h.includes("#")))].slice(0, 15), url.origin);
+    let links: string[] = [];
+    let linksError: string | null = null;
+    try { links = await pageSameSiteLinks(page, url.origin); } catch (e) { linksError = (e as Error).message.split("\n")[0]!.slice(0, 160); }
     const broken: string[] = [];
     for (const l of links) {
       try {
@@ -153,7 +145,8 @@ export async function runSiteProbe(inp: SiteProbeInput): Promise<ProbeRun> {
         if (r.status() >= 400) broken.push(`${r.status()} ${l.slice(0, 160)}`);
       } catch (e) { broken.push(`${l.slice(0, 160)} (${(e as Error).message.split("\n")[0]!.slice(0, 80)})`); }
     }
-    fact("links", "Same-site links", links.length ? `${links.length - broken.length} of ${links.length} checked links answer${broken.length ? `; broken: ${broken.slice(0, 3).join("; ")}` : ""}` : "no same-site links on the first page", broken.length ? "warn" : links.length ? "pass" : "unknown");
+    if (linksError) fact("links", "Same-site links", `could not read the links: ${linksError}`, "unknown");
+    else fact("links", "Same-site links", links.length ? `${links.length - broken.length} of ${links.length} checked links answer${broken.length ? `; broken: ${broken.slice(0, 3).join("; ")}` : ""}` : "no same-site links on the first page", broken.length ? "warn" : links.length ? "pass" : "unknown");
     coverage.desktop = "loaded at 1366x768";
     await desktop.close();
     // ---- phone
@@ -173,8 +166,29 @@ export async function runSiteProbe(inp: SiteProbeInput): Promise<ProbeRun> {
       coverage.phone = "did not load";
     }
     await phone.close();
-    // ---- AI testers
+    // ---- flow tester: the main task, login or sign-up, and the backend answers (its own context, inside the whole-probe deadline)
     const modelsUsed: string[] = [];
+    if (inp.flow) {
+      const fctx = await guarded(browser, { width: 1366, height: 768 }, false, blocked);
+      try {
+        const fp = await fctx.newPage();
+        const w = await loadWithWake(() => fp.goto(url.toString(), { waitUntil: "load", timeout: 30_000 }));
+        if (w.status < 200 || w.status >= 400) coverage.flow = `not run: the page answered HTTP ${w.status}`;
+        else {
+          await fp.waitForTimeout(1500);
+          const fr = await runFlow(fp, { writeUp: inp.flow.writeUp, repoUrl: inp.flow.repoUrl, models: inp.flow.models, outDir: out, deadlineAt: t0 + FLOW_LIMITS.probeSeconds * 1000 });
+          facts.push(...fr.facts); artifacts.push(...fr.artifacts); Object.assign(metrics, fr.metrics); modelsUsed.push(...fr.modelsUsed);
+          coverage.flow = `${fr.steps.length} action(s), ended ${fr.ended}; wall ${fr.wall.verdict}, flow ${fr.flow.status}`;
+        }
+      } catch (e) {
+        // our failure, never a failed job: both facts stay unknown
+        const why = (e as Error).message.split("\n")[0]!.slice(0, 160);
+        fact("wall", "Open to an AI scorer (no login wall)", `not decided: the flow tester could not run (${why})`, "unknown");
+        fact("flow", "Main flow works, backend included", `not judged: the flow tester could not run (${why})`, "unknown");
+        coverage.flow = `could not run: ${why}`;
+      } finally { await fctx.close(); }
+    }
+    // ---- AI testers
     const who = ([["weak", inp.testers?.weak, false], ["strong", inp.testers?.strong, true]] as const).filter((x) => x[1]);
     if (!inp.task || !who.length) coverage.interaction = !who.length ? "not run: no tester models given" : "not run: no task given (the submission's main task is needed)";
     else {
@@ -188,7 +202,7 @@ export async function runSiteProbe(inp: SiteProbeInput): Promise<ProbeRun> {
         tp.on("pageerror", () => { errs++; });
         tp.on("console", (m) => { if (m.type() === "error") errs++; });
         try {
-          await tp.goto(url.toString(), { waitUntil: "load", timeout: 30_000 });
+          await loadWithWake(() => tp.goto(url.toString(), { waitUntil: "load", timeout: 30_000 }));
           await tp.waitForTimeout(1500);
           const r = await runTester(tp, { model: model!, tester: name, task: inp.task, seesScreen: sees, maxSteps: inp.maxSteps ?? 15, requests: () => reqs, errors: () => errs,
             save: async (n, png) => { await writeFile(join(out, `${n}.jpg`), png); artifacts.push({ id: n, kind: "screenshot", path: `${n}.jpg`, sha256: sha256(png) }); return n; } });
@@ -203,7 +217,7 @@ export async function runSiteProbe(inp: SiteProbeInput): Promise<ProbeRun> {
       }
       coverage.interaction = parts.join("; ");
     }
-    return save(base("ok", { subject, modelsUsed }));
+    return save(base("ok", { subject, modelsUsed: [...new Set(modelsUsed)] }));
   } finally {
     await browser.close();
   }
@@ -215,8 +229,11 @@ export async function runSiteProbe(inp: SiteProbeInput): Promise<ProbeRun> {
 }
 
 /** A browser context where every request is checked against the private-address guard, and downloads, service workers and permissions are off. */
-async function guarded(browser: Browser, viewport: { width: number; height: number }, mobile: boolean, blocked: string[]): Promise<BrowserContext> {
+export async function guarded(browser: Browser, viewport: { width: number; height: number }, mobile: boolean, blocked: string[]): Promise<BrowserContext> {
   const ctx = await browser.newContext({ viewport, isMobile: mobile, hasTouch: mobile, acceptDownloads: false, serviceWorkers: "block", permissions: [], javaScriptEnabled: true, ignoreHTTPSErrors: false });
+  // tsx compiles with esbuild keepNames, which wraps named functions in a __name(...) call. A function sent to page.evaluate carries that call
+  // into the page, where __name does not exist ("ReferenceError: __name is not defined"). The trial found this: every run under tsx lost its tester.
+  await ctx.addInitScript("if (typeof window.__name !== 'function') window.__name = (f) => f;");
   await ctx.route("**/*", async (route) => {
     const u = route.request().url();
     if (u.startsWith("data:") || u.startsWith("blob:")) return route.continue();
@@ -232,4 +249,39 @@ async function shot(page: Page, out: string, id: string, kind: ProbeArtifact["ki
   const path = join(out, `${id}.jpg`);
   const buf = await page.screenshot({ path, fullPage: false, type: "jpeg", quality: 60 });
   return { id, kind, path: `${id}.jpg`, sha256: sha256(buf) };
+}
+
+/** Keeps only string addresses on the same origin, without fragments, unique, at most 15. SVG links give no string, so they are skipped here. */
+export function sameSiteLinks(hrefs: unknown[], origin: string): string[] {
+  const strings = hrefs.filter((h): h is string => typeof h === "string");
+  return [...new Set(strings.filter((h) => h.startsWith(origin) && !h.includes("#")))].slice(0, 15);
+}
+/** Reads the links of a page. An SVGAElement's href is an SVGAnimatedString, so its baseVal is read instead of the object. */
+export async function pageSameSiteLinks(page: Page, origin: string): Promise<string[]> {
+  const hrefs = await page.evaluate(() => [...document.querySelectorAll("a[href]")].map((a) => {
+    const h = (a as unknown as { href: unknown }).href;
+    return typeof h === "string" ? h : (h as { baseVal?: unknown } | null)?.baseVal ?? null;
+  }));
+  return sameSiteLinks(hrefs, origin);
+}
+export interface WakeResult<R> { response: R; status: number; /** Set only when a wait happened. */ note: string | null }
+const WAKE_STATUSES = [502, 503, 504];
+/**
+ * Loads a page. A first answer of 502, 503 or 504 often means a sleeping or starting app, so it waits once and loads again.
+ * No wait after 200, 404 or a thrown navigation error. A second failure is reported as such, not retried.
+ */
+export async function loadWithWake<R extends { status(): number } | null>(
+  goto: () => Promise<R>,
+  opts: { waitMs?: number; sleep?: (ms: number) => Promise<void> } = {},
+): Promise<WakeResult<R>> {
+  const waitMs = opts.waitMs ?? 60_000;
+  const sleep = opts.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+  const first = await goto();
+  const s1 = first?.status() ?? 0;
+  if (!WAKE_STATUSES.includes(s1)) return { response: first, status: s1, note: null };
+  await sleep(waitMs);
+  const second = await goto();
+  const s2 = second?.status() ?? 0;
+  const secs = Math.round(waitMs / 1000);
+  return { response: second, status: s2, note: s2 === s1 ? `HTTP ${s2} twice, ${secs} s apart` : `HTTP ${s2} after waiting ${secs} s (first answer ${s1})` };
 }

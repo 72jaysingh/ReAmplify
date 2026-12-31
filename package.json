@@ -21,6 +21,7 @@
     "lab:autopilot": "node scripts/lab-autopilot.mjs",
         "probe:video": "tsx scripts/video-probe.ts",
         "probe:site": "tsx scripts/site-probe.ts",
+        "probe:flow": "tsx scripts/flow-trial.ts",
         "worker": "tsx scripts/worker.ts",
         "infra": "node scripts/infra.mjs",
         "check:diagrams": "node scripts/check-readme-diagrams.mjs"
