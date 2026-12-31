@@ -6,12 +6,12 @@ export const LEGAL = {
   product: "ReAmplify",
   team: "ZeCode Labs",
   documentVersion: "0.1",
-  lastUpdated: "13 December 2026",
-  contactEmail: "[TODO: contact email for privacy and legal questions]",
-  grievanceOfficer: "[TODO: name and email of the person who handles complaints]",
-  address: "[TODO: postal address, or say the project is online only]",
-  governingLaw: "[TODO: governing law and the courts that can hear disputes]",
-  logRetention: "[TODO: how long hosting logs are kept]",
+  lastUpdated: "31 December 2026",
+  contactEmail: "jayom5797@gmail.com",
+  grievanceOfficer: "Jay Singh, ZeCode Labs, jayom5797@gmail.com",
+  address: "ReAmplify is online only and has no postal address",
+  governingLaw: "These terms are governed by the laws of India. The courts at Mumbai, Maharashtra can hear disputes.",
+  logRetention: "up to 30 days",
   /** Set to true only after a qualified lawyer has reviewed these documents. While false, each page says so. */
   reviewedByLawyer: false,
 } as const;
