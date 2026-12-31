@@ -6,7 +6,7 @@ import { Hono } from "hono";
 import { ScriptedModel, type ModelRequest } from "@reamplify/agents";
 import { toBuilderSubmission, fetchHackathonSubmissions, type BuilderSubmission } from "@reamplify/ingest";
 import { MemoryLabRepo } from "./repo.js";
-import { LabService } from "./service.js";
+import { KEPT_NOTE, LabService } from "./service.js";
 import { registerLabRoutes } from "./routes.js";
 import { checkRequirements, wordCount, type LinkProbe } from "./requirements.js";
 import { labRubric, labRows, OFFICIAL_CRITERIA } from "./competition.js";
@@ -526,6 +526,23 @@ describe("ranking, rescore and site checks", () => {
     const stale = { ...a.report!.decision!, notExamined: a.report!.decision!.notExamined.map((n) => ({ ...n, retry: false })), share: 0.99 };
     await repo.putEvaluation({ ...a, report: { ...a.report!, rows: { ...a.report!.rows!, search: failedSearch }, decision: stale } });
     expect((await r.t.svc.reviewQueue()).items).toEqual([expect.objectContaining({ id: "AAAAAA1", why: "incomplete" })]);
+  });  it("an entry stops being queued after MAX_RETRIES real runs, even when each worse run kept the earlier result", async () => {
+    const r = rig(["AAAAAA1"]);
+    await r.t.svc.sync("manual");
+    const a = await r.evaluate("AAAAAA1");
+    const repo = r.t.repo as MemoryLabRepo;
+    const failedSearch = { status: "failed" as const, queries: ["q"], sources: [], supportingGroups: 0, contradictingGroups: 0, injectionAttempts: [], warnings: ["quota"] };
+    const inc = { ...a, report: { ...a.report!, rows: { ...a.report!.rows!, search: failedSearch } } };
+    await repo.putEvaluation(inc);
+    expect((await r.t.svc.reviewQueue()).items[0]).toMatchObject({ why: "incomplete", attempts: 1 });
+    // FIXTURE: three later real runs that were each worse, so each saved the earlier result with the kept note
+    for (let i = 0; i < 3; i++) {
+      r.advance(10);
+      await repo.putEvaluation({ ...inc, id: `lev_kept_${i}_fixture00`, finishedAt: new Date(Date.parse(a.finishedAt!) + (i + 1) * 600_000).toISOString(), report: { ...inc.report, reusedFrom: a.id, warnings: [...inc.report.warnings, KEPT_NOTE] } });
+    }
+    const q = await r.t.svc.reviewQueue();
+    expect(q.items).toEqual([]);
+    expect(q.counts.gaveUp).toBe(1);
   });  it("breaks a tie by share examined, then by the earlier publication", async () => {
     const r = rig(["AAAAAA1", "BBBBBB2"]);
     await r.t.svc.sync("manual");

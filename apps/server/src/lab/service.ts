@@ -40,6 +40,8 @@ export interface LabServiceDeps {
 export const SELF_ID = "reamplify-self";
 /** An entry left incomplete by our own limits is tried again this many times at most, then its best result stands. */
 export const MAX_RETRIES = 4;
+/** Added to a result that was kept because a later run of the same content covered less. That later run still counts as an attempt. */
+export const KEPT_NOTE = "A later run covered less of the weight because of our own limits, so this earlier, more complete result stands.";
 const LOST_AFTER_MS = 15 * 60_000;
 const DAY = 24 * 60 * 60_000;
 
@@ -311,7 +313,7 @@ export class LabService {
       // A run cut short by our own limits (a search quota, a model that answered badly) must not replace a complete one for the same content.
       const best = decision && hasOurGaps(decision) ? await this.bestEarlier(s, cur.id, decision) : null;
       if (best?.report) {
-        const kept: LabReport = { ...best.report, reusedFrom: best.id, warnings: [...best.report.warnings, "A later run covered less of the weight because of our own limits, so this earlier, more complete result stands."] };
+        const kept: LabReport = { ...best.report, reusedFrom: best.id, warnings: [...best.report.warnings, KEPT_NOTE] };
         const dec = await this.decisionFor(kept, s);
         await save({ status: "done", stage: null, finishedAt: this.now().toISOString(), report: dec ? { ...kept, decision: dec } : kept });
         return;
@@ -347,7 +349,8 @@ export class LabService {
       const now = await Promise.all(same.map(async (e) => ({ e, d: (await this.decisionFor(e.report!, s)) ?? e.report!.decision! })));
       const best = now.reduce((a, b) => (b.d.share > a.d.share ? b : a));
       if (!isIncomplete(best.d)) continue;
-      const attempts = now.filter((x) => !x.e.report!.reusedFrom && isIncomplete(x.d)).length;
+      // A real run counts as an attempt even when its worse result was replaced by the earlier, more complete one (KEPT_NOTE).
+      const attempts = now.filter((x) => (!x.e.report!.reusedFrom || x.e.report!.warnings.includes(KEPT_NOTE)) && isIncomplete(x.d)).length;
       if (attempts >= MAX_RETRIES) { counts.gaveUp++; continue; }
       items.push({ id, title: s.title, why: "incomplete", attempts }); counts.incomplete++;
     }
@@ -379,7 +382,7 @@ export class LabService {
       const best = await this.bestEarlier(s, newest.id, newest.report.decision);
       if (!best?.report) continue;
       const at = this.now().toISOString();
-      const kept: LabReport = { ...best.report, reusedFrom: best.id, warnings: [...best.report.warnings, "A later run covered less of the weight because of our own limits, so this earlier, more complete result stands."] };
+      const kept: LabReport = { ...best.report, reusedFrom: best.id, warnings: [...best.report.warnings, KEPT_NOTE] };
       const dec = await this.decisionFor(kept, s);
       await this.d.repo.putEvaluation({ ...newest, id: `lev_${(await sha256Hex(`${id}|${at}|restore`)).slice(0, 20)}`, requestedAt: at, startedAt: at, finishedAt: at, cacheKey: best.cacheKey, inputs: best.inputs, report: dec ? { ...kept, decision: dec } : kept });
       restored++;
